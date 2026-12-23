@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../archivos/archivos.dart' show ArchivoElegido, elegirComprobante;
 import '../datos.dart' show Moneda;
+import '../idioma.dart';
 import '../servidor/servidor.dart';
 import 'sanes_reales.dart';
 import 'opiniones.dart';
@@ -20,7 +21,7 @@ const String columnasPagos =
     'id,fecha_id,de_miembro_id,para_miembro_id,tipo,monto,estado,captura_path,enviado,cubierta_id,salida_id,division_id,anotado_por,revisado,antes_de_misan';
 
 /// 0.40.0: así se ve lo que ya estaba pagado cuando el san se migró a MiSan (nunca «Confirmado» en una fecha que no fue).
-const String textoPagadoAntes = 'Pagado antes de MiSan';
+String get textoPagadoAntes => tr('Pagado antes de MiSan');
 
 int _entero(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
 
@@ -274,15 +275,15 @@ class CubiertaReal {
 String textoEstadoPago(String estado) {
   switch (estado) {
     case 'confirmado':
-      return 'Confirmado';
+      return tr('Confirmado');
     case 'no_llego':
-      return 'No llegó: vuelve a enviarlo';
+      return tr('No llegó: vuelve a enviarlo');
     case 'rechazado':
-      return 'Rechazado';
+      return tr('Rechazado');
     case 'pendiente':
-      return 'Pendiente';
+      return tr('Pendiente');
     default:
-      return 'Enviado, falta que lo confirmen';
+      return tr('Enviado, falta que lo confirmen');
   }
 }
 
@@ -551,7 +552,7 @@ Future<String?> subirComprobante(Uint8List? bytes) async {
 }
 
 /// Lo mismo que dice el servidor cuando nadie ha dicho cómo va a cobrar.
-const String textoSinCuentaDeCobro = 'Todavía no puso su cuenta de cobro';
+String get textoSinCuentaDeCobro => tr('Todavía no puso su cuenta de cobro');
 
 /// La cuenta de quien cobra, tapada por el servidor.
 Future<Map<String, Object?>> cuentaParaPagar(String fechaId, String para) async {
@@ -563,7 +564,7 @@ Future<Map<String, Object?>> cuentaParaPagar(String fechaId, String para) async 
 }
 
 Future<void> enviarPagoReal(String fechaId, String para, int monto, Uint8List? comprobante) async {
-  if (monto <= 0) throw ErrorDeServidor('Escribe cuánto mandaste.');
+  if (monto <= 0) throw ErrorDeServidor(tr('Escribe cuánto mandaste.'));
   final String? ruta = await subirComprobante(comprobante);
   await _llamar('enviar_pago', <String, Object?>{
     'p_fecha': fechaId,
@@ -608,7 +609,7 @@ Future<void> enviarGananciaReal(String fechaId, Uint8List? comprobante) async {
 /// Mi cuenta de cobro tal como está en el servidor (nula si no la he puesto).
 Future<Map<String, Object?>?> miCuentaReal() async {
   final String? yo = sesionReal.actual?.personaId;
-  if (yo == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+  if (yo == null) throw ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
   final List<Map<String, Object?>> f = await vigilarSesion(() => servidor.leer('cuentas_cobro',
       columnas: 'banco,tipo,numero,titular,documento', iguales: <String, Object?>{'persona_id': yo}));
   return f.isEmpty ? null : f.first;
@@ -879,7 +880,7 @@ String textoComprobanteRepetido(String donde) {
   } else if (d.startsWith('(') && d.endsWith(')') && d.indexOf(')') == d.length - 1) {
     d = d.substring(1, d.length - 1).trim();
   }
-  return 'Este comprobante ya se usó en otro pago${d.isEmpty ? '' : ' ($d)'}. Revisa en tu banco antes de confirmar.';
+  return tr('Este comprobante ya se usó en otro pago{v1}. Revisa en tu banco antes de confirmar.', {'v1': d.isEmpty ? '' : ' ($d)'});
 }
 
 // ---------- La comisión de quien organiza ----------
@@ -927,18 +928,18 @@ String textoTuComision({
 }) {
   final String cuando = fechasVencidas.isEmpty
       ? ''
-      : ' (${fechasVencidas.length == 1 ? 'cobro' : 'cobros'} del ${fechasVencidas.length == 1 ? fechasVencidas.first : '${fechasVencidas.sublist(0, fechasVencidas.length - 1).join(', ')} y ${fechasVencidas.last}'})';
+      : tr(' ({v1} del {v2})', {'v1': fechasVencidas.length == 1 ? tr('cobro') : tr('cobros'), 'v2': fechasVencidas.length == 1 ? fechasVencidas.first : tr('{fechasVencidas} y {fechasVencidas2}', {'fechasVencidas': fechasVencidas.sublist(0, fechasVencidas.length - 1).join(', '), 'fechasVencidas2': fechasVencidas.last})});
   final int porVenir = total > vencido ? total - vencido : 0;
   final String vence = vencido > 0
-      ? ' Ya vencieron ${moneda.escribe(vencido)}$cuando.'
-      : (pasoAlguna ? '' : ' Todavía no vence ningún cobro.');
-  return 'Tu comisión: ${moneda.escribe(total)} en el san${porCobro == null ? '' : ' (${moneda.escribe(porCobro)} por cobro)'}. '
-      '${entregado > 0 ? 'Te han mandado ${moneda.escribe(entregado)}.' : 'Todavía no te han mandado nada.'}'
-      '$vence'
-      '${porVenir > 0 ? ' Faltan ${moneda.escribe(porVenir)} por venir.' : ''}';
+      ? tr(' Ya vencieron {dinero}{cuando}.', {'dinero': moneda.escribe(vencido), 'cuando': cuando})
+      : (pasoAlguna ? '' : tr(' Todavía no vence ningún cobro.'));
+  return tr('Tu comisión: {dinero} en el san{v1}. '
+      '{v2}'
+      '{vence}'
+      '{v3}', {'dinero': moneda.escribe(total), 'v1': porCobro == null ? '' : tr(' ({dinero} por cobro)', {'dinero': moneda.escribe(porCobro)}), 'v2': entregado > 0 ? tr('Te han mandado {dinero}.', {'dinero': moneda.escribe(entregado)}) : tr('Todavía no te han mandado nada.'), 'vence': vence, 'v3': porVenir > 0 ? tr(' Faltan {dinero} por venir.', {'dinero': moneda.escribe(porVenir)}) : ''});
 }
 
 /// F7: con la comisión que se descuenta al entregar («A mí, y yo entrego»): «Tu comisión: 5 % de cada entrega
 /// (RD$300). La descuentas al entregar.»
 String textoComisionAlEntregar({required int pct, required int porEntrega, required Moneda moneda}) =>
-    'Tu comisión: $pct % de cada entrega${porEntrega > 0 ? ' (${moneda.escribe(porEntrega)})' : ''}. La descuentas al entregar.';
+    tr('Tu comisión: {pct} % de cada entrega{v1}. La descuentas al entregar.', {'pct': pct, 'v1': porEntrega > 0 ? ' (${moneda.escribe(porEntrega)})' : ''});

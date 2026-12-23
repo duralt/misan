@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../servidor/servidor.dart';
 import '../tema.dart' show avisar, claveAvisos;
 import 'pagos_reales.dart';
@@ -460,7 +461,7 @@ class BorradorReal {
   final DateTime? seBorra;
 
   /// «Se borra el 4 ene» (o vacío si el servidor no lo dijo).
-  String get lineaSeBorra => seBorra == null ? '' : 'Se borra el ${diaMes(seBorra!)}';
+  String get lineaSeBorra => seBorra == null ? '' : tr('Se borra el {diaMes}', {'diaMes': diaMes(seBorra!)});
 }
 
 /// Lee `mis_borradores`. Si falla por otra cosa que la sesión, la lista queda vacía: no tumba
@@ -564,12 +565,12 @@ Future<void> recargarTrasGuardar() async {
   WidgetsBinding.instance.addPostFrameCallback((Duration _) {
     final BuildContext? c = claveAvisos.currentContext;
     if (c == null) return;
-    avisar(c, textoNoSeActualizo, accion: 'Reintentar', alTocar: () => recargarTrasGuardar());
+    avisar(c, textoNoSeActualizo, accion: tr('Reintentar'), alTocar: () => recargarTrasGuardar());
   });
   WidgetsBinding.instance.scheduleFrame();
 }
 
-const String textoNoSeActualizo = 'Se guardó, pero no pudimos actualizar la pantalla.';
+String get textoNoSeActualizo => tr('Se guardó, pero no pudimos actualizar la pantalla.');
 
 extension TelefonoDeFila on SanesReales {
   /// El celular de una fila de miembro, si quien organiza lo puede leer (vacío si no hay).

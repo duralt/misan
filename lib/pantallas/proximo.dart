@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../archivos/archivos.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/barra.dart';
@@ -72,12 +73,12 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     final Participacion p = _gente.first;
     final String nombre = p.miembro.nombre.split(' ').first;
     final String suyos = p.numeros == san.escala
-        ? 'mi 1 número'
-        : (san.escala == 2 && p.numeros == 1 ? 'mi medio número' : 'mis ${cantidadTexto(p.numeros, san.escala)}');
+        ? tr('mi 1 número')
+        : (san.escala == 2 && p.numeros == 1 ? tr('mi medio número') : tr('mis {cantidadTexto}', {'cantidadTexto': cantidadTexto(p.numeros, san.escala)}));
     final String codigo = (san.clave ?? san.id).split('-').first;
-    return 'Hola, $nombre. El ${san.nombre} termina el ${_diaMes(_ultima)}. '
-        '¿Vas a participar en el próximo? Responde aquí: Sí, con $suyos · '
-        'Sí, con otra cantidad · No. misan.do/p/$codigo — MiSan';
+    return tr('Hola, {nombre}. El {nombre2} termina el {diaMes}. '
+        '¿Vas a participar en el próximo? Responde aquí: Sí, con {suyos} · '
+        'Sí, con otra cantidad · No. misan.do/p/{codigo} — MiSan', {'nombre': nombre, 'nombre2': san.nombre, 'diaMes': _diaMes(_ultima), 'suyos': suyos, 'codigo': codigo});
   }
 
   /// «Ahora, lo mando yo»: abre WhatsApp con el mensaje y pasa a las respuestas.
@@ -89,7 +90,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
 
   void _copiar() {
     Clipboard.setData(ClipboardData(text: _mensaje()));
-    avisar(context, 'Mensaje copiado');
+    avisar(context, tr('Mensaje copiado'));
   }
 
   /// Envío automático: MiSan pregunta solo en la fecha, por los canales marcados.
@@ -98,7 +99,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     estado.ponerDiasAvisoRenovacion(_san, _opcion == 1 ? 15 : 30);
     estado.preguntarRenovacion(_san, programada: f);
     avisar(context,
-        'Listo: el ${fechaCorta(f)} MiSan les pregunta por ${textoCanales(_canales)}.');
+        tr('Listo: el {fechaCorta} MiSan les pregunta por {textoCanales}.', {'fechaCorta': fechaCorta(f), 'textoCanales': textoCanales(_canales)}));
   }
 
   /// WhatsApp y SMS cuestan por mensaje: sin Plus abren la hoja; con «Ahora no» quedan sin marcar.
@@ -136,7 +137,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     }
     final San nuevo = estado.sanDesdePlantilla(
       plantillaDe(san),
-      nombre: '${san.nombre} · 2.ª ronda',
+      nombre: tr('{nombre} · 2.ª ronda', {'nombre': san.nombre}),
       gente: gente,
     );
     Navigator.of(context).pushNamed('/armar', arguments: nuevo);
@@ -147,15 +148,15 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     final int tope = _san.topeNumeros;
     switch (r.tipo) {
       case TipoRespuesta.si:
-        return 'Sí · ${cantidadTexto(p.numeros, _san.escala)}';
+        return tr('Sí · {cantidadTexto}', {'cantidadTexto': cantidadTexto(p.numeros, _san.escala)});
       case TipoRespuesta.otraCantidad:
         return r.numeros > tope
-            ? 'Quiere ${cantidadSola(r.numeros, _san.escala)}; el tope es ${cantidadSola(tope, _san.escala)}'
-            : 'Quiere ${cantidadSola(r.numeros, _san.escala)} (antes ${cantidadSola(p.numeros, _san.escala)})';
+            ? tr('Quiere {cantidadSola}; el tope es {cantidadSola2}', {'cantidadSola': cantidadSola(r.numeros, _san.escala), 'cantidadSola2': cantidadSola(tope, _san.escala)})
+            : tr('Quiere {cantidadSola} (antes {cantidadSola2})', {'cantidadSola': cantidadSola(r.numeros, _san.escala), 'cantidadSola2': cantidadSola(p.numeros, _san.escala)});
       case TipoRespuesta.no:
-        return 'No va en el próximo';
+        return tr('No va en el próximo');
       case TipoRespuesta.sinResponder:
-        return 'Sin responder';
+        return tr('Sin responder');
     }
   }
 
@@ -164,7 +165,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
       final bool pasada = f != null && _pasada(f);
       final Widget o = OpcionSeleccion(
         icono: icono,
-        titulo: pasada ? '$texto · ya pasó' : texto,
+        titulo: pasada ? tr('{texto} · ya pasó', {'texto': texto}) : texto,
         detalle: detalle,
         elegida: _opcion == i,
         alTocar: pasada ? () {} : () => setState(() => _opcion = i),
@@ -173,13 +174,13 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     }
 
     return Grupo(
-      titulo: '¿Cómo preguntar?',
+      titulo: tr('¿Cómo preguntar?'),
       sangria: 72,
       hijos: <Widget>[
-        opcion(0, 'Ahora, lo mando yo', null, IconoMiSan.invitacion,
-            detalle: 'Lo envías por WhatsApp al grupo o a cada persona.'),
-        opcion(1, 'MiSan lo manda solo 15 días antes · ${_conAnio(_quince)}', _quince, IconoMiSan.programado),
-        opcion(2, 'MiSan lo manda solo un mes antes · ${_conAnio(_mes)}', _mes, IconoMiSan.programado),
+        opcion(0, tr('Ahora, lo mando yo'), null, IconoMiSan.invitacion,
+            detalle: tr('Lo envías por WhatsApp al grupo o a cada persona.')),
+        opcion(1, tr('MiSan lo manda solo 15 días antes · {conAnio}', {'conAnio': _conAnio(_quince)}), _quince, IconoMiSan.programado),
+        opcion(2, tr('MiSan lo manda solo un mes antes · {conAnio}', {'conAnio': _conAnio(_mes)}), _mes, IconoMiSan.programado),
       ],
     );
   }
@@ -201,7 +202,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
         final DateTime? fecha = _fecha;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Preparar el próximo san'),
+            title: Text(tr('Preparar el próximo san')),
             leading: BotonVolver('/inicio'),
           ),
           body: ListView(
@@ -210,20 +211,20 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  '${san.nombre} · termina el ${_conAnio(_ultima)}',
+                  tr('{nombre} · termina el {conAnio}', {'nombre': san.nombre, 'conAnio': _conAnio(_ultima)}),
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 child: Text(
-                  '${contar(san.participaciones.length, 'persona', 'personas')} · ${cantidadSola(san.numeros, san.escala)} números',
+                  tr('{contar} · {cantidadSola} números', {'contar': contar(san.participaciones.length, tr('persona'), tr('personas')), 'cantidadSola': cantidadSola(san.numeros, san.escala)}),
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),
               _opciones(),
               Grupo(
-                titulo: 'El mensaje',
+                titulo: tr('El mensaje'),
                 hijos: <Widget>[
                   Padding(
                     padding: const EdgeInsets.all(16),
@@ -236,7 +237,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(
-                    'La notificación y el correo son gratis. WhatsApp y SMS cuestan por mensaje: van con MiSan Plus.',
+                    tr('La notificación y el correo son gratis. WhatsApp y SMS cuestan por mensaje: van con MiSan Plus.'),
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
                 ),
@@ -249,14 +250,14 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                         ? _enviarPorWhatsApp
                         : (_canales.contains(true) ? _programar : null),
                     child: Text(fecha == null
-                        ? 'Enviar por WhatsApp'
-                        : 'Programar para el ${fechaCorta(fecha)}'),
+                        ? tr('Enviar por WhatsApp')
+                        : tr('Programar para el {fechaCorta}', {'fechaCorta': fechaCorta(fecha)})),
                   ),
                 ),
               if (!preguntado && fecha == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: TextButton(onPressed: _copiar, child: const Text('Copiar mensaje')),
+                  child: TextButton(onPressed: _copiar, child: Text(tr('Copiar mensaje'))),
                 ),
               if (preguntado) ...<Widget>[
                 Padding(
@@ -264,7 +265,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                   child: Semantics(
                     liveRegion: true,
                     child: Text(
-                      'Sí ${cuenta.$1} · Otra cantidad ${cuenta.$2} · No ${cuenta.$3} · Sin responder ${cuenta.$4}',
+                      tr('Sí {v1} · Otra cantidad {v2} · No {v3} · Sin responder {v4}', {'v1': cuenta.$1, 'v2': cuenta.$2, 'v3': cuenta.$3, 'v4': cuenta.$4}),
                       style: t.textTheme.titleMedium,
                     ),
                   ),
@@ -273,15 +274,15 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: DemoDePantalla(
                     id: 'simular-respuestas',
-                    titulo: 'Simular respuestas',
-                    detalle: 'Llena las respuestas de la gente al aviso del próximo san.',
+                    titulo: tr('Simular respuestas'),
+                    detalle: tr('Llena las respuestas de la gente al aviso del próximo san.'),
                     alTocar: () => estado.simularRespuestas(san),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Text(
-                    _suyos == 1 ? 'Tú sigues con tu 1 número.' : 'Tú sigues con tus $_suyos números.',
+                    _suyos == 1 ? tr('Tú sigues con tu 1 número.') : tr('Tú sigues con tus {suyos} números.', {'suyos': _suyos}),
                     style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
                 ),
@@ -305,7 +306,7 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
                     Expanded(
                       child: FilledButton(
                         onPressed: _crearProximo,
-                        child: Text('Crear el próximo san con ${van + 1} personas'),
+                        child: Text(tr('Crear el próximo san con {v1} personas', {'v1': van + 1})),
                       ),
                     ),
                   ],

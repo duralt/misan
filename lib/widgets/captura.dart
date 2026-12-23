@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart' show Moneda;
+import '../idioma.dart';
 import '../tema.dart';
 import 'iconos.dart';
 import 'monto.dart';
@@ -83,7 +84,7 @@ class TarjetaComprobante extends StatelessWidget {
             children: <Widget>[
               IconoMS(IconoMiSan.verificado, tam: 22, color: cs.secondary),
               const SizedBox(width: 8),
-              Expanded(child: Text('Transferencia realizada', style: t.textTheme.titleMedium)),
+              Expanded(child: Text(tr('Transferencia realizada'), style: t.textTheme.titleMedium)),
             ],
           ),
           const SizedBox(height: 16),
@@ -95,11 +96,11 @@ class TarjetaComprobante extends StatelessWidget {
               Text('.00', style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra)),
             ],
           ),
-          dato('Cuenta destino', cuentaDestino),
-          dato('Referencia', referencia),
-          dato('Fecha y hora', cuando),
+          dato(tr('Cuenta destino'), cuentaDestino),
+          dato(tr('Referencia'), referencia),
+          dato(tr('Fecha y hora'), cuando),
           const SizedBox(height: 12),
-          Text('Comprobante de ejemplo',
+          Text(tr('Comprobante de ejemplo'),
               style: t.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant)),
         ],
       ),
@@ -130,7 +131,7 @@ Future<void> mostrarCaptura(
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => cerrarUnaVez(ctx),
-              child: const Text('Cerrar'),
+              child: Text(tr('Cerrar')),
             ),
           ),
         ],

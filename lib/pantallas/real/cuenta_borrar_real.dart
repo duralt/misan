@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter, TextInputFormatter;
 
+import '../../idioma.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/fallos.dart';
 import '../../widgets/franja_fallo.dart' show ArgumentosReportar;
@@ -32,15 +33,15 @@ class _EstadoBorrarCuentaReal extends State<PantallaBorrarCuentaReal> {
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        title: const Text('¿Borrar tu cuenta para siempre?'),
-        content: Text('Se borra la cuenta de $correo.'),
+        title: Text(tr('¿Borrar tu cuenta para siempre?')),
+        content: Text(tr('Se borra la cuenta de {correo}.', {'correo': correo})),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
           FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(d).colorScheme.error, foregroundColor: Theme.of(d).colorScheme.onError),
             onPressed: () => cerrarUnaVez(d, true),
-            child: const Text('Sí, borrarla'),
+            child: Text(tr('Sí, borrarla')),
           ),
         ],
       ),
@@ -71,19 +72,19 @@ class _EstadoBorrarCuentaReal extends State<PantallaBorrarCuentaReal> {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Borrar mi cuenta'), leading: BotonVolver('/perfil')),
+      appBar: AppBar(title: Text(tr('Borrar mi cuenta')), leading: BotonVolver('/perfil')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
           Text(
-            'Se borran tu nombre, tu correo, tu celular, tu cuenta de cobro y tus avisos. Los sanes que organizas '
+            tr('Se borran tu nombre, tu correo, tu celular, tu cuenta de cobro y tus avisos. Los sanes que organizas '
             'y aún no empiezan se borran (se les avisa a quienes entraron). En los sanes que ya terminaron queda '
-            'solo tu nombre, sin tu cuenta. No se puede deshacer.',
+            'solo tu nombre, sin tu cuenta. No se puede deshacer.'),
             style: t.textTheme.bodyLarge,
           ),
           const SizedBox(height: 12),
           Text(
-            'No se puede borrar si sigues en un san en marcha o con pagos sin cerrar.',
+            tr('No se puede borrar si sigues en un san en marcha o con pagos sin cerrar.'),
             style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
           if (_error != null) ...<Widget>[
@@ -95,8 +96,8 @@ class _EstadoBorrarCuentaReal extends State<PantallaBorrarCuentaReal> {
             style: FilledButton.styleFrom(backgroundColor: t.colorScheme.error, foregroundColor: t.colorScheme.onError),
             onPressed: _borrando ? null : _borrar,
             child: _borrando
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
-                : const Text('Borrar mi cuenta para siempre'),
+                ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando')))
+                : Text(tr('Borrar mi cuenta para siempre')),
           ),
         ],
       ),
@@ -152,7 +153,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
       if (!mounted) return;
       cerrarUnaVez(context);
       // Después de cerrar: al cambiar de ruta se oculta el aviso que hubiera.
-      avisar(nav.context, 'Gracias. Lo recibimos y lo vamos a revisar.');
+      avisar(nav.context, tr('Gracias. Lo recibimos y lo vamos a revisar.'));
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
       if (e.funcionNoExiste) {
@@ -172,7 +173,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
     final ThemeData t = Theme.of(context);
     final int n = _c.text.trim().length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reportar un problema'), leading: BotonVolver('/perfil')),
+      appBar: AppBar(title: Text(tr('Reportar un problema')), leading: BotonVolver('/perfil')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
@@ -184,7 +185,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                'Lo que vamos a enviar: la pantalla (${widget.pantalla}), la versión ($versionCorta) y el mensaje del fallo.',
+                tr('Lo que vamos a enviar: la pantalla ({pantalla}), la versión ({versionCorta}) y el mensaje del fallo.', {'pantalla': widget.pantalla, 'versionCorta': versionCorta}),
                 style: t.textTheme.bodyMedium,
               ),
             ),
@@ -197,17 +198,17 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
             maxLength: maximo,
             textCapitalization: TextCapitalization.sentences,
             inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(maximo)],
-            decoration: campo(widget.fallo != null ? '¿Qué estabas haciendo?' : '¿Qué pasó?'),
+            decoration: campo(widget.fallo != null ? tr('¿Qué estabas haciendo?') : tr('¿Qué pasó?')),
             onChanged: (String _) => setState(() => _error = null),
           ),
           const SizedBox(height: 8),
           Text(
-            'Cuéntalo con tus palabras: qué tocaste y qué esperabas que pasara.',
+            tr('Cuéntalo con tus palabras: qué tocaste y qué esperabas que pasara.'),
             style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
           if (widget.fallo == null && n > 0 && n < minimo) ...<Widget>[
             const SizedBox(height: 4),
-            Text('Escribe al menos $minimo letras (llevas $n).',
+            Text(tr('Escribe al menos {minimo} letras (llevas {n}).', {'minimo': minimo, 'n': n}),
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ],
           if (_error != null) ...<Widget>[
@@ -218,8 +219,8 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
           FilledButton(
             onPressed: _puede ? _enviar : null,
             child: _enviando
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
-                : Text(widget.fallo != null ? 'Enviar reporte' : 'Enviar'),
+                ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando')))
+                : Text(widget.fallo != null ? tr('Enviar reporte') : tr('Enviar')),
           ),
         ],
       ),

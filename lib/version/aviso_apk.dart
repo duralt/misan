@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../idioma.dart';
 import '../servidor/modo.dart';
 import '../tema.dart';
 import '../widgets/piezas_telefono.dart';
@@ -22,17 +23,17 @@ const Duration reintentoAvisoApk = Duration(minutes: 15);
 const Duration esperaAvisoApk = Duration(seconds: 8);
 
 /// Los mensajes de la tarjeta.
-const String textoTituloApk = 'Hay una versión nueva de MiSan';
-const String textoLineaApk = 'Se instala encima de la que tienes. No pierdes nada.';
-const String textoFalloApk = 'No se pudo abrir la descarga. Inténtalo otra vez.';
-const String textoRotuloNuevo = 'Lo nuevo';
-const String textoRotuloArreglado = 'Lo arreglado';
-const String textoVerTodoApk = 'Ver todo lo nuevo';
-const String textoVerCambiosApk = 'Ver todo lo que cambió';
+String get textoTituloApk => tr('Hay una versión nueva de MiSan');
+String get textoLineaApk => tr('Se instala encima de la que tienes. No pierdes nada.');
+String get textoFalloApk => tr('No se pudo abrir la descarga. Inténtalo otra vez.');
+String get textoRotuloNuevo => tr('Lo nuevo');
+String get textoRotuloArreglado => tr('Lo arreglado');
+String get textoVerTodoApk => tr('Ver todo lo nuevo');
+String get textoVerCambiosApk => tr('Ver todo lo que cambió');
 
 /// Lo que sigue después de tocar «Descargar» (0.41.1, F26): abrir el archivo, Instalar y el aviso de Android.
-const String textoPasosApk =
-    'Cuando baje, ábrelo y toca Instalar. Si Android te avisa, toca «Instalar de todas formas»: es MiSan.';
+String get textoPasosApk =>
+    tr('Cuando baje, ábrelo y toca Instalar. Si Android te avisa, toca «Instalar de todas formas»: es MiSan.');
 
 /// «Ahora no» esconde la tarjeta tanto como esto (o hasta que salga otra versión).
 const Duration escondeAhoraNoApk = Duration(days: 3);
@@ -442,12 +443,12 @@ class AvisoApkEnInicio extends StatelessWidget {
                       FilledButton(
                         style: estiloRelleno(context),
                         onPressed: a.descargar,
-                        child: const Text('Descargar'),
+                        child: Text(tr('Descargar')),
                       ),
                       TextButton(
                         style: estiloEnlace(context),
                         onPressed: a.ahoraNo,
-                        child: const Text('Ahora no'),
+                        child: Text(tr('Ahora no')),
                       ),
                     ],
                   ),
@@ -499,7 +500,7 @@ class _NovedadesApk extends StatelessWidget {
             if (version.isNotEmpty) ...<Widget>[
               const SizedBox(width: 8),
               Semantics(
-                label: 'Versión $version',
+                label: tr('Versión {version}', {'version': version}),
                 excludeSemantics: true,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -525,7 +526,7 @@ class _NovedadesApk extends StatelessWidget {
         const SizedBox(height: 10),
         Semantics(
           container: true,
-          label: '$rotulo en la versión $version: ${lista.length} ${lista.length == 1 ? 'cosa' : 'cosas'}',
+          label: tr('{rotulo} en la versión {version}: {lista} {v1}', {'rotulo': rotulo, 'version': version, 'lista': lista.length, 'v1': lista.length == 1 ? tr('cosa') : tr('cosas')}),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[

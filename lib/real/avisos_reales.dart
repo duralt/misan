@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../idioma.dart';
 import '../servidor/servidor.dart';
 import 'sesion_real.dart';
 
@@ -73,8 +74,8 @@ const List<String> _mesesCortos = <String>[
 String cuandoTexto(DateTime creada, DateTime ahora) {
   final Duration d = ahora.difference(creada);
   if (d.inMinutes < 1) return tr('ahora');
-  if (d.inMinutes < 60) return 'hace ${d.inMinutes} min';
-  if (d.inHours < 24) return 'hace ${d.inHours} h';
+  if (d.inMinutes < 60) return tr('hace {inMinutes} min', {'inMinutes': d.inMinutes});
+  if (d.inHours < 24) return tr('hace {inHours} h', {'inHours': d.inHours});
   final int dias = diasEntre(creada, ahora);
   if (dias == 1) return tr('ayer');
   final String dia = '${creada.day} ${tr(_mesesCortos[creada.month - 1])}';

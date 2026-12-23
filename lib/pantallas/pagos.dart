@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../widgets/banda.dart';
@@ -42,9 +43,9 @@ Widget filaPago({
 /// Montos, fechas y nombres salen de la misma fuente que Inicio y Pagos
 /// (`estado.pagosDeYokasta()` y `estado.pagosHechosDeYokasta()`).
 List<Widget> filasCuotasFamiliar({required bool conSan}) {
-  final String pre = conSan ? 'San familiar · ' : '';
+  final String pre = conSan ? tr('San familiar · ') : '';
   String cuota(DateTime f) {
-    final String c = 'cuota del ${fechaSinDia(f)}';
+    final String c = tr('cuota del {fechaSinDia}', {'fechaSinDia': fechaSinDia(f)});
     return conSan ? c : '${c[0].toUpperCase()}${c.substring(1)}';
   }
 
@@ -57,10 +58,10 @@ List<Widget> filasCuotasFamiliar({required bool conSan}) {
       primera = filaPago(
           titulo: titulo,
           monto: proximo.monto, moneda: proximo.san.moneda,
-          subtitulo: 'Enviada, falta que ${proximo.para} confirme');
+          subtitulo: tr('Enviada, falta que {para} confirme', {'para': proximo.para}));
       break;
     case EstadoPagoYo.confirmado:
-      primera = filaPago(titulo: titulo, monto: proximo.monto, moneda: proximo.san.moneda, subtitulo: 'Confirmada hoy');
+      primera = filaPago(titulo: titulo, monto: proximo.monto, moneda: proximo.san.moneda, subtitulo: tr('Confirmada hoy'));
       break;
     default:
       primera = filaPago(
@@ -73,7 +74,7 @@ List<Widget> filasCuotasFamiliar({required bool conSan}) {
         filaPago(
           titulo: '$pre${cuota(p.fecha)}',
           monto: p.monto, moneda: p.san.moneda,
-          subtitulo: 'Pagaste el ${p.pagoEl}',
+          subtitulo: tr('Pagaste el {pagoEl}', {'pagoEl': p.pagoEl}),
         ),
   ];
 }
@@ -92,13 +93,13 @@ class PantallaPagos extends StatelessWidget {
       final int faltan = estado.faltanPorPagar(r);
       final int n = r.participaciones.length;
       final String detalle = faltan == 0
-          ? '${r.nombre} · ${r.dinero(r.entrega)} de $n · falta rifarla'
-          : '${r.nombre} · ${r.dinero((n - faltan) * r.cuota)} de ${r.dinero(r.entrega)} · faltan $faltan por pagar';
+          ? tr('{nombre} · {dinero} de {n} · falta rifarla', {'nombre': r.nombre, 'dinero': r.dinero(r.entrega), 'n': n})
+          : tr('{nombre} · {dinero} de {dinero2} · faltan {faltan} por pagar', {'nombre': r.nombre, 'dinero': r.dinero((n - faltan) * r.cuota), 'dinero2': r.dinero(r.entrega), 'faltan': faltan});
       filas.add((
         entrega,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.sorteo),
-          titulo: 'Entrega del ${fechaCorta(entrega)}',
+          titulo: tr('Entrega del {fechaCorta}', {'fechaCorta': fechaCorta(entrega)}),
           subtitulo: detalle,
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed(rutaDeSan(r)),
@@ -114,9 +115,9 @@ class PantallaPagos extends StatelessWidget {
       fechaDe(oficina.fechaCuota),
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.comprobante),
-        titulo: 'Cuota del ${oficina.fechaCuota}',
+        titulo: tr('Cuota del {fechaCuota}', {'fechaCuota': oficina.fechaCuota}),
         subtitulo:
-            '${oficina.nombre} · ${oficina.dinero(confirmado)} de ${oficina.dinero(total)}${pc > 0 ? ' · $pc por confirmar' : ''}',
+            tr('{nombre} · {dinero} de {dinero2}{v1}', {'nombre': oficina.nombre, 'dinero': oficina.dinero(confirmado), 'dinero2': oficina.dinero(total), 'v1': pc > 0 ? tr(' · {pc} por confirmar', {'pc': pc}) : ''}),
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/validar'),
       ),
@@ -131,12 +132,12 @@ class PantallaPagos extends StatelessWidget {
       final int suma = recibe.fold(0, (int a, Transferencia x) => a + x.monto);
       final Set<Miembro> personas = <Miembro>{for (final Transferencia x in recibe) x.de};
       // El detalle («se los pasas a …», lo confirmado) vive en la pantalla del mes.
-      final String detalle = '${nu.nombre} · ${nu.dinero(suma)} de ${contar(personas.length, 'persona', 'personas')}';
+      final String detalle = tr('{nombre} · {dinero} de {contar}', {'nombre': nu.nombre, 'dinero': nu.dinero(suma), 'contar': contar(personas.length, tr('persona'), tr('personas'))});
       filas.add((
         f,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuenta),
-          titulo: 'Cobro del ${fechaCorta(f)}',
+          titulo: tr('Cobro del {fechaCorta}', {'fechaCorta': fechaCorta(f)}),
           subtitulo: detalle,
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('${rutaDeSan(nu)}/mes'),
@@ -156,11 +157,11 @@ class PantallaPagos extends StatelessWidget {
           ? filaPago(
               titulo: v.san.nombre,
               monto: v.monto, moneda: v.san.moneda,
-              subtitulo: '${v.titulo} · enviada, falta que ${v.para.corto} confirme')
+              subtitulo: tr('{titulo} · enviada, falta que {corto} confirme', {'titulo': v.titulo, 'corto': v.para.corto}))
           : filaPago(
               titulo: v.san.nombre,
               monto: v.monto, moneda: v.san.moneda,
-              subtitulo: '${v.titulo} · a ${v.para.corto}',
+              subtitulo: tr('{titulo} · a {corto}', {'titulo': v.titulo, 'corto': v.para.corto}),
               estadoCuota: EstadoCuota.atrasado,
               alTocar: () =>
                   Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosAtrasada(v)),
@@ -168,7 +169,7 @@ class PantallaPagos extends StatelessWidget {
     }
     for (final PagoDeYokasta p in estado.pagosDeYokasta()) {
       final String cuando = p.san.id == 'barrio' ? fechaCorta(p.fecha) : fechaSinDia(p.fecha);
-      final String cuota = 'Cuota del $cuando';
+      final String cuota = tr('Cuota del {cuando}', {'cuando': cuando});
       switch (p.san.id) {
         case 'familiar':
           final String quien = p.para;
@@ -177,17 +178,17 @@ class PantallaPagos extends StatelessWidget {
               filas.add(filaPago(
                   titulo: p.san.nombre,
                   monto: p.monto, moneda: p.san.moneda,
-                  subtitulo: '$cuota · enviada, falta que $quien confirme'));
+                  subtitulo: tr('{cuota} · enviada, falta que {quien} confirme', {'cuota': cuota, 'quien': quien})));
               break;
             case EstadoPagoYo.confirmado:
               filas.add(filaPago(
-                  titulo: p.san.nombre, monto: p.monto, moneda: p.san.moneda, subtitulo: '$cuota · confirmada hoy'));
+                  titulo: p.san.nombre, monto: p.monto, moneda: p.san.moneda, subtitulo: tr('{cuota} · confirmada hoy', {'cuota': cuota})));
               break;
             default:
               filas.add(filaPago(
                 titulo: p.san.nombre,
                 monto: p.monto, moneda: p.san.moneda,
-                subtitulo: '$cuota · a $quien',
+                subtitulo: tr('{cuota} · a {quien}', {'cuota': cuota, 'quien': quien}),
                 estadoCuota: EstadoCuota.pendiente,
                 alTocar: () => Navigator.of(context).pushNamed('/pagar'),
               ));
@@ -197,7 +198,7 @@ class PantallaPagos extends StatelessWidget {
           filas.add(filaPago(
             titulo: p.san.nombre,
             monto: p.monto, moneda: p.san.moneda,
-            subtitulo: '$cuota · a ${p.para}',
+            subtitulo: tr('{cuota} · a {para}', {'cuota': cuota, 'para': p.para}),
             estadoCuota: EstadoCuota.pendiente,
             alTocar: () =>
                 Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
@@ -208,8 +209,8 @@ class PantallaPagos extends StatelessWidget {
             titulo: p.san.nombre,
             monto: p.monto, moneda: p.san.moneda,
             subtitulo: p.estado == EstadoPagoYo.propiaLaRecoges
-                ? 'Tu propia cuota · la recoges tú'
-                : 'Tu propia cuota · cuenta como pagada',
+                ? tr('Tu propia cuota · la recoges tú')
+                : tr('Tu propia cuota · cuenta como pagada'),
           ));
       }
     }
@@ -224,8 +225,8 @@ class PantallaPagos extends StatelessWidget {
           titulo: p.san.nombre,
           monto: p.monto, moneda: p.san.moneda,
           subtitulo: p.san.id == 'contabilidad'
-              ? 'Cuota del ${fechaSinDia(p.fecha)} · a ${p.para} · pagaste el ${p.pagoEl}'
-              : 'Cuota del ${fechaSinDia(p.fecha)} · pagaste el ${p.pagoEl}',
+              ? tr('Cuota del {fechaSinDia} · a {para} · pagaste el {pagoEl}', {'fechaSinDia': fechaSinDia(p.fecha), 'para': p.para, 'pagoEl': p.pagoEl})
+              : tr('Cuota del {fechaSinDia} · pagaste el {pagoEl}', {'fechaSinDia': fechaSinDia(p.fecha), 'pagoEl': p.pagoEl}),
         ),
     ];
   }
@@ -236,7 +237,7 @@ class PantallaPagos extends StatelessWidget {
     return Scaffold(
       body: Column(
         children: <Widget>[
-          const BandaPestana(titulo: 'Pagos', subtitulo: 'Lo que pagas y lo que te pagan'),
+          BandaPestana(titulo: tr('Pagos'), subtitulo: tr('Lo que pagas y lo que te pagan')),
           Expanded(
             child: ListenableBuilder(
               listenable: estado,
@@ -245,16 +246,16 @@ class PantallaPagos extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 24),
                   children: <Widget>[
                     Grupo(
-                      titulo: 'Te van a pagar',
+                      titulo: tr('Te van a pagar'),
                       sangria: 72,
                       hijos: _teVanAPagar(context),
                     ),
-                    Grupo(titulo: 'Tus pagos', hijos: _tusPagos(context)),
-                    Grupo(titulo: 'Ya pagaste', hijos: _yaPagaste()),
+                    Grupo(titulo: tr('Tus pagos'), hijos: _tusPagos(context)),
+                    Grupo(titulo: tr('Ya pagaste'), hijos: _yaPagaste()),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       child: Text(
-                        'MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.',
+                        tr('MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.'),
                         style: t.textTheme.labelMedium!
                             .copyWith(color: t.colorScheme.onSurfaceVariant),
                       ),
@@ -265,10 +266,10 @@ class PantallaPagos extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
                           onPressed: () => abrirConEspera(context, '/estado',
-                              mensaje: 'Preparando tu estado de cuenta…',
+                              mensaje: tr('Preparando tu estado de cuenta…'),
                               duracion: const Duration(milliseconds: 1200)),
                           icon: const IconoMS(IconoMiSan.documento, tam: 20),
-                          label: const Text('Descargar estado de cuenta'),
+                          label: Text(tr('Descargar estado de cuenta')),
                         ),
                       ),
                     ),

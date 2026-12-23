@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
+import '../idioma.dart';
 import '../paises.dart';
 import '../servidor/modo.dart';
 import '../sin_terminar.dart';
@@ -23,23 +24,23 @@ const String _tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsh
 
 /// Lee el archivo elegido (.xlsx o texto) como tabla, o dice por qué no se pudo.
 ({TablaLeida? tabla, String? error}) leerArchivoElegido(ArchivoElegido a) {
-  const String noPude =
-      'No pude leer ese archivo. Prueba a guardarlo como .xlsx o a copiar y pegar las columnas.';
+  final String noPude =
+      tr('No pude leer ese archivo. Prueba a guardarlo como .xlsx o a copiar y pegar las columnas.');
   try {
     final bool zip = a.bytes.length > 1 && a.bytes[0] == 0x50 && a.bytes[1] == 0x4B;
     if (a.esXlsAntiguo && !zip) {
-      return (tabla: null, error: 'Ese es un Excel antiguo (.xls). Ábrelo y guárdalo como .xlsx.');
+      return (tabla: null, error: tr('Ese es un Excel antiguo (.xls). Ábrelo y guárdalo como .xlsx.'));
     }
     final TablaLeida tabla = leerTabla(a.esXlsx ? tablaDeXlsx(a.bytes) : a.contenido);
     if (!tabla.filas.any((FilaImportada f) => f.nombre.trim().isNotEmpty)) {
-      return (tabla: null, error: 'Ese archivo no tiene filas con nombres.');
+      return (tabla: null, error: tr('Ese archivo no tiene filas con nombres.'));
     }
     return (tabla: tabla, error: null);
   } on FormatException catch (e) {
     return (
       tabla: null,
       error: e.message.contains('demasiado grande')
-          ? 'Ese archivo es demasiado grande. Deja solo la hoja con la gente del san.'
+          ? tr('Ese archivo es demasiado grande. Deja solo la hoja con la gente del san.')
           : noPude,
     );
   } catch (_) {
@@ -236,7 +237,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
 
   /// Con medio número, lo que paga cada número tiene que ser par (si no, el medio no es exacto).
   String? get _errorMedios => _hayMedios && _valor.isOdd
-      ? 'Con medio número, lo que paga cada número tiene que ser par.'
+      ? tr('Con medio número, lo que paga cada número tiene que ser par.')
       : null;
 
   List<String?> get _problemas {
@@ -284,10 +285,10 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           OutlinedButton(
-              onPressed: _descargarModelo, child: Text(modoReal ? 'Descargar la plantilla' : 'Descargar modelo')),
+              onPressed: _descargarModelo, child: Text(modoReal ? tr('Descargar la plantilla') : tr('Descargar modelo'))),
           const SizedBox(height: 8),
           Text(
-            'Un archivo listo para llenar en Excel y subirlo aquí.',
+            tr('Un archivo listo para llenar en Excel y subirlo aquí.'),
             style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
         ],
@@ -302,7 +303,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            'Copia las columnas en Excel o Google Sheets (con los títulos) y pégalas aquí.',
+            tr('Copia las columnas en Excel o Google Sheets (con los títulos) y pégalas aquí.'),
             style: t.textTheme.bodyLarge,
           ),
           const SizedBox(height: 12),
@@ -311,8 +312,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             minLines: 4,
             maxLines: 8,
             keyboardType: TextInputType.multiline,
-            decoration: const InputDecoration(
-              hintText: 'Nombre · Teléfono · Números · Total · Fecha',
+            decoration: InputDecoration(
+              hintText: tr('Nombre · Teléfono · Números · Total · Fecha'),
               alignLabelWithHint: true,
             ),
             onChanged: (String _) => _leerPegado(),
@@ -320,8 +321,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           const SizedBox(height: 12),
           DemoDePantalla(
             id: 'ejemplo-excel',
-            titulo: 'Usar un ejemplo',
-            detalle: 'Pega una lista de ejemplo en el cuadro.',
+            titulo: tr('Usar un ejemplo'),
+            detalle: tr('Pega una lista de ejemplo en el cuadro.'),
             alTocar: () {
               _texto.text = ejemploExcel;
               _leerPegado();
@@ -339,12 +340,12 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          FilledButton(onPressed: _elegir, child: const Text('Elegir mi archivo')),
+          FilledButton(onPressed: _elegir, child: Text(tr('Elegir mi archivo'))),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: _descargarModelo,
-              child: const Text('¿Todavía no la tienes? Descargar la plantilla'),
+              child: Text(tr('¿Todavía no la tienes? Descargar la plantilla')),
             ),
           ),
           if (_archivo != null) ...<Widget>[
@@ -366,9 +367,9 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text('Sube tu Excel (.xlsx) o un CSV.', style: t.textTheme.bodyLarge),
+          Text(tr('Sube tu Excel (.xlsx) o un CSV.'), style: t.textTheme.bodyLarge),
           const SizedBox(height: 12),
-          OutlinedButton(onPressed: _elegir, child: const Text('Elegir archivo')),
+          OutlinedButton(onPressed: _elegir, child: Text(tr('Elegir archivo'))),
           if (_archivo != null) ...<Widget>[
             const SizedBox(height: 12),
             Text(_archivo!, style: t.textTheme.bodyMedium),
@@ -396,22 +397,22 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     final String totalTexto = cantidadSola(total, esc);
     final String personas = '${_filas.length} ${_filas.length == 1 ? tr('persona') : tr('personas')}';
     final String resumen = _inferido != null && _hayFechas
-        ? '$personas · $totalTexto números · $k ${k == 1 ? tr('fecha') : tr('fechas')}. '
-            'Cada número paga ${pesos(valor)} por fecha y cobra ${pesos(valor * k)}.'
-        : '$personas · $totalTexto números · $k ${k == 1 ? tr('fecha') : tr('fechas')} · ${pesos(valor)} el número';
+        ? tr('{personas} · {totalTexto} números · {k} {v1}. '
+            'Cada número paga {pesos} por fecha y cobra {pesos2}.', {'personas': personas, 'totalTexto': totalTexto, 'k': k, 'v1': k == 1 ? tr('fecha') : tr('fechas'), 'pesos': pesos(valor), 'pesos2': pesos(valor * k)})
+        : tr('{personas} · {totalTexto} números · {k} {v1} · {pesos} el número', {'personas': personas, 'totalTexto': totalTexto, 'k': k, 'v1': k == 1 ? tr('fecha') : tr('fechas'), 'pesos': pesos(valor)});
     final int conFecha = _filas.where((FilaImportada f) => f.fechaTexto.trim().isNotEmpty).length;
     return <Widget>[
       if (modoReal)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-          child: Semantics(header: true, child: Text('Revisa lo que leímos', style: t.textTheme.titleLarge)),
+          child: Semantics(header: true, child: Text(tr('Revisa lo que leímos'), style: t.textTheme.titleLarge)),
         ),
       if (_inferido == null) ...<Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
           child: Semantics(
             header: true,
-            child: Text('¿Cuánto vale cada número?', style: t.textTheme.titleMedium),
+            child: Text(tr('¿Cuánto vale cada número?'), style: t.textTheme.titleMedium),
           ),
         ),
         Padding(
@@ -420,7 +421,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             controller: _valorCtl,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-            decoration: campo('Valor del número (${Moneda.dop.simbolo})'),
+            decoration: campo(tr('Valor del número ({simbolo})', {'simbolo': Moneda.dop.simbolo})),
             onChanged: (String _) => setState(() {}),
           ),
         ),
@@ -431,7 +432,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           liveRegion: true,
           child: Text(
               modoReal
-                  ? '$personas · $totalTexto números · $conFecha con fecha puesta · ${_filas.length - conFecha} sin fecha'
+                  ? tr('{personas} · {totalTexto} números · {conFecha} con fecha puesta · {v1} sin fecha', {'personas': personas, 'totalTexto': totalTexto, 'conFecha': conFecha, 'v1': _filas.length - conFecha})
                   : resumen,
               style: t.textTheme.titleMedium),
         ),
@@ -439,25 +440,25 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       if (modoReal) ...<Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Semantics(header: true, child: Text('¿Cómo van a entrar?', style: t.textTheme.titleMedium)),
+          child: Semantics(header: true, child: Text(tr('¿Cómo van a entrar?'), style: t.textTheme.titleMedium)),
         ),
         RadioListTile<bool>(
           value: true,
           groupValue: _conEnlace,
           onChanged: (bool? v) => setState(() => _conEnlace = true),
-          title: const Text('Cada quien con su enlace'),
-          subtitle: const Text('El nombre del Excel queda para reconocerlas; su teléfono sirve para abrir su WhatsApp.'),
+          title: Text(tr('Cada quien con su enlace')),
+          subtitle: Text(tr('El nombre del Excel queda para reconocerlas; su teléfono sirve para abrir su WhatsApp.')),
         ),
         RadioListTile<bool>(
           value: false,
           groupValue: _conEnlace,
           onChanged: (bool? v) => setState(() => _conEnlace = false),
-          title: const Text('Las llevo yo'),
-          subtitle: const Text('No usan la app: tú anotas por ellas. Puedes cambiarlo después, persona por persona.'),
+          title: Text(tr('Las llevo yo')),
+          subtitle: Text(tr('No usan la app: tú anotas por ellas. Puedes cambiarlo después, persona por persona.')),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Semantics(header: true, child: Text('¿Tú estás en la lista?', style: t.textTheme.titleMedium)),
+          child: Semantics(header: true, child: Text(tr('¿Tú estás en la lista?'), style: t.textTheme.titleMedium)),
         ),
         RadioListTile<bool>(
           value: true,
@@ -466,8 +467,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             _estoy = true;
             _yoFila ??= 0;
           }),
-          title: const Text('Sí, soy esta fila'),
-          subtitle: const Text('Tus números salen de esa fila y quedas como quien organiza.'),
+          title: Text(tr('Sí, soy esta fila')),
+          subtitle: Text(tr('Tus números salen de esa fila y quedas como quien organiza.')),
         ),
         if (_yoIndice != null && !_yoPendiente)
           Padding(
@@ -475,7 +476,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             child: DropdownButtonFormField<int>(
               value: _yoIndice,
               isExpanded: true,
-              decoration: campo('Tu fila'),
+              decoration: campo(tr('Tu fila')),
               items: <DropdownMenuItem<int>>[
                 for (int i = 0; i < _filas.length; i++)
                   DropdownMenuItem<int>(value: i, child: Text(_filas[i].nombre, overflow: TextOverflow.ellipsis)),
@@ -490,23 +491,23 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           value: false,
           groupValue: _yoPendiente ? null : _yoIndice != null,
           onChanged: (bool? v) => setState(() => _estoy = false),
-          title: const Text('No estoy en la lista'),
-          subtitle: const Text('Tú también llevas números en este san: se suman a los del Excel.'),
+          title: Text(tr('No estoy en la lista')),
+          subtitle: Text(tr('Tú también llevas números en este san: se suman a los del Excel.')),
         ),
         if (_yoIndice == null && !_yoPendiente) ...<Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
             child: Row(
               children: <Widget>[
-                const Expanded(child: Text('Tus números')),
+                Expanded(child: Text(tr('Tus números'))),
                 IconButton(
-                  tooltip: 'Quitar',
+                  tooltip: tr('Quitar'),
                   onPressed: _misUnidades > 1 ? () => setState(() => _mis = _misUnidades - _pasoMis) : null,
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
                 Text(cantidadSola(_misUnidades, esc)),
                 IconButton(
-                  tooltip: 'Agregar',
+                  tooltip: tr('Agregar'),
                   onPressed: () => setState(() => _mis = _misUnidades + _pasoMis),
                   icon: const Icon(Icons.add_circle_outline),
                 ),
@@ -516,7 +517,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
             child: Text(
-              'El san queda con ${cantidadTexto(_totalUnidades + _misUnidades, esc)}: los ${cantidadSola(_totalUnidades, esc)} del Excel y los tuyos.',
+              tr('El san queda con {cantidadTexto}: los {cantidadSola} del Excel y los tuyos.', {'cantidadTexto': cantidadTexto(_totalUnidades + _misUnidades, esc), 'cantidadSola': cantidadSola(_totalUnidades, esc)}),
               style: t.textTheme.bodyMedium,
             ),
           ),
@@ -529,7 +530,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                'A ${f.nombre} le puse excepción: lleva más del máximo.',
+                tr('A {nombre} le puse excepción: lleva más del máximo.', {'nombre': f.nombre}),
                 style: t.textTheme.bodyMedium,
               ),
             ),
@@ -539,7 +540,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Semantics(
             liveRegion: true,
-            child: Text('Este san lleva medio número.', style: t.textTheme.bodyMedium),
+            child: Text(tr('Este san lleva medio número.'), style: t.textTheme.bodyMedium),
           ),
         ),
       if (_errorMedios != null)
@@ -558,7 +559,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                 Text(textoAvisoAMedida(_aMedida!), style: t.textTheme.bodyLarge),
                 TextButton(
                   onPressed: () => verFechasAMedida(context, _aMedida!),
-                  child: const Text('Ver todas'),
+                  child: Text(tr('Ver todas')),
                 ),
               ],
             ),
@@ -577,8 +578,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                 Expanded(
                   child: Text(
                     _corregidas == 1
-                        ? 'Corregí 1 fecha que Excel guardó con el día y el mes al revés. Revísala.'
-                        : 'Corregí $_corregidas fechas que Excel guardó con el día y el mes al revés. Revísalas.',
+                        ? tr('Corregí 1 fecha que Excel guardó con el día y el mes al revés. Revísala.')
+                        : tr('Corregí {corregidas} fechas que Excel guardó con el día y el mes al revés. Revísalas.', {'corregidas': _corregidas}),
                     style: t.textTheme.bodyMedium,
                   ),
                 ),
@@ -599,8 +600,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                 Expanded(
                   child: Text(
                     _sinTelefono == 1
-                        ? 'A 1 persona le falta el teléfono. Puedes seguir y ponerlo después: hace falta para terminar.'
-                        : 'A $_sinTelefono personas les falta el teléfono. Puedes seguir y ponerlos después: hacen falta para terminar.',
+                        ? tr('A 1 persona le falta el teléfono. Puedes seguir y ponerlo después: hace falta para terminar.')
+                        : tr('A {sinTelefono} personas les falta el teléfono. Puedes seguir y ponerlos después: hacen falta para terminar.', {'sinTelefono': _sinTelefono}),
                     style: t.textTheme.bodyMedium,
                   ),
                 ),
@@ -631,8 +632,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                   : <String>[
                       if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
                       if (_filas[i].unidades != null)
-                        '${cantidadTexto(_filas[i].unidades!, 2)} · '
-                            'cobra ${pesos(_filas[i].unidades! * valor * (k < 1 ? 1 : k) ~/ 2)}',
+                        tr('{cantidadTexto} · '
+                            'cobra {pesos}', {'cantidadTexto': cantidadTexto(_filas[i].unidades!, 2), 'pesos': pesos(_filas[i].unidades! * valor * (k < 1 ? 1 : k) ~/ 2)}),
                       if (_filas[i].fechaTexto.isNotEmpty)
                         _filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!),
                     ].join(' · '),
@@ -661,7 +662,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     return Scaffold(
       appBar: AppBar(
         // F71: al pasar un san que ya empezó, la pantalla lo dice.
-        title: Text(widget.migrar ? 'Pasar tu san a MiSan' : 'Traer desde Excel'),
+        title: Text(widget.migrar ? tr('Pasar tu san a MiSan') : tr('Traer desde Excel')),
         leading: BotonVolver('/nuevo'),
       ),
       body: ListView(
@@ -675,11 +676,11 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                 children: <Widget>[
                   Semantics(
                     header: true,
-                    child: Text('Sube la lista de tu san que ya empezó.',
+                    child: Text(tr('Sube la lista de tu san que ya empezó.'),
                         style: estiloTitulo(26, altura: 1.15, color: t.colorScheme.onSurface)),
                   ),
                   const SizedBox(height: 8),
-                  Text('Después te pregunto lo que falte.',
+                  Text(tr('Después te pregunto lo que falte.'),
                       style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 ],
               ),
@@ -687,7 +688,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
           else if (widget.migrar)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Text('Sube la lista de tu san que ya empezó. Después te pregunto lo que falte.',
+              child: Text(tr('Sube la lista de tu san que ya empezó. Después te pregunto lo que falte.'),
                   style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             ),
           if (modoReal) ...<Widget>[
@@ -701,7 +702,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: TextButton(
                   onPressed: () => setState(() => _pegando = !_pegando),
-                  child: Text(_pegando ? 'Ocultar el pegado' : 'Pegar desde Excel'),
+                  child: Text(_pegando ? tr('Ocultar el pegado') : tr('Pegar desde Excel')),
                 ),
               ),
             ),
@@ -710,13 +711,13 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
               const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: Divider(height: 1)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Text('No le mandamos ningún mensaje a nadie por lo de antes.',
+                child: Text(tr('No le mandamos ningún mensaje a nadie por lo de antes.'),
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ),
             ],
           ] else ...<Widget>[
             SelectorSecciones(
-              etiquetas: const <String>['Pegar', 'Subir archivo'],
+              etiquetas: <String>[tr('Pegar'), tr('Subir archivo')],
               actual: _vista,
               alElegir: (int v) => setState(() => _vista = v),
             ),
@@ -744,7 +745,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Text(
-                            'Corrige $malas ${malas == 1 ? 'fila' : 'filas'} para seguir.',
+                            tr('Corrige {malas} {v1} para seguir.', {'malas': malas, 'v1': malas == 1 ? tr('fila') : tr('filas')}),
                             textAlign: TextAlign.center,
                             style: t.textTheme.labelMedium!
                                 .copyWith(color: context.col.tintaSuave),
@@ -754,14 +755,14 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Text(
-                            'Dinos si estás en la lista para seguir.',
+                            tr('Dinos si estás en la lista para seguir.'),
                             textAlign: TextAlign.center,
                             style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave),
                           ),
                         ),
                       FilledButton(
                         onPressed: puede ? _seguir : null,
-                        child: const Text('Seguir'),
+                        child: Text(tr('Seguir')),
                       ),
                     ],
                   ),
@@ -810,18 +811,18 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
           children: <Widget>[
             Semantics(
               header: true,
-              child: Text('Corregir esta fila', style: t.textTheme.titleLarge),
+              child: Text(tr('Corregir esta fila'), style: t.textTheme.titleLarge),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _nombre,
               textCapitalization: TextCapitalization.words,
-              decoration: campo('Nombre'),
+              decoration: campo(tr('Nombre')),
             ),
             const SizedBox(height: 12),
             CampoCelular(
               controlador: _telefono,
-              decoracion: campo('Teléfono',
+              decoracion: campo(tr('Teléfono'),
                   errorText: _telefono.malo && _telefono.error ? _telefono.textoDeError : null),
               alCambiar: (String _) => setState(() {}),
             ),
@@ -829,12 +830,12 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
             TextField(
               controller: _numeros,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: campo('Números'),
+              decoration: campo(tr('Números')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _fecha,
-              decoration: campo('Fecha de cobro (opcional)'),
+              decoration: campo(tr('Fecha de cobro (opcional)')),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -845,7 +846,7 @@ class EstadoHojaCorregirFila extends State<HojaCorregirFila> {
                     fechaTexto: _fecha.text.trim(),
                     sinTotal: true,
                   )),
-              child: const Text('Guardar cambios'),
+              child: Text(tr('Guardar cambios')),
             ),
           ],
         ),
@@ -864,11 +865,11 @@ String textoFilaRevision({int? unidades, int? paga, String? fecha, String? telef
   final bool varios = unidades != null &&
       (cobranPorFecha != null ? unidades > cobranPorFecha : unidades >= 4); // unidades van en medios
   final String cobra = fecha == null
-      ? 'Se asigna sola'
-      : (varios ? 'cobra el $fecha y otra fecha que pone MiSan' : (cobranPorFecha != null ? 'cobra el $fecha' : fecha));
+      ? tr('Se asigna sola')
+      : (varios ? tr('cobra el {fecha} y otra fecha que pone MiSan', {'fecha': fecha}) : (cobranPorFecha != null ? tr('cobra el {fecha}', {'fecha': fecha}) : fecha));
   final String primera = <String>[
     if (unidades != null) cantidadTexto(unidades, 2),
-    if (paga != null) 'paga ${pesos(paga)} cada fecha',
+    if (paga != null) tr('paga {pesos} cada fecha', {'pesos': pesos(paga)}),
     cobra,
   ].join(' · ');
   return telefono == null ? primera : '$primera\n$telefono';
@@ -878,8 +879,8 @@ String textoFilaRevision({int? unidades, int? paga, String? fecha, String? telef
 /// 24 dic 2026, 12 ene 2027… (ver todas).»
 String textoAvisoAMedida(List<DateTime> fechas) {
   final List<String> tres = <String>[for (final DateTime d in fechas.take(3)) fechaConAnio(d)];
-  return 'Tu lista trae ${fechas.length} fechas que no siguen un calendario parejo. El san se crea con esas mismas '
-      'fechas: ${tres.join(', ')}${fechas.length > 3 ? '…' : '.'} (ver todas).';
+  return tr('Tu lista trae {fechas} fechas que no siguen un calendario parejo. El san se crea con esas mismas '
+      'fechas: {tres}{v1} (ver todas).', {'fechas': fechas.length, 'tres': tres.join(', '), 'v1': fechas.length > 3 ? '…' : '.'});
 }
 
 /// La hoja con la lista numerada de las fechas a la medida (solo lectura).
@@ -902,7 +903,7 @@ Future<void> verFechasAMedida(BuildContext context, List<DateTime> fechas,
             children: <Widget>[
               Semantics(
                 header: true,
-                child: Text('Las ${fechas.length} fechas del san', style: t.textTheme.titleLarge),
+                child: Text(tr('Las {fechas} fechas del san', {'fechas': fechas.length}), style: t.textTheme.titleLarge),
               ),
               const SizedBox(height: 8),
               for (int i = 0; i < fechas.length; i++)
@@ -912,7 +913,7 @@ Future<void> verFechasAMedida(BuildContext context, List<DateTime> fechas,
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
-                      mia ? '$base · tú cobras${monto == null ? '' : ' $monto'}' : base,
+                      mia ? tr('{base} · tú cobras{v1}', {'base': base, 'v1': monto == null ? '' : ' $monto'}) : base,
                       style: mia
                           ? t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700, color: hoja.col.secundario)
                           : t.textTheme.bodyLarge,
@@ -920,7 +921,7 @@ Future<void> verFechasAMedida(BuildContext context, List<DateTime> fechas,
                   );
                 }),
               const SizedBox(height: 8),
-              Text(puso == null ? 'Para mover una fecha, usa el lápiz en Armar.' : 'Las fechas las puso ${conPunto(puso)}',
+              Text(puso == null ? tr('Para mover una fecha, usa el lápiz en Armar.') : tr('Las fechas las puso {conPunto}', {'conPunto': conPunto(puso)}),
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             ],
           ),

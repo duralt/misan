@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo;
+import '../../idioma.dart';
 import '../../real/pagos_reales.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
@@ -106,9 +107,9 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text('No pudimos abrir el comprobante.', style: Theme.of(context).textTheme.bodyLarge),
+              Text(tr('No pudimos abrir el comprobante.'), style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: 12),
-              FilledButton(onPressed: _cargando ? null : _leer, child: const Text('Reintentar')),
+              FilledButton(onPressed: _cargando ? null : _leer, child: Text(tr('Reintentar'))),
             ],
           ),
         ),
@@ -124,13 +125,13 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
         _url!,
         fit: BoxFit.contain,
         loadingBuilder: (BuildContext _, Widget hijo, ImageChunkEvent? p) =>
-            p == null ? hijo : const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+            p == null ? hijo : Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
         errorBuilder: (BuildContext _, Object __, StackTrace? ___) => _falla(),
       );
     } else if (_fallo) {
       return _falla();
     } else {
-      return const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'));
+      return Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando')));
     }
     return InteractiveViewer(minScale: 1, maxScale: 5, child: Center(child: foto));
   }
@@ -145,13 +146,13 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
           children: <Widget>[
             IconButton(
               icon: const Icon(Icons.arrow_back_rounded),
-              tooltip: 'Volver',
+              tooltip: tr('Volver'),
               onPressed: () => cerrarUnaVez(context),
             ),
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text('Comprobante de ${widget.nombre}', style: t.textTheme.titleLarge),
+                child: Text(tr('Comprobante de {nombre}', {'nombre': widget.nombre}), style: t.textTheme.titleLarge),
               ),
             ),
           ],
@@ -175,7 +176,7 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
                         cerrarUnaVez(context);
                         widget.alNoLlegar!();
                       },
-                      child: const Text('No me llegó'),
+                      child: Text(tr('No me llegó')),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -186,14 +187,14 @@ class _EstadoVisorComprobante extends State<_VisorComprobante> {
                               cerrarUnaVez(context);
                               widget.alLlegar!();
                             },
-                            child: const Text('Me llegó'),
+                            child: Text(tr('Me llegó')),
                           )
                         : FilledButton(
                             onPressed: () {
                               cerrarUnaVez(context);
                               widget.alLlegar!();
                             },
-                            child: const Text('Me llegó'),
+                            child: Text(tr('Me llegó')),
                           ),
                   ),
                 ],
@@ -243,8 +244,8 @@ class _EstadoAdjunto extends State<AdjuntoComprobante> {
       if (a != null) widget.alCambiar(a.bytes);
     } on NoSePudoLeerArchivo {
       if (!mounted) return;
-      setState(() => _error = 'No pudimos leer esa foto. Prueba con otra.');
-      avisar(context, 'No pudimos leer esa foto. Prueba con otra.');
+      setState(() => _error = tr('No pudimos leer esa foto. Prueba con otra.'));
+      avisar(context, tr('No pudimos leer esa foto. Prueba con otra.'));
     } finally {
       if (mounted) setState(() => _leyendo = false);
     }
@@ -256,14 +257,14 @@ class _EstadoAdjunto extends State<AdjuntoComprobante> {
     final Uint8List? b = widget.bytes;
     final Widget cuerpo;
     if (_leyendo) {
-      cuerpo = const OutlinedButton(
+      cuerpo = OutlinedButton(
         onPressed: null,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-            SizedBox(width: 8),
-            Text('Leyendo la foto…'),
+            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 8),
+            Text(tr('Leyendo la foto…')),
           ],
         ),
       );
@@ -271,14 +272,14 @@ class _EstadoAdjunto extends State<AdjuntoComprobante> {
       cuerpo = OutlinedButton.icon(
         onPressed: widget.habilitado ? _elegir : null,
         icon: const Icon(Icons.photo_outlined),
-        label: const Text('Adjuntar comprobante'),
+        label: Text(tr('Adjuntar comprobante')),
       );
     } else {
       cuerpo = Row(
         children: <Widget>[
           Semantics(
             button: true,
-            label: 'Ver el comprobante',
+            label: tr('Ver el comprobante'),
             child: InkWell(
               onTap: () => verComprobanteReal(context, nombre: widget.nombre, bytes: b),
               child: ClipRRect(
@@ -300,13 +301,13 @@ class _EstadoAdjunto extends State<AdjuntoComprobante> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('Comprobante listo', style: t.textTheme.bodyLarge),
+                Text(tr('Comprobante listo'), style: t.textTheme.bodyLarge),
                 Wrap(
                   children: <Widget>[
-                    TextButton(onPressed: widget.habilitado ? _elegir : null, child: const Text('Cambiar')),
+                    TextButton(onPressed: widget.habilitado ? _elegir : null, child: Text(tr('Cambiar'))),
                     TextButton(
                       onPressed: widget.habilitado ? () => widget.alCambiar(null) : null,
-                      child: const Text('Quitar'),
+                      child: Text(tr('Quitar')),
                     ),
                   ],
                 ),

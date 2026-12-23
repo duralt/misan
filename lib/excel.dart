@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'datos.dart';
+import 'idioma.dart';
 import 'paises.dart';
 import 'xlsx/escribir_xlsx.dart';
 import 'xlsx/leer_xlsx.dart';
@@ -627,19 +628,19 @@ int? valorDeFilas(List<FilaImportada> filas, {bool totalEsCobro = false, int fec
 /// que cobra); nulo para no revisar el total.
 String? problemaDeFila(FilaImportada f, int valor,
     {required bool hayFechas, int? multiploTotal = 1}) {
-  if (f.nombre.trim().isEmpty) return 'Falta el nombre';
+  if (f.nombre.trim().isEmpty) return tr('Falta el nombre');
   final String? celularMalo = problemaDeCelular(f.telefono);
   if (celularMalo != null) return celularMalo;
   final int? n = f.unidades;
   // Medio o enteros: ½, 1, 2, 3… (1.5 y 2.5 no se aceptan, ni 0.25).
   if (f.fraccion || (n != null && !cantidadValida(n, 2))) return textoMediosOEnteros;
-  if (n == null || n <= 0) return 'Falta la cantidad de números';
+  if (n == null || n <= 0) return tr('Falta la cantidad de números');
   if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal ~/ 2) {
-    return 'El total no cuadra: ${cantidadTexto(n, 2)} ${n <= 2 ? 'es' : 'son'} ${pesos(n * valor * multiploTotal ~/ 2)}';
+    return tr('El total no cuadra: {cantidadTexto} {v1} {pesos}', {'cantidadTexto': cantidadTexto(n, 2), 'v1': n <= 2 ? tr('es') : tr('son'), 'pesos': pesos(n * valor * multiploTotal ~/ 2)});
   }
   // Un texto que no es fecha ni «primero»/«último»: se dice antes de crear (nada se ignora en silencio).
   if (f.fechaTexto.trim().isNotEmpty && f.fecha == null && f.pedido == null) {
-    return 'No entendimos la fecha “${f.fechaTexto.trim()}”. Corrígela o déjala vacía.';
+    return tr('No entendimos la fecha “{fechaTexto}”. Corrígela o déjala vacía.', {'fechaTexto': f.fechaTexto.trim()});
   }
   return null;
 }
@@ -696,12 +697,12 @@ List<String> problemasDeFechas(List<FilaImportada> filas) {
     ejemplos = <DateTime>[otra, ejemplos.first]..sort();
   }
   final List<String> partes = <String>[
-    for (final DateTime d in ejemplos) 'el ${fechaConAnio(d)} suma ${cantidadSola(sumas[d]!, 2)}',
+    for (final DateTime d in ejemplos) tr('el {fechaConAnio} suma {cantidadSola}', {'fechaConAnio': fechaConAnio(d), 'cantidadSola': cantidadSola(sumas[d]!, 2)}),
   ];
   final String lista = partes.length == 1
       ? partes.first
-      : '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
-  return <String>['Cada fecha tiene que sumar los mismos números: $lista.'];
+      : tr('{partes} y {partes2}', {'partes': partes.sublist(0, partes.length - 1).join(', '), 'partes2': partes.last});
+  return <String>[tr('Cada fecha tiene que sumar los mismos números: {lista}.', {'lista': lista})];
 }
 
 /// 0.34.0: si TODAS las filas traen fecha y cada fecha suma lo mismo (S, en mitades de número) y S × fechas = el
@@ -781,13 +782,13 @@ List<List<String>> filasDeSan(San san) {
   final bool conGanancia = san.gananciaPct > 0;
   return <List<String>>[
     <String>[
-      'Nombre',
-      'Teléfono',
-      'Números',
-      conMoneda('Paga por fecha', san.moneda),
-      conMoneda('Cobra en total', san.moneda),
-      'Fecha de cobro',
-      if (conGanancia) conMoneda('Comisión de quien organiza', san.moneda),
+      tr('Nombre'),
+      tr('Teléfono'),
+      tr('Números'),
+      conMoneda(tr('Paga por fecha'), san.moneda),
+      conMoneda(tr('Cobra en total'), san.moneda),
+      tr('Fecha de cobro'),
+      if (conGanancia) conMoneda(tr('Comisión de quien organiza'), san.moneda),
     ],
     for (final Participacion p in san.participaciones)
       <String>[
@@ -799,7 +800,7 @@ List<List<String>> filasDeSan(San san) {
         <String>[
           for (int i = 0; i < cobros.length && i < fechas.length; i++)
             if (cobros[i].any((Cobro c) => c.miembro == p.miembro)) fechaDMA(fechas[i]),
-        ].join(' y '),
+        ].join(tr(' y ')),
         if (conGanancia)
           '${p.miembro == san.organizadora ? 0 : san.gananciaDe(san.cobroDeUnidades(p.numeros))}',
       ],
@@ -811,7 +812,7 @@ Uint8List exportarXlsx(San san) => escribirXlsx(filasDeSan(san), hoja: 'San');
 
 /// Las filas del modelo descargable: títulos y tres ejemplos con nombres inventados.
 List<List<String>> filasDelModelo() => <List<String>>[
-      <String>['Nombre', 'Teléfono', 'Números', 'Fecha de cobro'],
+      <String>[tr('Nombre'), tr('Teléfono'), tr('Números'), tr('Fecha de cobro')],
       <String>['Ana Pérez', '809-555-0101', '5', fechaConAnio(DateTime(2026, 12, 17))], // idiomas: no
       <String>['Luis Gómez', '809-555-0102', '3', fechaConAnio(DateTime(2026, 12, 17))], // idiomas: no
       <String>['Marta Díaz', '809-555-0103', '2', fechaConAnio(DateTime(2026, 12, 24))], // idiomas: no
@@ -822,7 +823,7 @@ List<List<String>> filasDelModelo() => <List<String>>[
 const String nombreDePlantilla = 'MiSan - plantilla.xlsx'; // idiomas: no
 
 List<List<String>> filasDeLaPlantilla() => <List<String>>[
-      <String>['Nombre', 'Números', 'Teléfono', 'Fecha de cobro (opcional)'],
+      <String>[tr('Nombre'), tr('Números'), tr('Teléfono'), tr('Fecha de cobro (opcional)')],
       <String>['Ana Pérez', '2', '809-555-0101', fechaConAnio(DateTime(2026, 12, 17))], // idiomas: no
       <String>['Luis Gómez', '1', '809-555-0102', ''], // idiomas: no
     ];
@@ -1008,7 +1009,7 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
   final int nFechas = porFecha <= 0 ? 0 : total ~/ porFecha;
   return San(
     id: id ?? 'excel-${++_seqImportacion}',
-    nombre: nombre ?? 'San de Excel',
+    nombre: nombre ?? tr('San de Excel'),
     rol: Rol.administras,
     cuota: valor,
     frecuencia: fechasAMedida(filas) != null ? frecuenciaAMedida : calendario.frecuencia.name,

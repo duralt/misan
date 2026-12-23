@@ -1,3 +1,4 @@
+import '../idioma.dart';
 import '../widgets/abrir_una_vez.dart';
 import 'dart:ui' show FontFeature;
 
@@ -22,7 +23,7 @@ import '../widgets/cerrar_hoja.dart';
 
 /// «Luis G. cobra RD$7,000 el lun 17 may 2027.» (con el san formándose); en primera persona, «Cobras …».
 String textoCobroFormando(String nombre, bool mio, int bruto, DateTime fecha, {required Moneda moneda}) =>
-    '${mio ? 'Cobras' : '$nombre cobra'} ${moneda.escribe(bruto)} el ${fechaCorta(fecha).toLowerCase()} ${fecha.year}.';
+    tr('{v1} {dinero} el {fechaCorta} {year}.', {'v1': mio ? tr('Cobras') : tr('{nombre} cobra', {'nombre': nombre}), 'dinero': moneda.escribe(bruto), 'fechaCorta': fechaCorta(fecha).toLowerCase(), 'year': fecha.year});
 
 /// Lo que necesita la hoja «Detalle de tu cobro».
 class ArgsDetalleCobro {
@@ -158,7 +159,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   /// Primer renglón del título; el nombre del san va debajo, más pequeño.
   String get _titulo {
     final String dia = fechaCorta(_a.fecha);
-    return _esMio ? 'Tu cobro del $dia' : 'Cobro de ${_a.cobrador.corto} del ${fechaSinDia(_a.fecha)}';
+    return _esMio ? tr('Tu cobro del {dia}', {'dia': dia}) : tr('Cobro de {corto} del {fechaSinDia}', {'corto': _a.cobrador.corto, 'fechaSinDia': fechaSinDia(_a.fecha)});
   }
 
   String get _fechaId => fechaIdReal(_a.san.id, _a.indice) ?? '';
@@ -177,7 +178,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
           _recordados.add(id);
         }
       });
-      if (r != 'sin_app') avisar(context, conPunto('Le recordamos a ${f.nombre}'));
+      if (r != 'sin_app') avisar(context, conPunto(tr('Le recordamos a {nombre}', {'nombre': f.nombre})));
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
@@ -222,15 +223,15 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final bool yaRecordado = _recordados.contains(id);
     if ((!f.puedeRecordar && !_sinApp.contains(id)) || f.miembroId == null || yaRecordado) {
       final String motivo = yaRecordado
-          ? conPunto('Ya le recordaste hoy a ${f.nombre}')
-          : ((f.porqueNo ?? '').trim().isEmpty ? 'Todavía no se le puede enviar un recordatorio.' : f.porqueNo!);
+          ? conPunto(tr('Ya le recordaste hoy a {nombre}', {'nombre': f.nombre}))
+          : ((f.porqueNo ?? '').trim().isEmpty ? tr('Todavía no se le puede enviar un recordatorio.') : f.porqueNo!);
       await showDialog<void>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: const Text('Todavía no se le puede recordar'),
+          title: Text(tr('Todavía no se le puede recordar')),
           content: Text(motivo),
           actions: <Widget>[
-            FilledButton(onPressed: () => cerrarUnaVez(d), child: const Text('Entendido')),
+            FilledButton(onPressed: () => cerrarUnaVez(d), child: Text(tr('Entendido'))),
           ],
         ),
       );
@@ -240,12 +241,12 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
       final bool? escribir = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: Text('Recordarle a ${f.nombre}'),
-          content: Text('${f.nombre} no tiene la app: no le llega el aviso. Escríbele tú.'),
+          title: Text(tr('Recordarle a {nombre}', {'nombre': f.nombre})),
+          content: Text(tr('{nombre} no tiene la app: no le llega el aviso. Escríbele tú.', {'nombre': f.nombre})),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
             if (f.telefono != null)
-              FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Escribirle por WhatsApp')),
+              FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Escribirle por WhatsApp'))),
           ],
         ),
       );
@@ -258,22 +259,22 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final String? eleccion = await showDialog<String>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        title: Text('Recordarle a ${f.nombre}'),
+        title: Text(tr('Recordarle a {nombre}', {'nombre': f.nombre})),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('Le llegará un aviso en MiSan: le falta enviarte ${_a.san.dinero(f.monto)} de tu cobro del $dia.'),
+            Text(tr('Le llegará un aviso en MiSan: le falta enviarte {dinero} de tu cobro del {dia}.', {'dinero': _a.san.dinero(f.monto), 'dia': dia})),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () => cerrarUnaVez(d, 'whatsapp'),
-              child: const Text('Recordarle por WhatsApp'),
+              child: Text(tr('Recordarle por WhatsApp')),
             ),
           ],
         ),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, 'no'), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, 'enviar'), child: const Text('Enviar recordatorio')),
+          TextButton(onPressed: () => cerrarUnaVez(d, 'no'), child: Text(tr('Cancelar'))),
+          FilledButton(onPressed: () => cerrarUnaVez(d, 'enviar'), child: Text(tr('Enviar recordatorio'))),
         ],
       ),
     );
@@ -305,11 +306,11 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        title: Text('¿${f.nombre} ya pagó ${_a.san.dinero(f.monto)}?'),
-        content: const Text('Queda anotado a tu nombre y lo ve todo el san.'),
+        title: Text(tr('¿{nombre} ya pagó {dinero}?', {'nombre': f.nombre, 'dinero': _a.san.dinero(f.monto)})),
+        content: Text(tr('Queda anotado a tu nombre y lo ve todo el san.')),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Todavía no')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, ya pagó')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Todavía no'))),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Sí, ya pagó'))),
         ],
       ),
     );
@@ -318,7 +319,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
       try {
         await anotarPagoPorReal(_fechaId, id);
         widget.cambio?.value = true;
-        if (mounted) avisar(context, conPunto('Anotamos el pago de ${f.nombre}'));
+        if (mounted) avisar(context, conPunto(tr('Anotamos el pago de {nombre}', {'nombre': f.nombre})));
         await _leer(silencioso: true);
       } on ErrorDeServidor catch (e) {
         if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
@@ -360,14 +361,14 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final bool porConfirmar = f.estado == EstadoDeAporte.porConfirmar;
     final bool puedeConfirmar = porConfirmar && _esMio && f.puedoRevisar == true && f.pagoId != null;
     String estadoTexto = f.texto(propio: _esMio);
-    if (porConfirmar && f.puedoRevisar == false) estadoTexto = 'Falta que lo confirme ${_a.cobrador.corto}';
-    if (faltaOno && _recordados.contains(id)) estadoTexto = 'Le recordaste hoy';
+    if (porConfirmar && f.puedoRevisar == false) estadoTexto = tr('Falta que lo confirme {corto}', {'corto': _a.cobrador.corto});
+    if (faltaOno && _recordados.contains(id)) estadoTexto = tr('Le recordaste hoy');
     final TextStyle tenue = t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant);
     // Sin la app: el estado del pago va SIEMPRE en la primera línea; debajo, quién lo anota.
     final bool sinApp = f.sinApp || _sinApp.contains(id);
     final bool yoOrganizo = puedeOrganizar(_a.san);
     final String? notaSinApp = sinApp
-        ? (yoOrganizo ? 'Sin la app: lo anotas tú' : 'Sin la app: lo anota ${_organiza()}')
+        ? (yoOrganizo ? tr('Sin la app: lo anotas tú') : tr('Sin la app: lo anota {organiza}', {'organiza': _organiza()}))
         : null;
     // «Recordarle» no se ofrece a quien no tiene la app, ni se repite si ya se le recordó hoy.
     final bool puedeRec = faltaOno &&
@@ -401,7 +402,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
             ],
           ),
           if (faltaOno && f.ultimoRecordatorio != null)
-            Text('Último recordatorio: ${cuandoTexto(f.ultimoRecordatorio!, DateTime.now())}', style: tenue),
+            Text(tr('Último recordatorio: {cuandoTexto}', {'cuandoTexto': cuandoTexto(f.ultimoRecordatorio!, DateTime.now())}), style: tenue),
           if (faltaOno && _esMio && !sinApp && !f.puedeRecordar && f.porqueNo != null && !_recordados.contains(id))
             Text(f.porqueNo!, style: tenue),
           if (puedeRec)
@@ -412,7 +413,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 onPressed: _recordando.contains(id) ? null : () => _tocarRecordarle(f),
                 child: _recordando.contains(id)
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text('Recordarle a ${f.nombre}'),
+                    : Text(tr('Recordarle a {nombre}', {'nombre': f.nombre})),
               ),
             ),
           // Quien tiene la app y no se le puede (o ya no se le puede) recordar dentro de MiSan: WhatsApp siempre.
@@ -422,7 +423,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
               child: TextButton(
                 style: _estiloAccion(context),
                 onPressed: () => _recordarPorWhatsApp(f),
-                child: const Text('Recordarle por WhatsApp'),
+                child: Text(tr('Recordarle por WhatsApp')),
               ),
             ),
           if (puedeWhatsApp)
@@ -432,17 +433,17 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 style: _estiloAccion(context),
                 onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(f.telefono!,
                     texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia, moneda: _a.san.moneda))),
-                child: const Text('Escribirle por WhatsApp'),
+                child: Text(tr('Escribirle por WhatsApp')),
               ),
             ),
-          if (_sinApp.contains(id) && !f.sinApp) Text(conPunto('${f.nombre} no tiene la app'), style: t.textTheme.bodyMedium),
+          if (_sinApp.contains(id) && !f.sinApp) Text(conPunto(tr('{nombre} no tiene la app', {'nombre': f.nombre})), style: t.textTheme.bodyMedium),
           if (puedeAnotar)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
                 style: _estiloAccion(context),
                 onPressed: () => _anotarQuePago(f),
-                child: Text('Anotar que ${f.nombre} pagó'),
+                child: Text(tr('Anotar que {nombre} pagó', {'nombre': f.nombre})),
               ),
             ),
           if (puedeConfirmar)
@@ -450,7 +451,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
               key: ValueKey<String>('pago-${f.pagoId}'),
               pago: _pagoDe(f),
               nombre: f.nombre,
-              repetidoDonde: f.repetido ? (f.repetidoDonde ?? 'otro pago') : null,
+              repetidoDonde: f.repetido ? (f.repetidoDonde ?? tr('otro pago')) : null,
               comprobante: f.capturaPath,
               conSinComprobante: true,
               alTerminar: () {
@@ -467,7 +468,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                   TextButton(
                     style: _estiloAccion(context),
                     onPressed: () => verComprobanteReal(context, nombre: f.nombre, ruta: f.capturaPath),
-                    child: const Text('Ver comprobante'),
+                    child: Text(tr('Ver comprobante')),
                   ),
                 BotonVerRecibo(pagoId: f.pagoId),
               ],
@@ -499,7 +500,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final bool conBoton = _esMio && (estado == EstadoComision.pendiente || estado == EstadoComision.noLlego);
     return <Widget>[
       const SizedBox(height: 20),
-      Text('La comisión', style: t.textTheme.titleSmall),
+      Text(tr('La comisión'), style: t.textTheme.titleSmall),
       const SizedBox(height: 4),
       Text(l.first, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
       for (final String x in l.skip(1)) Text(x, style: t.textTheme.bodyMedium),
@@ -526,11 +527,11 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   /// le pasa a quien organiza y lo que queda.
   List<String> _frases(List<String> deDonde, int neto, int ganancia) {
     if (ganancia <= 0) return <String>[for (final String l in deDonde) _esMio ? '$l.' : _aTercera('$l.')];
-    final String primera = deDonde.isEmpty ? 'Los demás te pagan ${_a.san.dinero(neto + ganancia)}' : deDonde.first;
+    final String primera = deDonde.isEmpty ? tr('Los demás te pagan {dinero}', {'dinero': _a.san.dinero(neto + ganancia)}) : deDonde.first;
     return <String>[
       _esMio ? '$primera.' : _aTercera('$primera.'),
-      montoPegado('De ahí, ${_a.san.dinero(ganancia)} son la comisión de quien organiza (${_organiza()}).'),
-      montoPegado('${_esMio ? 'Te quedan' : 'Le quedan'} ${_a.san.dinero(neto)}.'),
+      montoPegado(tr('De ahí, {dinero} son la comisión de quien organiza ({organiza}).', {'dinero': _a.san.dinero(ganancia), 'organiza': _organiza()})),
+      montoPegado('${_esMio ? tr('Te quedan') : tr('Le quedan')} ${_a.san.dinero(neto)}.'),
     ];
   }
 
@@ -592,7 +593,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
         children: <Widget>[
           Row(children: <Widget>[
             IconButton(
-              tooltip: 'Volver',
+              tooltip: tr('Volver'),
               icon: const Icon(Icons.arrow_back),
               onPressed: () => Navigator.of(context).pop(),
             ),
@@ -614,10 +615,10 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: formando
                   ? <Widget>[
-                      Text(textoCobroFormando(_esMio ? 'Tú' : _a.cobrador.corto, _esMio, brutoDeFecha, _a.fecha, moneda: _a.san.moneda),
+                      Text(textoCobroFormando(_esMio ? tr('Tú') : _a.cobrador.corto, _esMio, brutoDeFecha, _a.fecha, moneda: _a.san.moneda),
                           style: t.textTheme.titleMedium),
                       const SizedBox(height: 8),
-                      Text('Quién ${_esMio ? 'te' : 'le'} paga y cuánto sale cuando empiece el san.',
+                      Text(tr('Quién {v1} paga y cuánto sale cuando empiece el san.', {'v1': _esMio ? tr('te') : tr('le')}),
                           style: t.textTheme.bodyLarge),
                     ]
                   : <Widget>[
@@ -629,14 +630,14 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                         color: t.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(10)),
-                    child: Text('Ya te llegó todo.', style: t.textTheme.bodyLarge),
+                    child: Text(tr('Ya te llegó todo.'), style: t.textTheme.bodyLarge),
                   ),
                 // 1. Lo que te llega (o «te queda», si hay ganancia de quien organiza).
                 if (neto != null) ...<Widget>[
                   Text(
                       ganancia > 0
-                          ? (_esMio ? 'Lo que te queda' : 'Lo que le queda')
-                          : (_esMio ? 'Lo que te llega' : 'Lo que le llega'),
+                          ? (_esMio ? tr('Lo que te queda') : tr('Lo que le queda'))
+                          : (_esMio ? tr('Lo que te llega') : tr('Lo que le llega')),
                       style: t.textTheme.labelLarge),
                   Text(_a.san.dinero(neto), style: cifras(t.textTheme.headlineMedium!, peso: FontWeight.w700)),
                   const SizedBox(height: 4),
@@ -651,33 +652,33 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 // 2. Quién te ha pagado.
                 Text(
                     filas == null || filas.isEmpty
-                        ? '¿Quién ${_esMio ? 'te' : 'le'} paga?'
-                        : '¿Quién ${_esMio ? 'te' : 'le'} paga? (${_confirmados(filas)} de ${filas.length} '
-                            '${_confirmados(filas) == 1 ? 'confirmado' : 'confirmados'})',
+                        ? tr('¿Quién {v1} paga?', {'v1': _esMio ? tr('te') : tr('le')})
+                        : tr('¿Quién {v1} paga? ({confirmados} de {filas} '
+                            '{v2})', {'v1': _esMio ? tr('te') : tr('le'), 'confirmados': _confirmados(filas), 'filas': filas.length, 'v2': _confirmados(filas) == 1 ? tr('confirmado') : tr('confirmados')}),
                     style: t.textTheme.titleSmall),
                 const SizedBox(height: 4),
                 if (_sinLista)
-                  Text('La lista de quién ha pagado llega en un momento.', style: t.textTheme.bodyMedium)
+                  Text(tr('La lista de quién ha pagado llega en un momento.'), style: t.textTheme.bodyMedium)
                 else if (filas != null && filas.isEmpty && !_cargando)
-                  Text('Nadie tiene que pagar este cobro.', style: t.textTheme.bodyMedium)
+                  Text(tr('Nadie tiene que pagar este cobro.'), style: t.textTheme.bodyMedium)
                 else if (filas != null)
                   for (final FilaDetalleCobro f in filas) _filaDeAporte(context, f),
                 // 3. La cuenta.
                 if (cuenta != null) ...<Widget>[
                   const SizedBox(height: 20),
-                  Text('La cuenta', style: t.textTheme.titleSmall),
+                  Text(tr('La cuenta'), style: t.textTheme.titleSmall),
                   const SizedBox(height: 4),
-                  linea('Ya te llegó', cuenta.llego),
-                  if (cuenta.porConfirmar > 0) linea('Esperan que confirmes', cuenta.porConfirmar),
-                  linea('Falta', cuenta.falta),
+                  linea(tr('Ya te llegó'), cuenta.llego),
+                  if (cuenta.porConfirmar > 0) linea(tr('Esperan que confirmes'), cuenta.porConfirmar),
+                  linea(tr('Falta'), cuenta.falta),
                   const Divider(height: 12),
                   if (ganancia > 0) ...<Widget>[
-                    linea(_esMio ? 'Los demás te pagan' : 'Los demás le pagan', cuenta.total, fuerte: true),
-                    linea('Comisión de quien organiza (${_organiza()})', ganancia, resta: true),
+                    linea(_esMio ? tr('Los demás te pagan') : tr('Los demás le pagan'), cuenta.total, fuerte: true),
+                    linea(tr('Comisión de quien organiza ({organiza})', {'organiza': _organiza()}), ganancia, resta: true),
                     const Divider(height: 12, thickness: 2),
-                    linea(_esMio ? 'Te quedan' : 'Le quedan', cuenta.total - ganancia, fuerte: true),
+                    linea(_esMio ? tr('Te quedan') : tr('Le quedan'), cuenta.total - ganancia, fuerte: true),
                   ] else
-                    linea(_esMio ? 'Total que te toca' : 'Total que le toca', cuenta.total, fuerte: true),
+                    linea(_esMio ? tr('Total que te toca') : tr('Total que le toca'), cuenta.total, fuerte: true),
                 ],
                 // 4. La comisión de quien organiza.
                 ..._bloqueComision(t, ganancia),
@@ -732,7 +733,7 @@ class _EstadoListaDeCobro extends State<ListaDeCobro> {
 
 /// «RD$1,850 + RD$150 de comisión = RD$2,000»: lo que queda más la comisión es lo que pagan los demás.
 String textoComprobacionComision(int neto, int comision, {required Moneda moneda}) =>
-    montoPegado('${moneda.escribe(neto)} + ${moneda.escribe(comision)} de comisión = ${moneda.escribe(neto + comision)}');
+    montoPegado(tr('{dinero} + {dinero2} de comisión = {dinero3}', {'dinero': moneda.escribe(neto), 'dinero2': moneda.escribe(comision), 'dinero3': moneda.escribe(neto + comision)}));
 
 String _d(DateTime d) => fechaSinDia(d);
 
@@ -752,28 +753,28 @@ List<String> textosDeComision({
   final String? conf = confirmada == null ? null : _d(confirmada);
   if (propio) {
     return switch (estado) {
-      EstadoComision.noLlega => <String>['Comisión de $organiza: $monto', 'Se la envías cuando llegue tu cobro, desde el ${_d(fecha)}.'],
-      EstadoComision.pendiente => <String>['Te falta mandarle $monto de comisión a $organiza${organiza.endsWith('.') ? '' : '.'}'],
-      EstadoComision.enviada => <String>[env == null ? 'Comisión enviada' : 'Comisión enviada el $env', 'Falta que $organiza confirme que le llegó.'],
+      EstadoComision.noLlega => <String>[tr('Comisión de {organiza}: {monto}', {'organiza': organiza, 'monto': monto}), tr('Se la envías cuando llegue tu cobro, desde el {d}.', {'d': _d(fecha)})],
+      EstadoComision.pendiente => <String>[tr('Te falta mandarle {monto} de comisión a {organiza}{v1}', {'monto': monto, 'organiza': organiza, 'v1': organiza.endsWith('.') ? '' : '.'})],
+      EstadoComision.enviada => <String>[env == null ? tr('Comisión enviada') : tr('Comisión enviada el {env}', {'env': env}), tr('Falta que {organiza} confirme que le llegó.', {'organiza': organiza})],
       EstadoComision.confirmada => <String>[
-          'Comisión entregada',
-          conf == null ? '$organiza confirmó que le llegó $monto.' : '$organiza confirmó el $conf que le llegó $monto.',
+          tr('Comisión entregada'),
+          conf == null ? tr('{organiza} confirmó que le llegó {monto}.', {'organiza': organiza, 'monto': monto}) : tr('{organiza} confirmó el {conf} que le llegó {monto}.', {'organiza': organiza, 'conf': conf, 'monto': monto}),
         ],
-      EstadoComision.noLlego => <String>['$organiza dice que no le llegó la comisión.'],
+      EstadoComision.noLlego => <String>[tr('{organiza} dice que no le llegó la comisión.', {'organiza': organiza})],
     };
   }
   return switch (estado) {
-    EstadoComision.noLlega => <String>['Tu comisión: $monto', '$cobrador te la envía cuando llegue su cobro, desde el ${_d(fecha)}.'],
-    EstadoComision.pendiente => <String>['A $cobrador le falta enviarte $monto de comisión.'],
+    EstadoComision.noLlega => <String>[tr('Tu comisión: {monto}', {'monto': monto}), tr('{cobrador} te la envía cuando llegue su cobro, desde el {d}.', {'cobrador': cobrador, 'd': _d(fecha)})],
+    EstadoComision.pendiente => <String>[tr('A {cobrador} le falta enviarte {monto} de comisión.', {'cobrador': cobrador, 'monto': monto})],
     EstadoComision.enviada => <String>[
-        env == null ? 'Comisión enviada' : 'Comisión enviada el $env',
-        '$cobrador te la envió${env == null ? '' : ' el $env'}: confírmala en Confirmar pagos.',
+        env == null ? tr('Comisión enviada') : tr('Comisión enviada el {env}', {'env': env}),
+        tr('{cobrador} te la envió{v1}: confírmala en Confirmar pagos.', {'cobrador': cobrador, 'v1': env == null ? '' : tr(' el {env}', {'env': env})}),
       ],
     EstadoComision.confirmada => <String>[
-        'Comisión entregada',
-        conf == null ? 'Confirmaste que te llegó $monto.' : 'Confirmaste el $conf que te llegó $monto.',
+        tr('Comisión entregada'),
+        conf == null ? tr('Confirmaste que te llegó {monto}.', {'monto': monto}) : tr('Confirmaste el {conf} que te llegó {monto}.', {'conf': conf, 'monto': monto}),
       ],
-    EstadoComision.noLlego => <String>[conPunto('Dijiste que no te llegó la comisión de $cobrador')],
+    EstadoComision.noLlego => <String>[conPunto(tr('Dijiste que no te llegó la comisión de {cobrador}', {'cobrador': cobrador}))],
   };
 }
 

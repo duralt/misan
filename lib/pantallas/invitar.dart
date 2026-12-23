@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature, PathMetric;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../idioma.dart';
 import '../widgets/boton_demo.dart';
 import '../paises.dart';
 import '../widgets/boton_volver.dart';
@@ -153,8 +154,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
 
   String _mensaje() {
     final SanNuevo s = _san;
-    return '${s.organiza.nombre} te invita a «${s.nombre}» en MiSan: ${s.cuotaTexto}, '
-        '${s.participantes} participantes. Entra aquí: ${s.enlace}';
+    return tr('{nombre} te invita a «{nombre2}» en MiSan: {cuotaTexto}, '
+        '{participantes} participantes. Entra aquí: {enlace}', {'nombre': s.organiza.nombre, 'nombre2': s.nombre, 'cuotaTexto': s.cuotaTexto, 'participantes': s.participantes, 'enlace': s.enlace});
   }
 
   void _whatsApp({String? para}) {
@@ -186,9 +187,9 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              opcion('Elegir de mis contactos', _contactosHoja),
-              opcion('Invitar por número', _numeroHoja),
-              opcion('Copiar enlace', () => _copiar(_san.enlace, 'Enlace copiado')),
+              opcion(tr('Elegir de mis contactos'), _contactosHoja),
+              opcion(tr('Invitar por número'), _numeroHoja),
+              opcion(tr('Copiar enlace'), () => _copiar(_san.enlace, tr('Enlace copiado'))),
             ],
           ),
         );
@@ -242,7 +243,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     }
     if (_san.orden == OrdenSan.sorteo) {
       await cargarCon(context,
-          mensaje: 'Repartiendo las fechas…', duracion: const Duration(milliseconds: 1500));
+          mensaje: tr('Repartiendo las fechas…'), duracion: const Duration(milliseconds: 1500));
       if (!mounted) return;
       showModalBottomSheet<void>(
         context: context,
@@ -256,8 +257,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
         '/orden',
         arguments: ArgumentosOrden(
           titulo: _san.orden == OrdenSan.papelitos
-              ? 'Anota el orden de los papelitos'
-              : 'Pon el orden',
+              ? tr('Anota el orden de los papelitos')
+              : tr('Pon el orden'),
           nombres: <String>[for (final Miembro m in _todos.take(_san.participantes)) m.nombre],
         ),
       );
@@ -303,7 +304,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     final int tomados = _numerosTomados.clamp(0, cupo);
     final int personas = 1 + _aceptaron;
     final String texto =
-        '${cantidadSola(tomados, _san.escala)} de ${cantidadSola(cupo, _san.escala)} números · $personas ${personas == 1 ? 'persona' : 'personas'}';
+        tr('{cantidadSola} de {cantidadSola2} números · {personas} {v1}', {'cantidadSola': cantidadSola(tomados, _san.escala), 'cantidadSola2': cantidadSola(cupo, _san.escala), 'personas': personas, 'v1': personas == 1 ? tr('persona') : tr('personas')});
     return Semantics(
       label: texto,
       child: Column(
@@ -332,7 +333,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     final List<String> ini = _iniciales;
     final int n = _san.participantes;
     return Semantics(
-      label: '$_adentro de $n dentro',
+      label: tr('{adentro} de {n} dentro', {'adentro': _adentro, 'n': n}),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -351,7 +352,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             ),
           ),
           const SizedBox(height: 8),
-          Text('$_adentro de $n dentro', style: t.textTheme.bodyMedium),
+          Text(tr('{adentro} de {n} dentro', {'adentro': _adentro, 'n': n}), style: t.textTheme.bodyMedium),
         ],
       ),
     );
@@ -370,7 +371,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                 children: <Widget>[
                   Expanded(
                     child: Semantics(
-                      label: 'Código de invitación ${_san.codigo.split('').join(' ')}',
+                      label: tr('Código de invitación {codigo}', {'codigo': _san.codigo.split('').join(' ')}),
                       child: ExcludeSemantics(
                         child: Text(
                           _san.codigo,
@@ -385,8 +386,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.copy_rounded),
-                    tooltip: 'Copiar código',
-                    onPressed: () => _copiar(_san.codigo, 'Código copiado'),
+                    tooltip: tr('Copiar código'),
+                    onPressed: () => _copiar(_san.codigo, tr('Código copiado')),
                   ),
                 ],
               ),
@@ -408,20 +409,20 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     if (!i.tieneMiSan) {
       return Fila(
         inicio: const CuadritoIcono(IconoMiSan.telefono),
-        titulo: '${i.nombre} no tiene MiSan todavía',
-        subtitulo: 'Esperando que entre',
+        titulo: tr('{nombre} no tiene MiSan todavía', {'nombre': i.nombre}),
+        subtitulo: tr('Esperando que entre'),
         pie: Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () => _whatsApp(para: i.nombre),
-            child: const Text('Invitar por WhatsApp'),
+            child: Text(tr('Invitar por WhatsApp')),
           ),
         ),
       );
     }
     final String estadoTexto = i.respuesta == 0
-        ? 'Le llegó la invitación'
-        : (i.respuesta == 1 ? 'Aceptó' : 'No quiso entrar');
+        ? tr('Le llegó la invitación')
+        : (i.respuesta == 1 ? tr('Aceptó') : tr('No quiso entrar'));
     return Fila(
       inicio: const CuadritoIcono(IconoMiSan.invitacion),
       titulo: i.nombre,
@@ -429,8 +430,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       pie: i.respuesta == 0
           ? DemoDePantalla(
               id: 'respuesta-${i.nombre}',
-              titulo: 'Simular respuesta de ${i.nombre}',
-              detalle: 'Alterna entre «Aceptó» y «No quiso entrar».',
+              titulo: tr('Simular respuesta de {nombre}', {'nombre': i.nombre}),
+              detalle: tr('Alterna entre «Aceptó» y «No quiso entrar».'),
               alTocar: () => setState(() {
                 // Maqueta: alterna entre «Aceptó» y «No quiso entrar».
                 final int conRespuesta =
@@ -449,7 +450,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
     final SanNuevo san = _san;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Invita a tu gente'),
+        title: Text(tr('Invita a tu gente')),
         leading: BotonVolver('/inicio'),
       ),
       body: ListView(
@@ -459,8 +460,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               san.porNumeros
-                  ? '${san.nombre} · ${san.dinero(san.cuota)} el número · ${san.participantes} fechas · cupo de ${cantidadSola(san.cupo, san.escala)} números'
-                  : '${san.nombre} · ${san.cuotaTexto} · ${san.participantes} participantes',
+                  ? tr('{nombre} · {dinero} el número · {participantes} fechas · cupo de {cantidadSola} números', {'nombre': san.nombre, 'dinero': san.dinero(san.cuota), 'participantes': san.participantes, 'cantidadSola': cantidadSola(san.cupo, san.escala)})
+                  : tr('{nombre} · {cuotaTexto} · {participantes} participantes', {'nombre': san.nombre, 'cuotaTexto': san.cuotaTexto, 'participantes': san.participantes}),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -474,32 +475,32 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             child: FilledButton.icon(
               onPressed: _whatsApp,
               icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.sobrePrimario),
-              label: const Text('Enviar por WhatsApp'),
+              label: Text(tr('Enviar por WhatsApp')),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: OutlinedButton(
               onPressed: _masFormas,
-              child: const Text('Más formas de invitar'),
+              child: Text(tr('Más formas de invitar')),
             ),
           ),
           Grupo(
-            titulo: 'Dentro',
+            titulo: tr('Dentro'),
             hijos: <Widget>[
               if (san.porNumeros)
                 ...<Widget>[
                   Fila(
                     inicio: AvatarPersona(yo),
                     titulo: '${yo.nombre} · ${cantidadTexto(_misNumeros, san.escala)}',
-                    marca: 'Tú',
-                    subtitulo: 'Organizas · entraste el ${fechaCorta(hoy)}',
+                    marca: tr('Tú'),
+                    subtitulo: tr('Organizas · entraste el {fechaCorta}', {'fechaCorta': fechaCorta(hoy)}),
                   ),
                   for (final _Invitado i in _invitados)
                     if (i.respuesta == 1)
                       Fila(
                         titulo: '${i.nombre} · ${cantidadTexto(i.numeros, san.escala)}',
-                        subtitulo: 'Entró el ${fechaCorta(hoy)}',
+                        subtitulo: tr('Entró el {fechaCorta}', {'fechaCorta': fechaCorta(hoy)}),
                       ),
                 ]
               else if (_lleno)
@@ -508,32 +509,32 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                     Fila(
                       inicio: AvatarPersona(_todos[i]),
                       titulo: _todos[i].nombre,
-                      marca: i == 0 ? 'Tú' : null,
+                      marca: i == 0 ? tr('Tú') : null,
                       subtitulo: i == 0
-                          ? 'Organizas · entraste el ${fechaCorta(hoy)}'
-                          : 'Entró el ${fechaCorta(hoy.subtract(Duration(days: i % 5)))}',
+                          ? tr('Organizas · entraste el {fechaCorta}', {'fechaCorta': fechaCorta(hoy)})
+                          : tr('Entró el {fechaCorta}', {'fechaCorta': fechaCorta(hoy.subtract(Duration(days: i % 5)))}),
                     ),
                 ]
               else
                 Fila(
                   inicio: AvatarPersona(yo),
                   titulo: yo.nombre,
-                  marca: 'Tú',
+                  marca: tr('Tú'),
                   subtitulo: _demo
-                      ? 'Organizas · creaste el san el lun 30 nov'
-                      : 'Organizas · entraste el ${fechaCorta(hoy)}',
+                      ? tr('Organizas · creaste el san el lun 30 nov')
+                      : tr('Organizas · entraste el {fechaCorta}', {'fechaCorta': fechaCorta(hoy)}),
                 ),
               if (!_lleno && _demo)
                 Fila(
                   inicio: AvatarPersona(Gente.massiel),
                   titulo: Gente.massiel.nombre,
-                  subtitulo: 'Entró el mar 1 dic',
+                  subtitulo: tr('Entró el mar 1 dic'),
                 ),
             ],
           ),
           if (_invitados.isNotEmpty && !_lleno)
             Grupo(
-              titulo: 'Invitados',
+              titulo: tr('Invitados'),
               sangria: 72,
               hijos: <Widget>[for (final _Invitado i in _invitados) _filaInvitado(i)],
             ),
@@ -541,11 +542,11 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
             child: DemoDePantalla(
               id: 'ver-todos',
-              titulo: _lleno ? 'Volver a como está' : 'Ver cuando estén todos',
-              detalle: 'Muestra la lista como quedaría con todas las personas dentro.',
+              titulo: _lleno ? tr('Volver a como está') : tr('Ver cuando estén todos'),
+              detalle: tr('Muestra la lista como quedaría con todas las personas dentro.'),
               alTocar: san.porNumeros
                   ? () => abrirConEspera(context, '/san/contabilidad',
-                      mensaje: 'Armando quién le paga a quién…',
+                      mensaje: tr('Armando quién le paga a quién…'),
                       duracion: const Duration(milliseconds: 900),
                       soloLaPrimeraVez: true)
                   : () => setState(() => _lleno = !_lleno),
@@ -565,8 +566,8 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
                       san.porNumeros
-                          ? 'Se activa cuando se llene el cupo.'
-                          : 'Se activa cuando estén todos.',
+                          ? tr('Se activa cuando se llene el cupo.')
+                          : tr('Se activa cuando estén todos.'),
                       textAlign: TextAlign.center,
                       style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                     ),
@@ -574,10 +575,10 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
                 FilledButton(
                   onPressed: _lleno ? _sortear : null,
                   child: Text(san.orden == OrdenSan.rifaCadaEntrega
-                      ? 'Empezar a rifar'
+                      ? tr('Empezar a rifar')
                       : (san.porNumeros
-                          ? 'Repartir las fechas'
-                          : (san.orden == OrdenSan.sorteo ? 'Sortear ahora' : 'Poner el orden'))),
+                          ? tr('Repartir las fechas')
+                          : (san.orden == OrdenSan.sorteo ? tr('Sortear ahora') : tr('Poner el orden')))),
                 ),
               ],
             ),
@@ -608,10 +609,10 @@ class HojaWhatsApp extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(para == null ? 'Enviar por WhatsApp' : 'Invitar a $para por WhatsApp',
+            Text(para == null ? tr('Enviar por WhatsApp') : tr('Invitar a {para} por WhatsApp', {'para': para}),
                 style: t.textTheme.titleLarge),
             const SizedBox(height: 12),
-            Text('Este es el mensaje que se va a mandar:',
+            Text(tr('Este es el mensaje que se va a mandar:'),
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
             const SizedBox(height: 8),
             Container(
@@ -625,16 +626,16 @@ class HojaWhatsApp extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Puedes mandarlo a un grupo y entra cada uno con el mismo enlace',
+              tr('Puedes mandarlo a un grupo y entra cada uno con el mismo enlace'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                avisar(context, 'En la app real aquí se abre WhatsApp');
+                avisar(context, tr('En la app real aquí se abre WhatsApp'));
               },
-              child: const Text('Abrir WhatsApp'),
+              child: Text(tr('Abrir WhatsApp')),
             ),
           ],
         ),
@@ -672,27 +673,27 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text('Invitaste a ${enviados.length} ${enviados.length == 1 ? 'persona' : 'personas'}',
+              Text(tr('Invitaste a {enviados} {v1}', {'enviados': enviados.length, 'v1': enviados.length == 1 ? tr('persona') : tr('personas')}),
                   style: t.textTheme.titleLarge),
               const SizedBox(height: 12),
               if (con > 0)
-                Text('$con ya ${con == 1 ? 'tiene' : 'tienen'} MiSan: les llegó la invitación a su app.',
+                Text(tr('{con} ya {v1} MiSan: les llegó la invitación a su app.', {'con': con, 'v1': con == 1 ? tr('tiene') : tr('tienen')}),
                     style: t.textTheme.bodyLarge),
               if (sin > 0) ...<Widget>[
                 const SizedBox(height: 8),
-                Text('$sin no ${sin == 1 ? 'tiene' : 'tienen'} MiSan todavía: mándales el enlace.',
+                Text(tr('{sin} no {v1} MiSan todavía: mándales el enlace.', {'sin': sin, 'v1': sin == 1 ? tr('tiene') : tr('tienen')}),
                     style: t.textTheme.bodyLarge),
               ],
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () {
                   Navigator.of(context).pop();
-                  avisar(context, 'En la app real aquí se abre WhatsApp');
+                  avisar(context, tr('En la app real aquí se abre WhatsApp'));
                 },
-                child: const Text('Mandarles el enlace por WhatsApp'),
+                child: Text(tr('Mandarles el enlace por WhatsApp')),
               ),
               const SizedBox(height: 4),
-              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Listo')),
+              TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Listo'))),
             ],
           ),
         ),
@@ -706,7 +707,7 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('Elegir de mis contactos', style: t.textTheme.titleLarge),
+            Text(tr('Elegir de mis contactos'), style: t.textTheme.titleLarge),
             const SizedBox(height: 12),
             Grupo(
               margen: EdgeInsets.zero,
@@ -717,7 +718,7 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
                     child: Fila(
                       inicio: AvatarPersona(m),
                       titulo: m.corto,
-                      marca: _conMiSan.contains(m) ? 'Ya tiene MiSan' : null,
+                      marca: _conMiSan.contains(m) ? tr('Ya tiene MiSan') : null,
                       fin: Checkbox(
                         value: _elegidos.contains(m),
                         onChanged: (bool? v) => setState(() {
@@ -737,7 +738,7 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
             ),
             const SizedBox(height: 12),
             Text(
-              'MiSan no lee tus grupos ni tus chats de WhatsApp; solo los números que tú elijas.',
+              tr('MiSan no lee tus grupos ni tus chats de WhatsApp; solo los números que tú elijas.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
@@ -750,7 +751,7 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
                       widget.alInvitar(lista);
                       setState(() => _enviados = lista);
                     },
-              child: Text(_elegidos.isEmpty ? 'Invitar' : 'Invitar a ${_elegidos.length}'),
+              child: Text(_elegidos.isEmpty ? tr('Invitar') : tr('Invitar a {elegidos}', {'elegidos': _elegidos.length})),
             ),
           ],
         ),
@@ -793,17 +794,17 @@ class _EstadoHojaNumero extends State<_HojaNumero> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('Invitar por número', style: t.textTheme.titleLarge),
+            Text(tr('Invitar por número'), style: t.textTheme.titleLarge),
             const SizedBox(height: 12),
             CampoCelular(
               controlador: _telefono,
-              decoracion: campoRegistro(context, 'Celular', error: _malo),
+              decoracion: campoRegistro(context, tr('Celular'), error: _malo),
               alCambiar: (String _) => setState(() {}),
             ),
             if (_malo) ErrorConIcono(_telefono.textoDeError),
             const SizedBox(height: 8),
             Text(
-              'Cuando esa persona se registre con este número, entra sola al san, aunque no use el enlace.',
+              tr('Cuando esa persona se registre con este número, entra sola al san, aunque no use el enlace.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
@@ -814,7 +815,7 @@ class _EstadoHojaNumero extends State<_HojaNumero> {
                       Navigator.of(context).pop();
                     }
                   : null,
-              child: const Text('Invitar'),
+              child: Text(tr('Invitar')),
             ),
           ],
         ),
@@ -867,11 +868,11 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text('Orden guardado', style: t.textTheme.titleLarge),
+              Text(tr('Orden guardado'), style: t.textTheme.titleLarge),
               const SizedBox(height: 12),
-              Text('Le mandamos a cada uno su número y su fecha', style: t.textTheme.bodyLarge),
+              Text(tr('Le mandamos a cada uno su número y su fecha'), style: t.textTheme.bodyLarge),
               const SizedBox(height: 16),
-              Text('Así le llega el aviso a cada persona:',
+              Text(tr('Así le llega el aviso a cada persona:'),
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
               const SizedBox(height: 8),
               Container(
@@ -882,12 +883,12 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '${san.nombre}: te tocó el número $n. Cobras el ${_fecha(n - 1)}: te llegan ${san.dinero(san.netoDeU(1))} (tu turno de ${san.dinero(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la comisión de quien organiza' : ''}).',
+                  tr('{nombre}: te tocó el número {n}. Cobras el {fecha}: te llegan {dinero} (tu turno de {dinero2} menos tu cuota{v1}).', {'nombre': san.nombre, 'n': n, 'fecha': _fecha(n - 1), 'dinero': san.dinero(san.netoDeU(1)), 'dinero2': san.dinero(san.entrega), 'v1': san.gananciaPct > 0 ? tr(' y la comisión de quien organiza') : ''}),
                   style: t.textTheme.bodyMedium,
                 ),
               ),
               const SizedBox(height: 16),
-              FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Listo')),
+              FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Listo'))),
             ],
           ),
         ),
@@ -901,7 +902,7 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('Sorteo listo', style: t.textTheme.titleLarge),
+            Text(tr('Sorteo listo'), style: t.textTheme.titleLarge),
             const SizedBox(height: 12),
             Grupo(
               margen: EdgeInsets.zero,
@@ -931,7 +932,7 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
                 Expanded(child: Text(_clave, style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra))),
                 IconButton(
                   icon: Icon(_copiada ? Icons.check_rounded : Icons.copy_rounded),
-                  tooltip: 'Copiar clave',
+                  tooltip: tr('Copiar clave'),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: _clave));
                     setState(() => _copiada = true);
@@ -940,13 +941,13 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
               ],
             ),
             Text(
-              'Con esta clave, el sorteo siempre da este mismo orden.',
+              tr('Con esta clave, el sorteo siempre da este mismo orden.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => setState(() => _guardado = true),
-              child: const Text('Guardar orden'),
+              child: Text(tr('Guardar orden')),
             ),
           ],
         ),

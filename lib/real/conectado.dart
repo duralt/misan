@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import '../servidor/modo.dart';
 
 // Lo que ya está conectado al servidor en el modo real. Es la ÚNICA lista blanca: lo que no
@@ -58,7 +59,7 @@ const Set<String> entradasSinConectar = <String>{
 /// no está en [entradasSinConectar].
 bool entradaVisible(String clave) => !modoReal || !entradasSinConectar.contains(clave);
 
-const String textoProximaEntrega = 'Esto llega en la próxima entrega';
+String get textoProximaEntrega => tr('Esto llega en la próxima entrega');
 
 /// El contenido de la hoja «Esto llega en la próxima entrega» (mismo estilo que las de la maqueta).
 class HojaProximaEntrega extends StatelessWidget {
@@ -77,7 +78,7 @@ class HojaProximaEntrega extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Entendido'),
+              child: Text(tr('Entendido')),
             ),
           ],
         ),

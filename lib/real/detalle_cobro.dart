@@ -1,4 +1,5 @@
 import '../datos.dart' show montoPegado, Moneda, fechaCorta, fechaSinDia;
+import '../idioma.dart';
 import '../servidor/servidor.dart';
 import 'pagos_reales.dart' show textoPagadoAntes;
 import 'sanes_reales.dart' show sanesReales;
@@ -59,22 +60,22 @@ class FilaDetalleCobro {
     String dia() {
       if (cuando == null) return '';
       final DateTime d = cuando!.toLocal();
-      final String dia = ' el ${fechaSinDia(d)}';
+      final String dia = tr(' el {fechaSinDia}', {'fechaSinDia': fechaSinDia(d)});
       if (d.hour == 0 && d.minute == 0) return dia;
       final int h12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
-      return '$dia, $h12:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'a. m.' : 'p. m.'}';
+      return '$dia, $h12:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? tr('a. m.') : tr('p. m.')}';
     }
     switch (estado) {
       case EstadoDeAporte.falta:
-        return 'Falta';
+        return tr('Falta');
       case EstadoDeAporte.noLlego:
-        return 'No llegó';
+        return tr('No llegó');
       case EstadoDeAporte.porConfirmar:
-        return propio ? 'Te lo envió · falta que lo confirmes' : 'Lo envió · falta que se confirme';
+        return propio ? tr('Te lo envió · falta que lo confirmes') : tr('Lo envió · falta que se confirme');
       case EstadoDeAporte.confirmado:
         // 0.40.0: lo que ya estaba pagado cuando el san se migró a MiSan no se dice «Confirmado» en una fecha que no fue.
         if (sanesReales.libro.esAntesDeMisan(pagoId)) return textoPagadoAntes;
-        return sinApp ? 'Anotado${dia()}' : 'Confirmado${dia()}';
+        return sinApp ? tr('Anotado{dia}', {'dia': dia()}) : tr('Confirmado{dia}', {'dia': dia()});
     }
   }
 
@@ -82,7 +83,7 @@ class FilaDetalleCobro {
   /// organiza; «Sin la app: lo anota Carmen L.» para los demás). Nula si sí usa la app.
   String? notaSinApp({required bool yoOrganizo, required String organiza}) {
     if (!sinApp) return null;
-    return yoOrganizo ? 'Sin la app: lo anotas tú' : 'Sin la app: lo anota $organiza';
+    return yoOrganizo ? tr('Sin la app: lo anotas tú') : tr('Sin la app: lo anota {organiza}', {'organiza': organiza});
   }
 
   static String? _t(Object? v) => v == null || '$v'.trim().isEmpty ? null : '$v'.trim();
@@ -216,12 +217,12 @@ String? textoPersonasQuePagaron(
   final int montoOk = filas.where((FilaDetalleCobro f) => f.estado == EstadoDeAporte.confirmado).fold(0, (int a, FilaDetalleCobro f) => a + f.monto);
   final int montoTotal = filas.fold(0, (int a, FilaDetalleCobro f) => a + f.monto);
   final String base = ok == n
-      ? (n == 1 ? 'Ya te pagó 1 persona: ${moneda.escribe(montoTotal)}' : 'Ya te pagaron las $n personas: ${moneda.escribe(montoTotal)}')
+      ? (n == 1 ? tr('Ya te pagó 1 persona: {dinero}', {'dinero': moneda.escribe(montoTotal)}) : tr('Ya te pagaron las {n} personas: {dinero}', {'n': n, 'dinero': moneda.escribe(montoTotal)}))
       : (ok > 0
-          ? 'Te han pagado $ok de $n ${n == 1 ? 'persona' : 'personas'} · ${moneda.escribe(montoOk)} de ${moneda.escribe(montoTotal)}'
-          : '0 de $n ${n == 1 ? 'confirmado' : 'confirmados'}');
+          ? tr('Te han pagado {ok} de {n} {v1} · {dinero} de {dinero2}', {'ok': ok, 'n': n, 'v1': n == 1 ? tr('persona') : tr('personas'), 'dinero': moneda.escribe(montoOk), 'dinero2': moneda.escribe(montoTotal)})
+          : tr('0 de {n} {v1}', {'n': n, 'v1': n == 1 ? tr('confirmado') : tr('confirmados')}));
   if (por == 0) return base;
-  return ok == 0 ? '$base · $por por confirmar' : '$base · ${por == 1 ? '1 espera' : '$por esperan'} que lo confirmes';
+  return ok == 0 ? tr('{base} · {por} por confirmar', {'base': base, 'por': por}) : tr('{base} · {v1} que lo confirmes', {'base': base, 'v1': por == 1 ? tr('1 espera') : tr('{por} esperan', {'por': por})});
 }
 
 /// `recordar_pago(p_fecha, p_de_miembro)`: `aviso` (se le mandó un aviso en la app) o `sin_app` (hay que

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'datos.dart';
+import 'idioma.dart';
 import 'salidas.dart';
 import 'servidor/modo.dart' show modoReal;
 import 'sin_terminar.dart' show sinTerminar;
@@ -535,7 +536,7 @@ List<Movimiento> movimientosDe(San san) {
           monto: t.$3,
           estado: EstadoMovimiento.confirmado,
           cuando: s.cuando,
-          nota: conPunto('La cubrió ${cubrio.corto}'),
+          nota: conPunto(tr('La cubrió {corto}', {'corto': cubrio.corto})),
         ));
         continue;
       }
@@ -573,7 +574,7 @@ List<Movimiento> movimientosDe(San san) {
           monto: propia,
           estado: EstadoMovimiento.confirmado,
           cuando: e.fecha,
-          nota: 'Su cuota se descuenta de lo que cobra.',
+          nota: tr('Su cuota se descuenta de lo que cobra.'),
         ));
       }
       final EstadoMovimiento? estadoCobro = completo[c.key]!
@@ -589,7 +590,7 @@ List<Movimiento> movimientosDe(San san) {
           monto: c.value,
           estado: estadoCobro,
           cuando: e.fecha,
-          nota: 'Cobra su turno.',
+          nota: tr('Cobra su turno.'),
         ));
         if (san.gananciaPct > 0 && c.key != org) {
           deEntrega.add(Movimiento(
@@ -602,7 +603,7 @@ List<Movimiento> movimientosDe(San san) {
             monto: san.gananciaDe(c.value),
             estado: estadoCobro,
             cuando: e.fecha,
-            nota: 'Comisión de quien organiza.',
+            nota: tr('Comisión de quien organiza.'),
           ));
         }
       }
@@ -641,7 +642,7 @@ List<Movimiento> movimientosDe(San san) {
       monto: monto,
       estado: EstadoMovimiento.confirmado,
       cuando: c.cuando,
-      nota: 'Pagó la cuota que ${c.cubrio.corto} cubrió.',
+      nota: tr('Pagó la cuota que {corto} cubrió.', {'corto': c.cubrio.corto}),
     ));
   }
   return r;
@@ -747,12 +748,12 @@ class FilaCuadre {
   final List<Movimiento> movimientos;
 
   String get textoSaldo {
-    if (saldo == 0) return 'Al día';
-    if (saldo < 0) return 'Se le debe ${moneda.escribe(-saldo)}';
-    if (debe == 0) return 'Enviado, falta confirmar';
+    if (saldo == 0) return tr('Al día');
+    if (saldo < 0) return tr('Se le debe {dinero}', {'dinero': moneda.escribe(-saldo)});
+    if (debe == 0) return tr('Enviado, falta confirmar');
     return porConfirmar > 0
-        ? 'Debe ${moneda.escribe(debe)} · enviado ${moneda.escribe(porConfirmar)}, falta confirmar'
-        : 'Debe ${moneda.escribe(saldo)}';
+        ? tr('Debe {dinero} · enviado {dinero2}, falta confirmar', {'dinero': moneda.escribe(debe), 'dinero2': moneda.escribe(porConfirmar)})
+        : tr('Debe {dinero}', {'dinero': moneda.escribe(saldo)});
   }
 }
 
@@ -774,8 +775,8 @@ class Cuadre {
       0, (int a, FilaCuadre f) => f.saldo > 0 ? a + (f.porConfirmar < f.saldo ? f.porConfirmar : f.saldo) : a);
 
   String get linea {
-    if (porCuadrar > 0) return 'Faltan ${san.dinero(porCuadrar)} por cuadrar.';
-    return porConfirmar > 0 ? 'Falta confirmar ${san.dinero(porConfirmar)}.' : 'Todo cuadra.';
+    if (porCuadrar > 0) return tr('Faltan {dinero} por cuadrar.', {'dinero': san.dinero(porCuadrar)});
+    return porConfirmar > 0 ? tr('Falta confirmar {dinero}.', {'dinero': san.dinero(porConfirmar)}) : tr('Todo cuadra.');
   }
 }
 
@@ -794,7 +795,7 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
   ];
   for (final Traspaso t in traspasos) {
     if (t.nota.isEmpty || gente.any(((Miembro, String, String) g) => g.$1 == t.de)) continue;
-    gente.add((t.de, 'Salió', t.nota));
+    gente.add((t.de, tr('Salió'), t.nota));
   }
   final List<FilaCuadre> filas = <FilaCuadre>[];
   for (final (Miembro m, String numeros, String nota) in gente) {
@@ -860,41 +861,41 @@ String _fecha(DateTime d) => fechaCorta(d);
 String textoDeMovimiento(Movimiento x, Miembro m, {required Moneda moneda}) {
   final String suf = switch (x.estado) {
     EstadoMovimiento.confirmado => tr('confirmado'),
-    EstadoMovimiento.enviado => 'enviado, falta confirmar',
-    EstadoMovimiento.noLlego => 'marcado «No me llegó»',
-    EstadoMovimiento.pideOtro => 'falta otro comprobante',
+    EstadoMovimiento.enviado => tr('enviado, falta confirmar'),
+    EstadoMovimiento.noLlego => tr('marcado «No me llegó»'),
+    EstadoMovimiento.pideOtro => tr('falta otro comprobante'),
   };
   switch (x.tipo) {
     case TipoMovimiento.cobro:
-      return 'Cobró su turno de ${moneda.escribe(x.monto)} · $suf';
+      return tr('Cobró su turno de {dinero} · {suf}', {'dinero': moneda.escribe(x.monto), 'suf': suf});
     case TipoMovimiento.ganancia:
       return x.de == m
-          ? 'Comisión de quien organiza: ${moneda.escribe(x.monto)} · $suf'
-          : 'Recibió ${moneda.escribe(x.monto)} de comisión por organizar · $suf';
+          ? tr('Comisión de quien organiza: {dinero} · {suf}', {'dinero': moneda.escribe(x.monto), 'suf': suf})
+          : tr('Recibió {dinero} de comisión por organizar · {suf}', {'dinero': moneda.escribe(x.monto), 'suf': suf});
     case TipoMovimiento.cuota:
     case TipoMovimiento.pagoEntrePersonas:
     case TipoMovimiento.cuotaCubierta:
-      if (x.de == x.para) return 'Su cuota de ${moneda.escribe(x.monto)} se descuenta de lo que cobra';
+      if (x.de == x.para) return tr('Su cuota de {dinero} se descuenta de lo que cobra', {'dinero': moneda.escribe(x.monto)});
       return x.de == m
-          ? 'Pagó ${moneda.escribe(x.monto)} a ${x.para!.corto} · $suf'
-          : 'Recibió ${moneda.escribe(x.monto)} de ${x.de!.corto} · $suf';
+          ? tr('Pagó {dinero} a {corto} · {suf}', {'dinero': moneda.escribe(x.monto), 'corto': x.para!.corto, 'suf': suf})
+          : tr('Recibió {dinero} de {corto} · {suf}', {'dinero': moneda.escribe(x.monto), 'corto': x.de!.corto, 'suf': suf});
   }
 }
 
 String _quien(Movimiento x) => switch (x.tipo) {
-      TipoMovimiento.cobro => 'Cobra ${x.para!.nombre}',
+      TipoMovimiento.cobro => tr('Cobra {nombre}', {'nombre': x.para!.nombre}),
       _ => x.de == x.para
-          ? '${x.de!.nombre} (su propia cuota)'
+          ? tr('{nombre} (su propia cuota)', {'nombre': x.de!.nombre})
           : '${x.de!.nombre} → ${x.para!.nombre}',
     };
 
 String _queFue(Movimiento x) {
   final String tipo = switch (x.tipo) {
-    TipoMovimiento.cuota => 'Cuota',
-    TipoMovimiento.cobro => 'Cobro',
-    TipoMovimiento.ganancia => 'Comisión',
-    TipoMovimiento.pagoEntrePersonas => 'Pago entre personas',
-    TipoMovimiento.cuotaCubierta => 'Cuota cubierta',
+    TipoMovimiento.cuota => tr('Cuota'),
+    TipoMovimiento.cobro => tr('Cobro'),
+    TipoMovimiento.ganancia => tr('Comisión'),
+    TipoMovimiento.pagoEntrePersonas => tr('Pago entre personas'),
+    TipoMovimiento.cuotaCubierta => tr('Cuota cubierta'),
   };
   return tipo;
 }
@@ -905,9 +906,9 @@ List<List<String>> filasDelCuadre(Cuadre c) {
   int suma(int Function(FilaCuadre) f) => c.filas.fold(0, (int a, FilaCuadre x) => a + f(x));
   return <List<String>>[
     <String>[
-      'Persona',
-      'Números',
-      for (final String t in <String>['Pagado', 'Cobrado', 'Debe', 'Se le debe']) conMoneda(t, c.san.moneda),
+      tr('Persona'),
+      tr('Números'),
+      for (final String t in <String>[tr('Pagado'), tr('Cobrado'), tr('Debe'), tr('Se le debe')]) conMoneda(t, c.san.moneda),
     ],
     for (final FilaCuadre f in c.filas)
       <String>[
@@ -919,7 +920,7 @@ List<List<String>> filasDelCuadre(Cuadre c) {
         celdaNumerica(f.saldo < 0 ? -f.saldo : 0),
       ],
     <String>[
-      'Total',
+      tr('Total'),
       '',
       celdaNumerica(suma((FilaCuadre f) => f.pagado)),
       celdaNumerica(suma((FilaCuadre f) => f.cobrado)),
@@ -932,7 +933,7 @@ List<List<String>> filasDelCuadre(Cuadre c) {
 /// La hoja «Movimientos»: fecha, entrega, quién, qué, monto, estado y comprobante sí/no. Las cuotas
 /// vencidas sin pago salen con el estado «atrasado».
 List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
-      <String>['Fecha', 'Entrega', '¿Quién?', '¿Qué?', conMoneda('Monto', c.san.moneda), 'Estado', 'Comprobante'],
+      <String>[tr('Fecha'), tr('Entrega'), tr('¿Quién?'), tr('¿Qué?'), conMoneda(tr('Monto'), c.san.moneda), tr('Estado'), tr('Comprobante')],
       for (final Movimiento x in c.movimientos)
         <String>[
           _fecha(x.cuando),
@@ -943,10 +944,10 @@ List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
           switch (x.estado) {
             EstadoMovimiento.confirmado => tr('confirmado'),
             EstadoMovimiento.enviado => tr('enviado'),
-            EstadoMovimiento.noLlego => 'no llegó',
-            EstadoMovimiento.pideOtro => 'falta otro comprobante',
+            EstadoMovimiento.noLlego => tr('no llegó'),
+            EstadoMovimiento.pideOtro => tr('falta otro comprobante'),
           },
-          x.comprobante ? 'sí' : tr('no'),
+          x.comprobante ? tr('sí') : tr('no'),
         ],
       for (final FilaCuadre f in c.filas)
         for (final DeudaDeCuota d in f.deudas)
@@ -955,7 +956,7 @@ List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
               _fecha(d.fecha),
               celdaNumerica(d.entrega + 1),
               '${f.miembro.nombre} → ${d.para.nombre}',
-              'Cuota · atrasada',
+              tr('Cuota · atrasada'),
               celdaNumerica(d.monto),
               tr('atrasado'),
               tr('no'),

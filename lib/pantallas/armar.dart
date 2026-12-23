@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, LengthLimi
 
 import '../ayudas.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import '../real/acciones_reales.dart';
 import '../real/celular_propio.dart';
 import '../real/sanes_reales.dart';
@@ -105,7 +106,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       if (e.sinRed) {
         _sinConexion();
       } else if (mounted && !e.sesionVencida) {
-        avisar(context, 'No se pudo guardar. ${e.mensaje}', accion: 'Reintentar', alTocar: _guardarBorrador);
+        avisar(context, tr('No se pudo guardar. {mensaje}', {'mensaje': e.mensaje}), accion: tr('Reintentar'), alTocar: _guardarBorrador);
       }
       return false;
     }
@@ -133,10 +134,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final bool? salir = await showDialog<bool>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        title: const Text('Sin conexión: los últimos cambios no se guardaron.'),
+        title: Text(tr('Sin conexión: los últimos cambios no se guardaron.')),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Quedarme')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Salir igual')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Quedarme'))),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Salir igual'))),
         ],
       ),
     );
@@ -185,7 +186,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       _recargarDelServidor();
       final String clave = await sortearReal(widget.san.id);
       _recargarDelServidor();
-      if (mounted) avisar(context, 'Listo: se sortearon las fechas · clave $clave');
+      if (mounted) avisar(context, tr('Listo: se sortearon las fechas · clave {clave}', {'clave': clave}));
     } on ErrorDeServidor catch (e) {
       if (mounted) setState(() => _errorGuardado = e.mensaje);
     } finally {
@@ -245,7 +246,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       nav.pushReplacementNamed('/san/${widget.san.id}');
       // La pantalla «Invitaciones» queda encima del san: al volver se ve el san.
       if (hayInvitaciones) nav.pushNamed('/invitaciones/${widget.san.id}');
-      avisar(context, _seSortea ? 'Guardado. Cuando todos acepten, sortea las fechas.' : 'Guardado. Cuando todos acepten, ya puedes empezar el san.');
+      avisar(context, _seSortea ? tr('Guardado. Cuando todos acepten, sortea las fechas.') : tr('Guardado. Cuando todos acepten, ya puedes empezar el san.'));
     } on ErrorDeServidor catch (e) {
       final RegExpMatch? entro = RegExp(r'Falta incluir a (.+): ya entró al san').firstMatch(e.mensaje);
       if (mounted) {
@@ -253,7 +254,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           _ocupado = false;
           _errorGuardado = entro == null
               ? e.mensaje
-              : '${entro.group(1)} entró al san mientras armabas. Ya está en la lista: colócale su turno y toca “Listo” otra vez.';
+              : tr('{group} entró al san mientras armabas. Ya está en la lista: colócale su turno y toca “Listo” otra vez.', {'group': entro.group(1)});
         });
         if (entro != null) _reconciliar();
       }
@@ -262,7 +263,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       if (mounted) {
         setState(() {
           _ocupado = false;
-          _errorGuardado = 'No se pudo guardar. Vuelve a intentarlo.';
+          _errorGuardado = tr('No se pudo guardar. Vuelve a intentarlo.');
         });
       }
     }
@@ -312,7 +313,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final String r = _razon ?? '';
     // La misma cuenta que «Falta 1 número por repartir» en [Armado.razonesConTipo].
     final bool una = _a.sinDueno == _a.escala || (_a.escala == 2 && _a.sinDueno == 1);
-    return '$r Puedes agregar a ${una ? 'esa persona' : 'esas personas'} después.';
+    return tr('{r} Puedes agregar a {v1} después.', {'r': r, 'v1': una ? tr('esa persona') : tr('esas personas')});
   }
 
   /// Las fechas completas que se abrieron para ver sus filas.
@@ -395,10 +396,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         avisar(
             context,
             sobra > 0
-                ? '${nuevos.join(', ')} entró al san y ya tenía sus números reservados. El san tiene ${cantidadTexto(a.cupo, a.escala)} '
-                    'y ahora hay ${cantidadSola(a.cupo + sobra, a.escala)} repartidos: sobran ${cantidadSola(sobra, a.escala)}. '
-                    'Quítale números a alguien o sube el cupo.'
-                : '${nuevos.join(', ')} entró al san. Ya está en la lista: colócale su turno.');
+                ? tr('{nuevos} entró al san y ya tenía sus números reservados. El san tiene {cantidadTexto} '
+                    'y ahora hay {cantidadSola} repartidos: sobran {cantidadSola2}. '
+                    'Quítale números a alguien o sube el cupo.', {'nuevos': nuevos.join(', '), 'cantidadTexto': cantidadTexto(a.cupo, a.escala), 'cantidadSola': cantidadSola(a.cupo + sobra, a.escala), 'cantidadSola2': cantidadSola(sobra, a.escala)})
+                : tr('{nuevos} entró al san. Ya está en la lista: colócale su turno.', {'nuevos': nuevos.join(', ')}));
       }
     } finally {
       _reconciliando = false;
@@ -543,7 +544,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         : sinTerminar.de(widget.san.id) != null && !_terminado;
     volver(context, '/inicio');
     // Si se sale con un pop, lo avisa el PopScope; si se reemplaza la ruta, se avisa aquí.
-    if (!podia && guardado) avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
+    if (!podia && guardado) avisar(context, tr('Quedó guardado. Lo sigues cuando quieras.'));
   }
 
   String _fechaLarga(DateTime d) => '${fechaCorta(d)} ${d.year}';
@@ -579,14 +580,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       _ponerClave(claveAntes);
     }
 
-    const String noEncontre =
-        'No encontré la forma de acomodar a todos. Vuelve a tocar “Acomodar” o pon a alguien a mano.';
+    final String noEncontre =
+        tr('No encontré la forma de acomodar a todos. Vuelve a tocar “Acomodar” o pon a alguien a mano.');
     if (cierre) {
       final String cerrada = colocadas > 0
-          ? 'Elección cerrada. Sorteé a $colocadas ${colocadas == 1 ? 'persona' : 'personas'}.'
-          : 'Elección cerrada.';
+          ? tr('Elección cerrada. Sorteé a {colocadas} {v1}.', {'colocadas': colocadas, 'v1': colocadas == 1 ? tr('persona') : tr('personas')})
+          : tr('Elección cerrada.');
       if (r.sinLugar.isEmpty) {
-        avisar(context, r.agotado ? noEncontre : cerrada, accion: 'Deshacer', alTocar: deshacer);
+        avisar(context, r.agotado ? noEncontre : cerrada, accion: tr('Deshacer'), alTocar: deshacer);
         return;
       }
       showModalBottomSheet<void>(
@@ -601,7 +602,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           alCambiarNumeros: _cambiarNumerosDe,
         ),
       ).then((_) {
-        if (mounted) avisar(context, cerrada, accion: 'Deshacer', alTocar: deshacer);
+        if (mounted) avisar(context, cerrada, accion: tr('Deshacer'), alTocar: deshacer);
       });
       return;
     }
@@ -609,9 +610,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       final String texto = r.agotado
           ? noEncontre
           : r.armado.cuadra
-          ? 'Listo: acomodé a $colocadas y las ${r.armado.fechas.length} fechas cuadran.'
-          : (colocadas == 0 ? 'No había a quién acomodar.' : 'Acomodé a $colocadas.');
-      avisar(context, texto, accion: colocadas == 0 ? null : 'Deshacer', alTocar: deshacer);
+          ? tr('Listo: acomodé a {colocadas} y las {fechas} fechas cuadran.', {'colocadas': colocadas, 'fechas': r.armado.fechas.length})
+          : (colocadas == 0 ? tr('No había a quién acomodar.') : tr('Acomodé a {colocadas}.', {'colocadas': colocadas}));
+      avisar(context, texto, accion: colocadas == 0 ? null : tr('Deshacer'), alTocar: deshacer);
       return;
     }
     showModalBottomSheet<void>(
@@ -628,11 +629,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     ).then((_) {
       if (!mounted) return;
       if (r.agotado) {
-        avisar(context, noEncontre, accion: colocadas == 0 ? null : 'Deshacer', alTocar: deshacer);
+        avisar(context, noEncontre, accion: colocadas == 0 ? null : tr('Deshacer'), alTocar: deshacer);
         return;
       }
       if (colocadas == 0) return;
-      avisar(context, 'Acomodé a $colocadas.', accion: 'Deshacer', alTocar: deshacer);
+      avisar(context, tr('Acomodé a {colocadas}.', {'colocadas': colocadas}), accion: tr('Deshacer'), alTocar: deshacer);
     });
   }
 
@@ -647,8 +648,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       avisar(
           context,
           c.pendientes == 1
-              ? 'Primero acepta o di que no a la persona que falta.'
-              : 'Primero acepta o di que no a las ${c.pendientes} personas que faltan.');
+              ? tr('Primero acepta o di que no a la persona que falta.')
+              : tr('Primero acepta o di que no a las {pendientes} personas que faltan.', {'pendientes': c.pendientes}));
       return;
     }
     final ResultadoAcomodo r = c.acomodo!;
@@ -662,7 +663,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final List<PersonaArmada> malas = _a.personasConCantidadMala;
     if (malas.isNotEmpty) {
       avisar(context,
-          '${malas.first.nombre} lleva una cantidad que no es de medio ni entera. Corrígela primero.');
+          tr('{nombre} lleva una cantidad que no es de medio ni entera. Corrígela primero.', {'nombre': malas.first.nombre}));
       return;
     }
     _claveEnlace();
@@ -709,7 +710,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     };
     if (cantidad > a.sinDueno) cantidad = a.sinDueno;
     if (cantidad <= 0) {
-      avisar(context, 'Ya no queda espacio para más pedidos.');
+      avisar(context, tr('Ya no queda espacio para más pedidos.'));
       return;
     }
     int? fecha;
@@ -721,7 +722,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         a.idPedidoNuevo, miembroImportado(quien.$1, quien.$2), cantidad, fecha);
     final Armado nuevo = a.conPedido(pedido);
     if (identical(nuevo, a)) {
-      avisar(context, 'Ya no queda espacio para más pedidos.');
+      avisar(context, tr('Ya no queda espacio para más pedidos.'));
       return;
     }
     _demoPedidos++;
@@ -744,7 +745,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final Armado nuevo = _a.aceptarPedido(p.id);
     if (identical(nuevo, _a) && _a.porAceptar.any((PedidoEleccion q) => q.id == p.id)) {
       avisar(context,
-          'A ${p.nombre} ya no le cabe en la fecha que pidió. Dile que elija otra o acéptala sin fecha.');
+          tr('A {nombre} ya no le cabe en la fecha que pidió. Dile que elija otra o acéptala sin fecha.', {'nombre': p.nombre}));
       return;
     }
     _poner(nuevo);
@@ -755,7 +756,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
   void _rechazar(PedidoEleccion p) {
     final Armado antes = _a;
     _poner(antes.rechazarPedido(p.id));
-    avisar(context, 'Le dije que no a ${p.nombre}', accion: 'Deshacer', alTocar: () => _poner(antes));
+    avisar(context, tr('Le dije que no a {nombre}', {'nombre': p.nombre}), accion: tr('Deshacer'), alTocar: () => _poner(antes));
   }
 
   void _ponerClave(String? clave) {
@@ -823,7 +824,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       initialDate: _a.fechas[i],
       firstDate: DateTime(2020),
       lastDate: DateTime(2040),
-      helpText: 'Cambiar la fecha ${i + 1}',
+      helpText: tr('Cambiar la fecha {v1}', {'v1': i + 1}),
     );
     if (nueva == null || !mounted) return;
     final String? problema = _a.problemaDeFecha(i, nueva);
@@ -865,15 +866,15 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       minimo: 1,
       maximo: _maximoDe(p),
       escala: _a.escala,
-      quitar: _a.escala == 2 ? 'Quitar medio número' : 'Quitar un número',
-      agregar: _a.escala == 2 ? 'Agregar medio número' : 'Agregar un número',
+      quitar: _a.escala == 2 ? tr('Quitar medio número') : tr('Quitar un número'),
+      agregar: _a.escala == 2 ? tr('Agregar medio número') : tr('Agregar un número'),
       alCambiar: (int v) {
         if (i >= 0) _poner(_a.cambiarPuesto(i, numeros: v, fecha: p.fecha));
       },
     );
   }
 
-  String get _textoTopeLleno => 'El san ya tiene sus $_topeP personas.';
+  String get _textoTopeLleno => tr('El san ya tiene sus {topeP} personas.', {'topeP': _topeP});
 
   void _abrirAgregar({int? fecha}) {
     if (_topeLleno) {
@@ -888,7 +889,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       _poner(_a.conOtraFecha(siguiente));
     }
     if (_a.sinDueno <= 0) {
-      avisar(context, 'Ya están los ${cantidadSola(_a.cupo, _a.escala)} números repartidos.');
+      avisar(context, tr('Ya están los {cantidadSola} números repartidos.', {'cantidadSola': cantidadSola(_a.cupo, _a.escala)}));
       return;
     }
     showModalBottomSheet<void>(
@@ -949,11 +950,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
             // Existe en el servidor: se retira allá (y no se puede deshacer: su enlace ya murió).
             if (!await _retirarDelServidor(persona) || !mounted) return;
             _poner(_a.quitar(puesto.personaId));
-            avisar(context, '$nombre ya no está');
+            avisar(context, tr('{nombre} ya no está', {'nombre': nombre}));
             return;
           }
           _poner(antes.quitar(puesto.personaId));
-          avisar(context, '$nombre ya no está', accion: 'Deshacer', alTocar: () => _poner(antes));
+          avisar(context, tr('{nombre} ya no está', {'nombre': nombre}), accion: tr('Deshacer'), alTocar: () => _poner(antes));
         },
       ),
     );
@@ -978,8 +979,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     );
     avisar(
       context,
-      _a.fechas.length == 1 ? 'Listo: armaste la fecha.' : 'Listo: armaste las ${_a.fechas.length} fechas.',
-      accion: 'Invitar',
+      _a.fechas.length == 1 ? tr('Listo: armaste la fecha.') : tr('Listo: armaste las {fechas} fechas.', {'fechas': _a.fechas.length}),
+      accion: tr('Invitar'),
       alTocar: () => nav.pushNamed(
         '/invitar',
         arguments: sanNuevoDeSan(armado, armado.totalNumeros, dentro),
@@ -1001,11 +1002,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final bool repartir = _repartirLibres;
     final String segunda = (cuadra
             ? (a.fechas.length == 1
-                ? 'La fecha reparte ${widget.san.dinero(a.repartePorFecha)}'
-                : 'Las ${a.fechas.length} fechas reparten ${widget.san.dinero(a.repartePorFecha)} cada una')
-            : '${a.fechasCompletas} de ${contar(a.fechas.length, 'fecha completa', 'fechas completas')}'
-                '${sin > 0 ? ' · $sin ${sin == 1 ? 'persona sin fecha' : 'personas sin fecha'}' : ''}') +
-        (tel > 0 ? ' · ${tel == 1 ? 'falta 1 teléfono' : 'faltan $tel teléfonos'}' : '');
+                ? tr('La fecha reparte {dinero}', {'dinero': widget.san.dinero(a.repartePorFecha)})
+                : tr('Las {fechas} fechas reparten {dinero} cada una', {'fechas': a.fechas.length, 'dinero': widget.san.dinero(a.repartePorFecha)}))
+            : tr('{fechasCompletas} de {contar}'
+                '{v1}', {'fechasCompletas': a.fechasCompletas, 'contar': contar(a.fechas.length, tr('fecha completa'), tr('fechas completas')), 'v1': sin > 0 ? ' · $sin ${sin == 1 ? tr('persona sin fecha') : tr('personas sin fecha')}' : ''})) +
+        (tel > 0 ? ' · ${tel == 1 ? tr('falta 1 teléfono') : tr('faltan {tel} teléfonos', {'tel': tel})}' : '');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
@@ -1022,17 +1023,17 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                     style: grande,
                     children: <InlineSpan>[
                       // Conectado y con cambios que solo están en el borrador, «Cuadra» sería decir que ya quedó guardado.
-                      TextSpan(text: cuadra ? (modoReal && _sucio ? 'Cuadraría: ' : 'Cuadra: ') : 'Quedan '),
+                      TextSpan(text: cuadra ? (modoReal && _sucio ? tr('Cuadraría: ') : tr('Cuadra: ')) : tr('Quedan ')),
                       TextSpan(
                           text: cantidadSola(cuadra ? a.cupo : a.sinDueno, a.escala), style: cifra),
-                      TextSpan(text: ' de ${cantidadSola(a.cupo, a.escala)}'),
+                      TextSpan(text: tr(' de {cantidadSola}', {'cantidadSola': cantidadSola(a.cupo, a.escala)})),
                     ],
                   ),
                 ),
                 if (!cuadra)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text('números sin dueño', style: t.textTheme.bodyLarge),
+                    child: Text(tr('números sin dueño'), style: t.textTheme.bodyLarge),
                   ),
               ],
             ),
@@ -1055,14 +1056,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                     ? FilledButton(
                         onPressed: _ocupado ? null : _irALaRazon,
                         child: Text(a.sinDueno == a.escala
-                            ? 'Repartir el número libre'
-                            : 'Repartir los ${cantidadSola(a.sinDueno, a.escala)} números libres'),
+                            ? tr('Repartir el número libre')
+                            : tr('Repartir los {cantidadSola} números libres', {'cantidadSola': cantidadSola(a.sinDueno, a.escala)})),
                       )
                     : (sin == 0 && cuadra
                         // Con el san cuadrado el paso que sigue es «Listo» (abajo): agregar queda con borde.
                         ? OutlinedButton(
                             onPressed: _ocupado || _topeLleno ? null : () => _abrirAgregar(),
-                            child: const Text('Agregar persona'),
+                            child: Text(tr('Agregar persona')),
                           )
                         : (sin > 0 && modoReal && _seSortea
                             // G18: en un san con sorteo en la app las fechas las sortea quien organiza cuando
@@ -1071,7 +1072,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                                 padding: const EdgeInsets.symmetric(vertical: 4),
                                 child: Semantics(
                                   liveRegion: true,
-                                  child: Text('Las fechas salen por sorteo cuando todos acepten.',
+                                  child: Text(tr('Las fechas salen por sorteo cuando todos acepten.'),
                                       style: t.textTheme.bodyLarge),
                                 ),
                               )
@@ -1086,7 +1087,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                 Flexible(
                   child: TextButton(
                     onPressed: _ocupado ? null : _acomodar,
-                    child: Text(sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)'),
+                    child: Text(sin == 1 ? tr('Acomodar a quien falta') : tr('Acomodar a los que faltan ({sin})', {'sin': sin})),
                   ),
                 ),
                 const BotonAyuda(Ayudas.acomodar),
@@ -1115,7 +1116,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _topeLleno ? null : () => _abrirAgregar(),
-                        child: const Text('Agregar persona'),
+                        child: Text(tr('Agregar persona')),
                       ),
                     ),
                   if (!modoReal && sin > 0 && (a.eleccionAbierta || a.sinDueno > 0)) const SizedBox(width: 8),
@@ -1123,7 +1124,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _abrirEleccion,
-                        child: Text(a.eleccionAbierta ? 'Elección abierta' : 'Que la gente elija'),
+                        child: Text(a.eleccionAbierta ? tr('Elección abierta') : tr('Que la gente elija')),
                       ),
                     ),
                 ],
@@ -1134,7 +1135,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'La gente puede elegir hasta el ${fechaCorta(a.eligenHasta!)}.',
+                tr('La gente puede elegir hasta el {fechaCorta}.', {'fechaCorta': fechaCorta(a.eligenHasta!)}),
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
             ),
@@ -1152,7 +1153,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           inicio: AvatarPersona(p.miembro),
           titulo: p.nombre,
           subtitulo: '${_numerosTexto(p.cantidad, a.escala)} · '
-              '${p.fecha == null ? 'que se lo rifen' : 'pidió el ${fechaCorta(a.fechas[p.fecha!])}${a.pedidoVigente(p) ? '' : ' (ya no se puede elegir)'}'}',
+              '${p.fecha == null ? tr('que se lo rifen') : tr('pidió el {fechaCorta}{v1}', {'fechaCorta': fechaCorta(a.fechas[p.fecha!]), 'v1': a.pedidoVigente(p) ? '' : tr(' (ya no se puede elegir)')})}',
           pie: Row(
             children: <Widget>[
               if (p.telefono.isNotEmpty)
@@ -1165,12 +1166,12 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               else
                 const Spacer(),
               if (a.pedidoVigente(p))
-                FilledButton.tonal(onPressed: () => _aceptar(p), child: const Text('Aceptar'))
+                FilledButton.tonal(onPressed: () => _aceptar(p), child: Text(tr('Aceptar')))
               else
                 FilledButton.tonal(
-                    onPressed: () => _aceptarSinFecha(p), child: const Text('Aceptar sin fecha')),
+                    onPressed: () => _aceptarSinFecha(p), child: Text(tr('Aceptar sin fecha'))),
               const SizedBox(width: 8),
-              TextButton(onPressed: () => _rechazar(p), child: const Text('No')),
+              TextButton(onPressed: () => _rechazar(p), child: Text(tr('No'))),
             ],
           ),
         ),
@@ -1181,7 +1182,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           if (a.porAceptar.isNotEmpty)
-            Grupo(titulo: 'Por aceptar (${a.porAceptar.length})', sangria: 60, hijos: hijos),
+            Grupo(titulo: tr('Por aceptar ({porAceptar})', {'porAceptar': a.porAceptar.length}), sangria: 60, hijos: hijos),
           if (a.eleccionAbierta)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -1191,14 +1192,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                 children: <Widget>[
                   DemoDePantalla(
                     id: 'pedido-armar',
-                    titulo: 'Llega un pedido',
-                    detalle: 'Entra un pedido de números por aceptar.',
+                    titulo: tr('Llega un pedido'),
+                    detalle: tr('Entra un pedido de números por aceptar.'),
                     alTocar: _llegaUnPedido,
                   ),
                   DemoDePantalla(
                     id: 'fecha-limite-armar',
-                    titulo: 'Llega la fecha límite',
-                    detalle: 'Cierra la elección y reparte con sorteo los números que faltan.',
+                    titulo: tr('Llega la fecha límite'),
+                    detalle: tr('Cierra la elección y reparte con sorteo los números que faltan.'),
                     alTocar: _cerrarEleccion,
                   ),
                 ],
@@ -1221,7 +1222,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           // Tocar la clave la copia.
           Semantics(
             button: true,
-            hint: 'Copia la clave',
+            hint: tr('Copia la clave'),
             child: InkWell(
               onTap: () => copiarClaveDeSorteo(context, k),
               child: ConstrainedBox(
@@ -1230,14 +1231,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                   alignment: Alignment.centerLeft,
                   widthFactor: 1,
                   child: Text(
-                    'Los que no pidieron turno se sortearon · clave $k',
+                    tr('Los que no pidieron turno se sortearon · clave {k}', {'k': k}),
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
                 ),
               ),
             ),
           ),
-          TextButton(onPressed: _comoSeComprueba, child: const Text('¿Cómo se comprueba?')),
+          TextButton(onPressed: _comoSeComprueba, child: Text(tr('¿Cómo se comprueba?'))),
         ],
       ),
     );
@@ -1249,7 +1250,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     return KeyedSubtree(
       key: _claveSin,
       child: Grupo(
-        titulo: 'Sin turno todavía (${_a.personasSinFecha})',
+        titulo: tr('Sin turno todavía ({personasSinFecha})', {'personasSinFecha': _a.personasSinFecha}),
         sangria: 60,
         hijos: <Widget>[
           SeparadorGrupo(
@@ -1270,8 +1271,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               t,
               p,
               subtitulo: _a.fechasDe(p.personaId).isEmpty && _a.pendientesDe(p.personaId) <= _a.porFecha
-                  ? '${_numerosTexto(p.numeros, _a.escala)} · cobra ${widget.san.dinero(_a.montoDe(p.numeros))}'
-                  : '${cantidadCorta(_a.pendientesDe(p.personaId), _a.escala)} sin fecha',
+                  ? tr('{numerosTexto} · cobra {dinero}', {'numerosTexto': _numerosTexto(p.numeros, _a.escala), 'dinero': widget.san.dinero(_a.montoDe(p.numeros))})
+                  : tr('{cantidadCorta} sin fecha', {'cantidadCorta': cantidadCorta(_a.pendientesDe(p.personaId), _a.escala)}),
             ),
         ],
       ),
@@ -1299,7 +1300,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
   /// «Invitación 1» (lo que pone el servidor cuando nadie dijo para quién es) -> «Sin nombre (enlace 1)».
   String? _enlaceSinNombre(String nombre) {
     final RegExpMatch? m = RegExp(r'^Invitación (\d+)\.?$').firstMatch(nombre.trim());
-    return m == null ? null : 'Sin nombre (enlace ${m.group(1)})';
+    return m == null ? null : tr('Sin nombre (enlace {group})', {'group': m.group(1)});
   }
 
   /// G19: «Invitaciones · 2 sin aceptar ›»: sale siempre que haya alguien con enlace.
@@ -1313,8 +1314,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final bool sinCupo = _ocupado || (sin == 0 && _topeLleno);
     final VoidCallback? alTocar = sinCupo ? null : (sin > 0 ? _acomodar : () => _abrirAgregar());
     final Widget texto = Text(sin == 0
-        ? 'Agregar persona'
-        : (sin == 1 ? 'Acomodar a quien falta' : 'Acomodar a los que faltan ($sin)'));
+        ? tr('Agregar persona')
+        : (sin == 1 ? tr('Acomodar a quien falta') : tr('Acomodar a los que faltan ({sin})', {'sin': sin})));
     return listoEncendido
         ? OutlinedButton(onPressed: alTocar, child: texto)
         : FilledButton(onPressed: alTocar, child: texto);
@@ -1328,13 +1329,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     ];
     // H10: un solo nombre para lo mismo, el mismo de la pestaña Cobros del san: «sin aceptar» (que se haya mandado o
     // no solo se sabe en este dispositivo).
-    final String cuenta = '${conEnlace.length} sin aceptar';
+    final String cuenta = tr('{conEnlace} sin aceptar', {'conEnlace': conEnlace.length});
     return Grupo(
       margen: const EdgeInsets.only(top: 12),
       hijos: <Widget>[
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.invitacion),
-          titulo: 'Invitaciones · $cuenta',
+          titulo: tr('Invitaciones · {cuenta}', {'cuenta': cuenta}),
           flecha: true,
           alTocar: () => unaVez('ver-invitaciones', () async {
             await Navigator.of(context).pushNamed('/invitaciones/${widget.san.id}');
@@ -1360,7 +1361,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           : AvatarPersona(persona.miembro),
       titulo: _enlaceSinNombre(persona.nombre) ?? persona.nombre,
       tituloSuave: _enlaceSinNombre(persona.nombre) != null,
-      marca: persona.miembro == yo ? 'Tú' : null,
+      marca: persona.miembro == yo ? tr('Tú') : null,
       subtitulo: subtitulo,
       fin: fin ?? (_repartirLibres ? _pasosDePuesto(p) : null),
       pie: (p.pedido ||
@@ -1377,13 +1378,13 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               children: <Widget>[
                 if (_a.marcas[p.personaId] == Armado.marcaCambiado) ...<Widget>[
                   Text(
-                    'Turno cambiado · avísale',
+                    tr('Turno cambiado · avísale'),
                     style: t.textTheme.labelMedium!
                         .copyWith(color: context.col.pendiente, fontWeight: FontWeight.w600),
                   ),
                   TextButton(
                     onPressed: () => _poner(_a.sinMarca(p.personaId)),
-                    child: const Text('Ya le avisé'),
+                    child: Text(tr('Ya le avisé')),
                   ),
                 ],
                 if (p.fecha == null && _a.notaSinFecha(p.personaId) != null)
@@ -1394,24 +1395,24 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                   ),
                 if (p.eligio)
                   Text(
-                    'Eligió este turno',
+                    tr('Eligió este turno'),
                     style: t.textTheme.labelMedium!
                         .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
                   ),
                 if (persona.excepcion)
-                  _marcaConAyuda(t, 'Con excepción', Ayudas.conExcepcion, primera: ayudaExcepcion),
+                  _marcaConAyuda(t, tr('Con excepción'), Ayudas.conExcepcion, primera: ayudaExcepcion),
                 if (p.pedido)
-                  _marcaConAyuda(t, 'Turno pedido', Ayudas.turnoPedido, primera: ayudaPedido),
+                  _marcaConAyuda(t, tr('Turno pedido'), Ayudas.turnoPedido, primera: ayudaPedido),
                 if (persona.sinApp)
                   Text(
-                    'Sin la app · la llevas tú',
+                    tr('Sin la app · la llevas tú'),
                     style: t.textTheme.labelMedium!
                         .copyWith(color: t.colorScheme.secondary, fontWeight: FontWeight.w600),
                   ),
                 if (modoReal && persona.filaId != null && !persona.sinApp) ..._marcasDeEnlace(t, persona),
                 if (!modoReal && persona.telefono.trim().isEmpty && !persona.sinApp && p.personaId != _a.organizaId)
                   Text(
-                    'Falta el teléfono',
+                    tr('Falta el teléfono'),
                     style: t.textTheme.labelMedium!
                         .copyWith(color: context.col.pendiente, fontWeight: FontWeight.w600),
                   ),
@@ -1428,18 +1429,18 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final String est = _estadoGente[persona.id] ?? 'invitado';
     final String? codigo = persona.filaId == null ? null : codigosPorFila[persona.filaId!];
     TextStyle? estilo(Color c) => t.textTheme.labelMedium!.copyWith(color: c, fontWeight: FontWeight.w600);
-    if (est == 'activo') return <Widget>[Text('Aceptó', style: estilo(t.colorScheme.secondary))];
+    if (est == 'activo') return <Widget>[Text(tr('Aceptó'), style: estilo(t.colorScheme.secondary))];
     if (est == 'ya no') {
       return <Widget>[
-        Text('Ya no está', style: estilo(context.col.pendiente)),
-        TextButton(onPressed: () => _quitarDeArmar(persona), child: const Text('Quitar')),
+        Text(tr('Ya no está'), style: estilo(context.col.pendiente)),
+        TextButton(onPressed: () => _quitarDeArmar(persona), child: Text(tr('Quitar'))),
       ];
     }
     return <Widget>[
-      Text('Sin aceptar', style: estilo(context.col.pendiente)),
+      Text(tr('Sin aceptar'), style: estilo(context.col.pendiente)),
       if (codigo != null) ...<Widget>[
-        TextButton(onPressed: () => _enviarInvitacion(persona, codigo), child: const Text('Enviarle la invitación')),
-        TextButton(onPressed: () => _copiarInvitacion(persona, codigo), child: const Text('Copiar el mensaje')),
+        TextButton(onPressed: () => _enviarInvitacion(persona, codigo), child: Text(tr('Enviarle la invitación'))),
+        TextButton(onPressed: () => _copiarInvitacion(persona, codigo), child: Text(tr('Copiar el mensaje'))),
       ],
     ];
   }
@@ -1458,14 +1459,14 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
 
   void _copiarInvitacion(PersonaArmada persona, String codigo) {
     Clipboard.setData(ClipboardData(text: _mensajeDe(persona, codigo)));
-    avisar(context, 'Copiamos el mensaje de ${persona.nombre}');
+    avisar(context, tr('Copiamos el mensaje de {nombre}', {'nombre': persona.nombre}));
   }
 
   /// Quita de Armar a quien ya no está en el servidor (sin llamar al servidor).
   void _quitarDeArmar(PersonaArmada persona) {
     final Armado antes = _a;
     _poner(antes.quitar(persona.id));
-    avisar(context, '${persona.nombre} ya no está');
+    avisar(context, tr('{nombre} ya no está', {'nombre': persona.nombre}));
   }
 
   /// Quita a quien existe en el servidor: con enlace y sin aceptar, confirma y retira la invitación (su enlace
@@ -1475,18 +1476,18 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     if (!modoReal || fila == null || persona.sinApp) return true;
     final String est = _estadoGente[persona.id] ?? 'invitado';
     if (est == 'activo') {
-      if (mounted) avisar(context, 'Ya entró al san');
+      if (mounted) avisar(context, tr('Ya entró al san'));
       return false;
     }
     if (est == 'ya no') return true;
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: Text('¿Quitar a ${persona.nombre}?'),
-        content: const Text('Su enlace dejará de servir.'),
+        title: Text(tr('¿Quitar a {nombre}?', {'nombre': persona.nombre})),
+        content: Text(tr('Su enlace dejará de servir.')),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Quitar')),
+          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: Text(tr('Cancelar'))),
+          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: Text(tr('Quitar'))),
         ],
       ),
     );
@@ -1514,8 +1515,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         child: Semantics(
           container: true,
           label: apartadas > 0
-              ? '${cantidadSola(tomadas, esc)} tomados y ${cantidadSola(apartadas, esc)} apartados de ${cantidadSola(total, esc)}'
-              : '${cantidadSola(tomadas, esc)} de ${cantidadSola(total, esc)} números tomados',
+              ? tr('{cantidadSola} tomados y {cantidadSola2} apartados de {cantidadSola3}', {'cantidadSola': cantidadSola(tomadas, esc), 'cantidadSola2': cantidadSola(apartadas, esc), 'cantidadSola3': cantidadSola(total, esc)})
+              : tr('{cantidadSola} de {cantidadSola2} números tomados', {'cantidadSola': cantidadSola(tomadas, esc), 'cantidadSola2': cantidadSola(total, esc)}),
           excludeSemantics: true,
           child: Wrap(
             spacing: 4,
@@ -1557,7 +1558,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                   Text('${fechaCortaInicial(_a.fechas[i])} ${_a.fechas[i].year}', style: t.textTheme.bodyLarge),
                   if (_a.eleccionAbierta && _a.abiertas.contains(i) && _a.faltanEn(i) > 0)
                     Text(
-                      'Se puede elegir',
+                      tr('Se puede elegir'),
                       style: t.textTheme.labelMedium!
                           .copyWith(color: col.primario, fontWeight: FontWeight.w600),
                     ),
@@ -1567,7 +1568,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
             if (editar)
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 20),
-                tooltip: 'Cambiar la fecha ${i + 1}',
+                tooltip: tr('Cambiar la fecha {v1}', {'v1': i + 1}),
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed: () => _cambiarFecha(i),
               ),
@@ -1579,11 +1580,11 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                       children: <Widget>[
                         IconoMS(IconoMiSan.verificado, tam: 18, color: col.secundario),
                         const SizedBox(width: 4),
-                        Text('Completa', style: t.textTheme.labelLarge),
+                        Text(tr('Completa'), style: t.textTheme.labelLarge),
                       ],
                     )
                   : Text(
-                      'Faltan ${cantidadSola(faltan, _a.escala)}',
+                      tr('Faltan {cantidadSola}', {'cantidadSola': cantidadSola(faltan, _a.escala)}),
                       style: t.textTheme.labelLarge!.copyWith(color: col.primario),
                     ),
             ),
@@ -1602,10 +1603,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Text(
           _a.escala != 1
-              ? 'Caben ${cantidadSola(faltan, _a.escala)}: ${formas.map((List<(int, int)> f) => textoSugerencia(f, _a.escala)).join(' · ')}'
+              ? tr('Caben {cantidadSola}: {formas}', {'cantidadSola': cantidadSola(faltan, _a.escala), 'formas': formas.map((List<(int, int)> f) => textoSugerencia(f, _a.escala)).join(' · ')})
               : faltan == 1
-                  ? 'Queda 1 número libre en esta fecha.'
-                  : 'Quedan $faltan números libres en esta fecha: ${tope > 1 ? 'una persona puede llevar hasta $tope' : 'uno por persona'}.',
+                  ? tr('Queda 1 número libre en esta fecha.')
+                  : tr('Quedan {faltan} números libres en esta fecha: {v1}.', {'faltan': faltan, 'v1': tope > 1 ? tr('una persona puede llevar hasta {tope}', {'tope': tope}) : tr('uno por persona')}),
           style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
       ),
@@ -1652,7 +1653,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         child: Semantics(
           button: true,
           expanded: abierta,
-          label: '${abierta ? 'Cerrar' : 'Abrir'} la lista de la fecha ${i + 1}: $linea',
+          label: tr('{v1} la lista de la fecha {v2}: {linea}', {'v1': abierta ? tr('Cerrar') : tr('Abrir'), 'v2': i + 1, 'linea': linea}),
           excludeSemantics: true,
           child: InkWell(
             onTap: () => setState(() {
@@ -1679,7 +1680,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         hijos.add(SeparadorGrupo(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Text('Nadie cobra todavía en esta fecha.', style: t.textTheme.bodyMedium),
+            child: Text(tr('Nadie cobra todavía en esta fecha.'), style: t.textTheme.bodyMedium),
           ),
         ));
       } else {
@@ -1687,7 +1688,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       }
       hijos.add(Fila(
         inicio: Icon(Icons.add_rounded, color: t.colorScheme.primary),
-        titulo: 'Agregar aquí',
+        titulo: tr('Agregar aquí'),
         alTocar: _topeLleno ? null : () => _abrirAgregar(fecha: i),
       ));
       hijos.add(_ayuda(t, i));
@@ -1711,10 +1712,10 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final String? razon = _razon;
     return Scaffold(
       appBar: AppBar(
-        title: TituloSeGuarda('Armar el san', pendiente: modoReal && _sucio),
+        title: TituloSeGuarda(tr('Armar el san'), pendiente: modoReal && _sucio),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Volver',
+          tooltip: tr('Volver'),
           onPressed: _salir,
         ),
       ),
@@ -1728,7 +1729,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           }
           final bool guardado = modoReal ? _borradorOk : sinTerminar.de(widget.san.id) != null;
           if (didPop && !_terminado && guardado) {
-            avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
+            avisar(context, tr('Quedó guardado. Lo sigues cuando quieras.'));
           }
         },
         child: SingleChildScrollView(
@@ -1745,7 +1746,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
-              '${s.nombre} · ${s.dinero(_a.cuota)} por número · ${contar(_a.fechas.length, 'fecha', 'fechas')} de ${s.dinero(_a.repartePorFecha)}',
+              tr('{nombre} · {dinero} por número · {contar} de {dinero2}', {'nombre': s.nombre, 'dinero': s.dinero(_a.cuota), 'contar': contar(_a.fechas.length, tr('fecha'), tr('fechas')), 'dinero2': s.dinero(_a.repartePorFecha)}),
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
@@ -1757,7 +1758,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                 child: TextButton.icon(
                   icon: const Icon(Icons.link_rounded),
-                  label: const Text('Enlace general del san'),
+                  label: Text(tr('Enlace general del san')),
                   onPressed: _irAlEnlace,
                 ),
               ),
@@ -1767,8 +1768,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           if (widget.san.id == 'cooperativa')
             DemoDePantalla(
               id: 'para-que-cuadre',
-              titulo: 'Alguien no cabe completo',
-              detalle: 'Arma un san chico donde una persona no cabe completa en ninguna fecha.',
+              titulo: tr('Alguien no cabe completo'),
+              detalle: tr('Arma un san chico donde una persona no cabe completa en ninguna fecha.'),
               alTocar: _demoParaQueCuadre,
             ),
           _porAceptar(t),
@@ -1778,7 +1779,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
             child: Semantics(
               header: true,
-              child: Text('Fechas', style: t.textTheme.titleMedium),
+              child: Text(tr('Fechas'), style: t.textTheme.titleMedium),
             ),
           ),
           for (int i = 0; i < _a.fechas.length; i++) _bloqueFecha(t, i),
@@ -1799,9 +1800,9 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                     child: ErrorConIcono(_errorGuardado!),
                   ),
                 if (modoReal && _sinRed)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: ErrorConIcono('Sin conexión: tus cambios se guardarán cuando vuelva la señal.'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ErrorConIcono(tr('Sin conexión: tus cambios se guardarán cuando vuelva la señal.')),
                   ),
                 if (razon != null && _soloFaltaGente)
                   Padding(
@@ -1813,7 +1814,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Semantics(
                       button: true,
-                      label: '$razon, ir',
+                      label: tr('{razon}, ir', {'razon': razon}),
                       excludeSemantics: true,
                       child: TextButton(
                         onPressed: _irALaRazon,
@@ -1836,7 +1837,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
                   ),
                 FilledButton(
                   onPressed: (razon == null || _soloFaltaGente) && !_ocupado ? _listo : null,
-                  child: Text(razon != null && _soloFaltaGente ? 'Guardar y seguir después' : (_hayParaInvitar ? 'Listo: enviar las invitaciones' : 'Listo')),
+                  child: Text(razon != null && _soloFaltaGente ? tr('Guardar y seguir después') : (_hayParaInvitar ? tr('Listo: enviar las invitaciones') : tr('Listo'))),
                 ),
               ],
             ),
@@ -1976,7 +1977,7 @@ class _Pasos extends StatelessWidget {
       children: <Widget>[
         IconButton(
           icon: const Icon(Icons.remove_rounded),
-          tooltip: quitar ?? 'Quitar un número',
+          tooltip: quitar ?? tr('Quitar un número'),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: anteriorCantidad(valor, escala) >= minimo && valor > minimo
               ? () => alCambiar(anteriorCantidad(valor, escala))
@@ -1992,7 +1993,7 @@ class _Pasos extends StatelessWidget {
         ),
         IconButton(
           icon: const Icon(Icons.add_rounded),
-          tooltip: agregar ?? 'Agregar un número',
+          tooltip: agregar ?? tr('Agregar un número'),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: siguienteCantidad(valor, escala) <= maximo
               ? () => alCambiar(siguienteCantidad(valor, escala))
@@ -2005,7 +2006,7 @@ class _Pasos extends StatelessWidget {
 
 /// «1 · jue 17 dic · caben 5».
 String _opcionFecha(Armado a, int f, int caben) =>
-    '${f + 1} · ${fechaCorta(a.fechas[f])} · caben ${cantidadSola(caben, a.escala)}';
+    tr('{v1} · {fechaCorta} · caben {cantidadSola}', {'v1': f + 1, 'fechaCorta': fechaCorta(a.fechas[f]), 'cantidadSola': cantidadSola(caben, a.escala)});
 
 /// «¿Qué turno pidió?»: «Ninguno» · «El primero» · «El último» · «Otro» (una lista de fechas).
 /// [cabe] dice cuántos números caben hoy en cada fecha (contando los de quien se edita);
@@ -2049,10 +2050,10 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
 
   String _motivo(int f) {
     final int c = widget.cabe(f);
-    if (c <= 0) return 'La fecha ${f + 1} está completa.';
+    if (c <= 0) return tr('La fecha {v1} está completa.', {'v1': f + 1});
     final int e = widget.armado.escala;
-    if (e == 2 && c == 1) return 'En la fecha ${f + 1} solo cabe medio número.';
-    return 'En la fecha ${f + 1} solo caben ${cantidadSola(c, e)}.';
+    if (e == 2 && c == 1) return tr('En la fecha {v1} solo cabe medio número.', {'v1': f + 1});
+    return tr('En la fecha {v1} solo caben {cantidadSola}.', {'v1': f + 1, 'cantidadSola': cantidadSola(c, e)});
   }
 
   @override
@@ -2077,34 +2078,34 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
     ];
     final int? f = widget.fecha;
     final String ayudaActual = switch (sel) {
-      _Turno.ninguno => 'MiSan le da turno por sorteo, con los demás que no pidieron.',
+      _Turno.ninguno => tr('MiSan le da turno por sorteo, con los demás que no pidieron.'),
       _Turno.otro => '',
       _ => f == null
           ? ''
-          : 'Cobra el ${fechaCorta(a.fechas[f])} ${a.fechas[f].year} · caben ${cantidadSola(widget.cabe(f), a.escala)}',
+          : tr('Cobra el {fechaCorta} {year} · caben {cantidadSola}', {'fechaCorta': fechaCorta(a.fechas[f]), 'year': a.fechas[f].year, 'cantidadSola': cantidadSola(widget.cabe(f), a.escala)}),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Semantics(header: true, child: Text('¿Qué turno pidió?', style: t.textTheme.titleSmall)),
+        Semantics(header: true, child: Text(tr('¿Qué turno pidió?'), style: t.textTheme.titleSmall)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: <Widget>[
-            chip(_Turno.ninguno, 'Ninguno', alTocar: () {
+            chip(_Turno.ninguno, tr('Ninguno'), alTocar: () {
               setState(() => _otro = false);
               widget.alElegir(null);
             }),
-            chip(_Turno.primero, 'El primero', activo: primeroLibre || sel == _Turno.primero, alTocar: () {
+            chip(_Turno.primero, tr('El primero'), activo: primeroLibre || sel == _Turno.primero, alTocar: () {
               setState(() => _otro = false);
               widget.alElegir(0);
             }),
-            chip(_Turno.ultimo, 'El último', activo: ultimoLibre || sel == _Turno.ultimo, alTocar: () {
+            chip(_Turno.ultimo, tr('El último'), activo: ultimoLibre || sel == _Turno.ultimo, alTocar: () {
               setState(() => _otro = false);
               widget.alElegir(_ultima);
             }),
-            chip(_Turno.otro, 'Otro', alTocar: () => setState(() => _otro = true)),
+            chip(_Turno.otro, tr('Otro'), alTocar: () => setState(() => _otro = true)),
           ],
         ),
         for (final String n in notas)
@@ -2117,7 +2118,7 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
             key: ValueKey<String>('otro-$f'),
             initialValue: f,
             isExpanded: true,
-            decoration: campo('Fecha'),
+            decoration: campo(tr('Fecha')),
             items: <DropdownMenuItem<int?>>[
               for (int i = 0; i < a.fechas.length; i++)
                 if (i == f || widget.cabe(i) >= widget.minimo)
@@ -2143,11 +2144,11 @@ class _EstadoPreguntaTurno extends State<_PreguntaTurno> {
 /// es el propio celular de quien organiza o ya lo tiene otra persona del san. Nulo si se puede usar.
 String? _errorDeTelefonoArmado(Armado a, String personaId, String e164) {
   final String? propio = modoReal ? celularPropio.telefono : null;
-  if (propio != null && (leerCelular(propio) ?? propio) == e164) return 'Ese es tu propio número.';
+  if (propio != null && (leerCelular(propio) ?? propio) == e164) return tr('Ese es tu propio número.');
   final PersonaArmada? otra = personaConTelefono(a, personaId, e164);
   if (otra == null) return null;
-  if (otra.id == a.organizaId) return 'Ese es tu propio número.';
-  return 'Ese número ya lo tiene ${otra.nombre} en este san.';
+  if (otra.id == a.organizaId) return tr('Ese es tu propio número.');
+  return tr('Ese número ya lo tiene {nombre} en este san.', {'nombre': otra.nombre});
 }
 
 class _HojaAgregar extends StatefulWidget {
@@ -2235,7 +2236,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
   String? get _errorTelefono2 {
     final String? e = _telefono2.e164;
     if (e == null) return null;
-    if (e == _telefono.e164) return 'Ese número ya lo tiene ${_nombre.text.trim()} en este san.';
+    if (e == _telefono.e164) return tr('Ese número ya lo tiene {nombre} en este san.', {'nombre': _nombre.text.trim()});
     return _errorDeTelefonoArmado(_a, '', e);
   }
 
@@ -2303,7 +2304,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
     final ({String mensaje, String fila, String nombre})? h = _hecho;
     if (h == null) return;
     Clipboard.setData(ClipboardData(text: h.mensaje));
-    avisar(context, 'Copiamos el mensaje de ${h.nombre}. Pégalo en WhatsApp.');
+    avisar(context, tr('Copiamos el mensaje de {nombre}. Pégalo en WhatsApp.', {'nombre': h.nombre}));
   }
 
   Widget _confirmacion(ThemeData t) {
@@ -2314,16 +2315,16 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Semantics(header: true, child: Text('Agregar persona', style: t.textTheme.titleLarge)),
+          Semantics(header: true, child: Text(tr('Agregar persona'), style: t.textTheme.titleLarge)),
           const SizedBox(height: 12),
           Semantics(
             liveRegion: true,
-            child: Text('Listo: agregamos a ${h.nombre}.', style: t.textTheme.bodyLarge),
+            child: Text(tr('Listo: agregamos a {nombre}.', {'nombre': h.nombre}), style: t.textTheme.bodyLarge),
           ),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _enviarAhora, child: const Text('Enviarle la invitación por WhatsApp')),
+          FilledButton(onPressed: _enviarAhora, child: Text(tr('Enviarle la invitación por WhatsApp'))),
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: _copiarAhora, child: const Text('Copiar el mensaje')),
+          OutlinedButton(onPressed: _copiarAhora, child: Text(tr('Copiar el mensaje'))),
           const SizedBox(height: 4),
           TextButton(
             onPressed: () => setState(() {
@@ -2332,13 +2333,13 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               _fecha = null;
               _numeros = _a.escala;
             }),
-            child: const Text('Agregar otra persona'),
+            child: Text(tr('Agregar otra persona')),
           ),
           TextButton(
             onPressed: () {
               cerrarUnaVez(context);
             },
-            child: const Text('Cerrar'),
+            child: Text(tr('Cerrar')),
           ),
         ],
       ),
@@ -2353,7 +2354,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
     if (_medias) {
       final int? f = _fecha;
       if (f != null && _a.faltanEn(f) < 2) {
-        setState(() => _errorMedias = 'En la fecha ${f + 1} solo cabe medio número.');
+        setState(() => _errorMedias = tr('En la fecha {v1} solo cabe medio número.', {'v1': f + 1}));
         return;
       }
       widget.alAgregar(_miembro(), 1, f, _sinApp);
@@ -2404,13 +2405,13 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 child: Semantics(
                   header: true,
-                  child: Text('Mis contactos', style: t.textTheme.titleLarge),
+                  child: Text(tr('Mis contactos'), style: t.textTheme.titleLarge),
                 ),
               ),
               if (faltan.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Text('Ya agregaste a todos tus contactos.', style: t.textTheme.bodyLarge),
+                  child: Text(tr('Ya agregaste a todos tus contactos.'), style: t.textTheme.bodyLarge),
                 )
               else
               Grupo(
@@ -2458,14 +2459,14 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text('Agregar persona', style: t.textTheme.titleLarge),
+                    child: Text(tr('Agregar persona'), style: t.textTheme.titleLarge),
                   ),
                 ),
                 if (!modoReal)
                 TextButton.icon(
                   onPressed: _contactos,
                   icon: const Icon(Icons.contacts_outlined, size: 18),
-                  label: const Text('Mis contactos'),
+                  label: Text(tr('Mis contactos')),
                 ),
               ],
             ),
@@ -2482,9 +2483,9 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               autofocus: true,
               textCapitalization: TextCapitalization.words,
               decoration: _conEnlace
-                  ? campo('¿A quién se lo mandas? (opcional)')
-                      .copyWith(helperText: 'Solo tú lo ves. Al aceptar, sale su nombre de verdad.', helperMaxLines: 2)
-                  : campo('Nombre'),
+                  ? campo(tr('¿A quién se lo mandas? (opcional)'))
+                      .copyWith(helperText: tr('Solo tú lo ves. Al aceptar, sale su nombre de verdad.'), helperMaxLines: 2)
+                  : campo(tr('Nombre')),
               inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(60)], // límite del servidor
               onChanged: (String _) => setState(() {}),
             ),
@@ -2492,11 +2493,11 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
             if (!_conEnlace)
             CampoCelular(
               controlador: _telefono,
-              decoracion: campo('Teléfono', errorText: _telefonoMal ? _telefono.textoDeError : _errorTelefono)
+              decoracion: campo(tr('Teléfono'), errorText: _telefonoMal ? _telefono.textoDeError : _errorTelefono)
                   .copyWith(
                 helperText: _sinApp
-                    ? 'Opcional: con su celular le avisas por WhatsApp.'
-                    : 'Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.',
+                    ? tr('Opcional: con su celular le avisas por WhatsApp.')
+                    : tr('Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.'),
                 helperMaxLines: 3,
               ),
               alCambiar: (String _) => setState(() {}),
@@ -2504,7 +2505,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
             if (_a.escala == 2 && !_conEnlace)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Va a medias con otra persona'),
+                title: Text(tr('Va a medias con otra persona')),
                 value: _medias,
                 onChanged: (bool v) => setState(() {
                   _medias = v;
@@ -2517,17 +2518,17 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
               TextField(
                 controller: _nombre2,
                 textCapitalization: TextCapitalization.words,
-                decoration: campo('Nombre de la otra persona'),
+                decoration: campo(tr('Nombre de la otra persona')),
                 inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(60)],
                 onChanged: (String _) => setState(() => _errorMedias = null),
               ),
               const SizedBox(height: 12),
               CampoCelular(
                 controlador: _telefono2,
-                decoracion: campo('Teléfono', errorText: _telefono2Mal ? _telefono2.textoDeError : _errorTelefono2)
+                decoracion: campo(tr('Teléfono'), errorText: _telefono2Mal ? _telefono2.textoDeError : _errorTelefono2)
                     .copyWith(
                   helperText:
-                      'Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.',
+                      tr('Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.'),
                   helperMaxLines: 3,
                 ),
                 alCambiar: (String _) => setState(() {}),
@@ -2538,14 +2539,14 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
             if (maximo > 1 || _a.escala == 2 || _medias)
             Row(
               children: <Widget>[
-                Expanded(child: Text('Números', style: t.textTheme.bodyLarge)),
+                Expanded(child: Text(tr('Números'), style: t.textTheme.bodyLarge)),
                 _Pasos(
                   valor: _medias ? 1 : _numeros,
                   minimo: 1,
                   maximo: _medias ? 1 : (maximo < 1 ? 1 : maximo),
                   escala: _a.escala,
-                  quitar: _a.escala == 2 ? 'Quitar medio número' : 'Quitar un número',
-                  agregar: _a.escala == 2 ? 'Agregar medio número' : 'Agregar un número',
+                  quitar: _a.escala == 2 ? tr('Quitar medio número') : tr('Quitar un número'),
+                  agregar: _a.escala == 2 ? tr('Agregar medio número') : tr('Agregar un número'),
                   alCambiar: (int v) => setState(() => _numeros = v),
                 ),
               ],
@@ -2582,17 +2583,17 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
             if (_conEnlace) ...<Widget>[
               FilledButton(
                 onPressed: _puede ? _agregarConEnlace : null,
-                child: const Text('Agregar'),
+                child: Text(tr('Agregar')),
               ),
             ] else ...<Widget>[
             FilledButton(
               onPressed: _puede ? () => _agregar(otra: false) : null,
-              child: const Text('Agregar'),
+              child: Text(tr('Agregar')),
             ),
             const SizedBox(height: 4),
             TextButton(
               onPressed: _puede ? () => _agregar(otra: true) : null,
-              child: const Text('Agregar y poner otra'),
+              child: Text(tr('Agregar y poner otra')),
             ),
             ],
           ],
@@ -2682,8 +2683,8 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
             Expanded(
               child: Text(
                 f == null
-                    ? '${cantidadCorta(p.numeros, a.escala)} sin fecha'
-                    : 'Cobra el ${diaMes(a.fechas[f])} · ${_numerosTexto(p.numeros, a.escala)}',
+                    ? tr('{cantidadCorta} sin fecha', {'cantidadCorta': cantidadCorta(p.numeros, a.escala)})
+                    : tr('Cobra el {diaMes} · {numerosTexto}', {'diaMes': diaMes(a.fechas[f]), 'numerosTexto': _numerosTexto(p.numeros, a.escala)}),
                 style: t.textTheme.bodyLarge,
               ),
             ),
@@ -2694,9 +2695,9 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
                 key: ValueKey<String>('turno-$k-$f-${p.numeros}'),
                 initialValue: f ?? -1,
                 isExpanded: true,
-                decoration: campo(f == null ? 'Elegir fecha' : 'Fecha'),
+                decoration: campo(f == null ? tr('Elegir fecha') : tr('Fecha')),
                 items: <DropdownMenuItem<int>>[
-                  DropdownMenuItem<int>(value: -1, child: Text(f == null ? 'Sin fecha' : 'Quitarle la fecha')),
+                  DropdownMenuItem<int>(value: -1, child: Text(f == null ? tr('Sin fecha') : tr('Quitarle la fecha'))),
                   for (final int x in destinos)
                     DropdownMenuItem<int>(value: x, child: Text(fechaCorta(a.fechas[x]), overflow: TextOverflow.ellipsis)),
                 ],
@@ -2747,16 +2748,16 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
     if (suyos.length == 1) {
       final Puesto p = suyos.first;
       return p.fecha == null
-          ? '${_numerosTexto(total, a.escala)} · sin fecha todavía'
-          : '${_numerosTexto(total, a.escala)} · cobra ${widget.moneda.escribe(a.montoDe(total))} el ${fechaCorta(a.fechas[p.fecha!])}';
+          ? tr('{numerosTexto} · sin fecha todavía', {'numerosTexto': _numerosTexto(total, a.escala)})
+          : tr('{numerosTexto} · cobra {dinero} el {fechaCorta}', {'numerosTexto': _numerosTexto(total, a.escala), 'dinero': widget.moneda.escribe(a.montoDe(total)), 'fechaCorta': fechaCorta(a.fechas[p.fecha!])});
     }
     final List<String> partes = <String>[
       for (final Puesto p in suyos)
         p.fecha == null
-            ? '${cantidadCorta(p.numeros, a.escala)} sin fecha'
-            : '${cantidadCorta(p.numeros, a.escala)} el ${diaMes(a.fechas[p.fecha!])}',
+            ? tr('{cantidadCorta} sin fecha', {'cantidadCorta': cantidadCorta(p.numeros, a.escala)})
+            : tr('{cantidadCorta} el {diaMes}', {'cantidadCorta': cantidadCorta(p.numeros, a.escala), 'diaMes': diaMes(a.fechas[p.fecha!])}),
     ];
-    return '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
+    return tr('{partes} y {partes2}', {'partes': partes.sublist(0, partes.length - 1).join(', '), 'partes2': partes.last});
   }
 
   @override
@@ -2795,7 +2796,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
               children: <Widget>[
                 IconButton(
                   icon: const Icon(Icons.arrow_back_rounded),
-                  tooltip: 'Volver',
+                  tooltip: tr('Volver'),
                   onPressed: () => cerrarUnaVez(context),
                 ),
                 Expanded(
@@ -2816,14 +2817,14 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
             const SizedBox(height: 8),
             Row(
               children: <Widget>[
-                Expanded(child: Text('Números', style: t.textTheme.bodyLarge)),
+                Expanded(child: Text(tr('Números'), style: t.textTheme.bodyLarge)),
                 _Pasos(
                   valor: total,
                   minimo: 1,
                   maximo: maximo,
                   escala: a.escala,
-                  quitar: a.escala == 2 ? 'Quitar medio número' : 'Quitar un número',
-                  agregar: a.escala == 2 ? 'Agregar medio número' : 'Agregar un número',
+                  quitar: a.escala == 2 ? tr('Quitar medio número') : tr('Quitar un número'),
+                  agregar: a.escala == 2 ? tr('Agregar medio número') : tr('Agregar un número'),
                   alCambiar: (int v) {
                     final bool cabeAhi = p.fecha == null || v - p.numeros <= a.faltanEn(p.fecha!);
                     if (!varios && v <= a.porFecha && cabeAhi) {
@@ -2850,7 +2851,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
             else if (varios)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('Cobra en varias fechas: hasta ${cantidadTexto(a.porFecha, a.escala)} en cada una.',
+                child: Text(tr('Cobra en varias fechas: hasta {cantidadTexto} en cada una.', {'cantidadTexto': cantidadTexto(a.porFecha, a.escala)}),
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ),
             if (varios) ..._turnos(t, a),
@@ -2871,16 +2872,16 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
             const SizedBox(height: 16),
             if (widget.personaId == a.organizaId)
               Text(
-                'Tu celular se pone en Perfil.',
+                tr('Tu celular se pone en Perfil.'),
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
               )
             else
               CampoCelular(
                 controlador: _telefono,
                 foco: _focoTel,
-                decoracion: campo('Teléfono', errorText: telMal ? _telefono.textoDeError : _errorTel).copyWith(
+                decoracion: campo(tr('Teléfono'), errorText: telMal ? _telefono.textoDeError : _errorTel).copyWith(
                   helperText:
-                      'Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.',
+                      tr('Al terminar de armar el san podrás enviarle su invitación por WhatsApp con un toque.'),
                   helperMaxLines: 3,
                 ),
                 alCambiar: (String v) {
@@ -2906,13 +2907,13 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
             if (!widget.seSortea)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Dejar que lleve más del máximo'),
-              subtitle: const Text('Para cuando sobran números y alguien quiere otro.'),
+              title: Text(tr('Dejar que lleve más del máximo')),
+              subtitle: Text(tr('Para cuando sobran números y alguien quiere otro.')),
               value: persona.excepcion,
               onChanged: (bool v) {
                 if (!v && a.numerosDe(widget.personaId) > a.tope) {
                   setState(() => _errorExcepcion =
-                      'Bájale a ${cantidadTexto(a.tope, a.escala)} antes de quitar la excepción.');
+                      tr('Bájale a {cantidadTexto} antes de quitar la excepción.', {'cantidadTexto': cantidadTexto(a.tope, a.escala)}));
                   return;
                 }
                 _errorExcepcion = null;
@@ -2923,14 +2924,14 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
               Text(_errorExcepcion!,
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error)),
             const SizedBox(height: 8),
-            FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+            FilledButton(onPressed: _guardar, child: Text(tr('Guardar'))),
             const SizedBox(height: 4),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
                 style: TextButton.styleFrom(foregroundColor: col.error),
                 onPressed: () => widget.alQuitar(a, persona.miembro.corto),
-                child: const Text('Quitar del san'),
+                child: Text(tr('Quitar del san')),
               ),
             ),
           ],
@@ -3001,7 +3002,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
               children: <Widget>[
                 Expanded(
                   child: Semantics(
-                      header: true, child: Text('Para que cuadre', style: t.textTheme.titleLarge)),
+                      header: true, child: Text(tr('Para que cuadre'), style: t.textTheme.titleLarge)),
                 ),
                 const BotonAyuda(Ayudas.paraQueCuadre),
               ],
@@ -3019,7 +3020,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Text('A $corto no le caben sus ${cantidadTexto(n, a.escala)} juntos.',
+                      Text(tr('A {corto} no le caben sus {cantidadTexto} juntos.', {'corto': corto, 'cantidadTexto': cantidadTexto(n, a.escala)}),
                           style: t.textTheme.bodyLarge),
                       if (libres != null) ...<Widget>[
                         const SizedBox(height: 4),
@@ -3027,11 +3028,11 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                       ],
                       if (cambio != null) ...<Widget>[
                         const SizedBox(height: 12),
-                        Text('Mover a alguien que pidió turno',
+                        Text(tr('Mover a alguien que pidió turno'),
                             style: t.textTheme.titleSmall),
                         Text(
-                          'Si ${a.persona(cambio.quien).miembro.corto} pasa del ${fechaCorta(a.fechas[cambio.desde])} '
-                          'al ${fechaCorta(a.fechas[cambio.hasta])}, $corto cabe completo el ${fechaCorta(a.fechas[cambio.fechaParaQuien])}.',
+                          tr('Si {corto} pasa del {fechaCorta} '
+                          'al {fechaCorta2}, {corto2} cabe completo el {fechaCorta3}.', {'corto': a.persona(cambio.quien).miembro.corto, 'fechaCorta': fechaCorta(a.fechas[cambio.desde]), 'fechaCorta2': fechaCorta(a.fechas[cambio.hasta]), 'corto2': corto, 'fechaCorta3': fechaCorta(a.fechas[cambio.fechaParaQuien])}),
                           style: suave,
                         ),
                         const SizedBox(height: 8),
@@ -3040,7 +3041,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                             widget.alCambiar(a.aplicarCambio(cambio));
                             _resolver(p.id);
                           },
-                          child: const Text('Hacer el cambio'),
+                          child: Text(tr('Hacer el cambio')),
                         ),
                       ],
                       if (caben.isNotEmpty) ...<Widget>[
@@ -3052,11 +3053,11 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                               if (!cerrarUnaVez(context)) return;
                               widget.alCambiarNumeros(p.id);
                             },
-                            child: Text('Cambiar los números de $corto'),
+                            child: Text(tr('Cambiar los números de {corto}', {'corto': corto})),
                           ),
                         ),
                         Text(
-                            'Caben ${_juntar(<String>[for (final int c in caben) cantidadSola(c, a.escala)], tr('o'))}.',
+                            tr('Caben {juntar}.', {'juntar': _juntar(<String>[for (final int c in caben) cantidadSola(c, a.escala)], tr('o'))}),
                             style: suave),
                       ],
                       if (libres != null) ...<Widget>[
@@ -3065,11 +3066,11 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                           alignment: AlignmentDirectional.centerStart,
                           child: TextButton(
                             onPressed: () => _resolver(p.id),
-                            child: const Text('Dejar esos puestos abiertos'),
+                            child: Text(tr('Dejar esos puestos abiertos')),
                           ),
                         ),
                         Text(
-                            '$corto sigue sin fecha. Llena los puestos con “Agregar persona” o “Que la gente elija”.',
+                            tr('{corto} sigue sin fecha. Llena los puestos con “Agregar persona” o “Que la gente elija”.', {'corto': corto}),
                             style: suave),
                       ],
                     ],
@@ -3077,7 +3078,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                 );
               }),
             ],
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Ahora no')),
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Ahora no'))),
           ],
         ),
       ),
@@ -3130,9 +3131,9 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
   String? get _error {
     final DateTime h = DateTime(_hasta.year, _hasta.month, _hasta.day);
     final DateTime p = DateTime(_primera.year, _primera.month, _primera.day);
-    if (h.isBefore(_hoy)) return 'Tiene que ser de hoy en adelante.';
+    if (h.isBefore(_hoy)) return tr('Tiene que ser de hoy en adelante.');
     if (!h.isBefore(p)) {
-      return 'Tiene que ser antes del primer pago (${fechaCorta(_primera)}).';
+      return tr('Tiene que ser antes del primer pago ({fechaCorta}).', {'fechaCorta': fechaCorta(_primera)});
     }
     return null;
   }
@@ -3140,8 +3141,8 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
   String get _enlace => 'misan.do/u/${widget.clave().replaceAll('-', '')}';
 
   String get _mensaje =>
-      'Entra a ${widget.san.nombre} en MiSan y pide tus números: $_enlace. '
-      'Se puede hasta el ${fechaCorta(_hasta)}.';
+      tr('Entra a {nombre} en MiSan y pide tus números: {enlace}. '
+      'Se puede hasta el {fechaCorta}.', {'nombre': widget.san.nombre, 'enlace': _enlace, 'fechaCorta': fechaCorta(_hasta)});
 
   List<int> get _conLugar => <int>[
         for (int i = 0; i < _a.fechas.length; i++)
@@ -3154,7 +3155,7 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
       initialDate: _hasta.isBefore(_hoy) ? _hoy : _hasta,
       firstDate: _hoy.subtract(const Duration(days: 365)),
       lastDate: DateTime(2040),
-      helpText: 'Se puede elegir hasta',
+      helpText: tr('Se puede elegir hasta'),
     );
     if (d != null && mounted) setState(() => _hasta = d);
   }
@@ -3186,14 +3187,14 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
                 Expanded(
                   child: Semantics(
                       header: true,
-                      child: Text('Que la gente elija', style: t.textTheme.titleLarge)),
+                      child: Text(tr('Que la gente elija'), style: t.textTheme.titleLarge)),
                 ),
                 const BotonAyuda(Ayudas.queLaGenteElija),
               ],
             ),
             const SizedBox(height: 4),
             Text(
-              'Mandas el enlace y cada quien pide sus números. Tú aceptas a cada persona.',
+              tr('Mandas el enlace y cada quien pide sus números. Tú aceptas a cada persona.'),
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
@@ -3202,7 +3203,7 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text('Fechas que se pueden elegir', style: t.textTheme.titleMedium),
+                    child: Text(tr('Fechas que se pueden elegir'), style: t.textTheme.titleMedium),
                   ),
                 ),
                 TextButton(
@@ -3211,11 +3212,11 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
                       ..clear()
                       ..addAll(_conLugar);
                   }),
-                  child: const Text('Todas'),
+                  child: Text(tr('Todas')),
                 ),
                 TextButton(
                   onPressed: () => setState(_marcadas.clear),
-                  child: const Text('Ninguna'),
+                  child: Text(tr('Ninguna')),
                 ),
               ],
             ),
@@ -3235,11 +3236,11 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
                 }),
               ),
             Text(
-              'Las que no abras se reparten por sorteo.',
+              tr('Las que no abras se reparten por sorteo.'),
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
-            Semantics(header: true, child: Text('Se puede elegir hasta', style: t.textTheme.titleMedium)),
+            Semantics(header: true, child: Text(tr('Se puede elegir hasta'), style: t.textTheme.titleMedium)),
             const SizedBox(height: 4),
             OutlinedButton(
               onPressed: _elegirDia,
@@ -3253,11 +3254,11 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: error == null ? _guardar : null,
-              child: Text(yaAbierta ? 'Guardar cambios' : 'Abrir y compartir'),
+              child: Text(yaAbierta ? tr('Guardar cambios') : tr('Abrir y compartir')),
             ),
             if (_abierta && yaAbierta) ...<Widget>[
               const SizedBox(height: 16),
-              Semantics(header: true, child: Text('El enlace', style: t.textTheme.titleMedium)),
+              Semantics(header: true, child: Text(tr('El enlace'), style: t.textTheme.titleMedium)),
               const SizedBox(height: 4),
               SelectableText(_enlace, style: t.textTheme.bodyLarge),
               const SizedBox(height: 8),
@@ -3274,14 +3275,14 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
                       useSafeArea: true,
                       builder: (BuildContext hoja) => HojaWhatsApp(mensaje: _mensaje),
                     ),
-                    child: const Text('Compartir por WhatsApp'),
+                    child: Text(tr('Compartir por WhatsApp')),
                   ),
                   OutlinedButton(
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: _enlace));
-                      avisar(context, 'Enlace copiado');
+                      avisar(context, tr('Enlace copiado'));
                     },
-                    child: const Text('Copiar enlace'),
+                    child: Text(tr('Copiar enlace')),
                   ),
                 ],
               ),
@@ -3290,7 +3291,7 @@ class _EstadoHojaEleccion extends State<_HojaEleccion> {
                 alignment: Alignment.centerLeft,
                 child: TextButton(
                   onPressed: widget.alCerrar,
-                  child: const Text('Cerrar ahora y sortear'),
+                  child: Text(tr('Cerrar ahora y sortear')),
                 ),
               ),
             ],
@@ -3334,30 +3335,30 @@ class EleccionSinApp extends StatelessWidget {
         children: <Widget>[
           _opcion(context,
               valor: false,
-              titulo: conEnlace ? 'Con su enlace' : 'Tiene la app',
+              titulo: conEnlace ? tr('Con su enlace') : tr('Tiene la app'),
               linea: conEnlace
-                  ? 'Pones sus números y su turno. Su nombre lo pone esa persona al aceptar.'
-                  : 'Le mandas el enlace y acepta'),
+                  ? tr('Pones sus números y su turno. Su nombre lo pone esa persona al aceptar.')
+                  : tr('Le mandas el enlace y acepta')),
           _opcion(context,
               valor: true,
-              titulo: 'La llevo yo',
+              titulo: tr('La llevo yo'),
               linea: conEnlace
-                  ? 'No usa la app o no tiene WhatsApp: tú anotas por esa persona.'
-                  : 'No usa la app: tú anotas por esa persona'),
+                  ? tr('No usa la app o no tiene WhatsApp: tú anotas por esa persona.')
+                  : tr('No usa la app: tú anotas por esa persona')),
         ],
       );
 }
 
 /// H15: lo que dice «Sin turno todavía»; con sorteo en la app no hay botón «Acomodar», así que no se menciona.
 String textoNoPidieronTurno({required bool sorteoEnLaApp}) => sorteoEnLaApp
-    ? 'No pidieron turno. Sus fechas salen en el sorteo, cuando todos acepten.'
-    : 'No pidieron turno. Toca «Acomodar» y MiSan los reparte.';
+    ? tr('No pidieron turno. Sus fechas salen en el sorteo, cuando todos acepten.')
+    : tr('No pidieron turno. Toca «Acomodar» y MiSan los reparte.');
 
 /// H13: el aviso de la hoja de una persona en un san con sorteo cuando llega al tope.
 String textoTopeConSorteo(int porFecha, int escala) =>
-    'Con sorteo, nadie puede llevar más de ${cantidadTexto(porFecha, escala)}, porque los cobraría el mismo día.';
+    tr('Con sorteo, nadie puede llevar más de {cantidadTexto}, porque los cobraría el mismo día.', {'cantidadTexto': cantidadTexto(porFecha, escala)});
 
 /// H5: lo que lleva una persona en una fecha: «1 número» o «1 de sus 2 números».
 String textoNumerosDePuesto(int enEstaFecha, int total, int escala) => total > enEstaFecha
-    ? '${cantidadSola(enEstaFecha, escala)} de sus ${cantidadTexto(total, escala)}'
+    ? tr('{cantidadSola} de sus {cantidadTexto}', {'cantidadSola': cantidadSola(enEstaFecha, escala), 'cantidadTexto': cantidadTexto(total, escala)})
     : cantidadTexto(enEstaFecha, escala);

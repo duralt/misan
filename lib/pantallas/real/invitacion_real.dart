@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/personas_san.dart' show textoVanEnInvitacion;
 import '../../real/sanes_reales.dart' show frecuenciaDe, personaCargada, sanesReales;
@@ -31,7 +32,7 @@ String _frecuenciaTexto(String f) {
     case 'quincenal':
       return tr('quincenal');
     case frecuenciaAMedida:
-      return 'en fechas a la medida';
+      return tr('en fechas a la medida');
     default:
       return tr('mensual');
   }
@@ -206,10 +207,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        content: Text(uno ? 'Solo queda $cuanto, ¿lo tomas?' : 'Solo quedan $cuanto, ¿los tomas?'),
+        content: Text(uno ? tr('Solo queda {cuanto}, ¿lo tomas?', {'cuanto': cuanto}) : tr('Solo quedan {cuanto}, ¿los tomas?', {'cuanto': cuanto})),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('No')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(uno ? 'Sí, lo tomo' : 'Sí, los tomo')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('No'))),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(uno ? tr('Sí, lo tomo') : tr('Sí, los tomo'))),
         ],
       ),
     );
@@ -298,7 +299,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       if (!mounted) return;
       nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
       if (id != null) nav.pushNamed('/san/$id');
-      avisar(context, falloFecha == null ? 'Ya estás en ${inv.nombre}.' : 'Ya estás en ${inv.nombre}. $falloFecha');
+      avisar(context, falloFecha == null ? tr('Ya estás en {nombre}.', {'nombre': inv.nombre}) : tr('Ya estás en {nombre}. {falloFecha}', {'nombre': inv.nombre, 'falloFecha': falloFecha}));
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
       final int? quedan = inv.porNumeros ? _quedanSegun(e.mensaje, inv.escala) : null;
@@ -357,12 +358,12 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       final bool? si = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: Text('¿Eres $invitado?'),
-          content: Text('Esta invitación es para $invitado y tú entraste como $cuenta. '
-              'Si no es tuya, no la aceptes: mándale el enlace a esa persona.'),
+          title: Text(tr('¿Eres {invitado}?', {'invitado': invitado})),
+          content: Text(tr('Esta invitación es para {invitado} y tú entraste como {cuenta}. '
+              'Si no es tuya, no la aceptes: mándale el enlace a esa persona.', {'invitado': invitado, 'cuenta': cuenta})),
           actions: <Widget>[
-            OutlinedButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('No es mía')),
-            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, soy yo')),
+            OutlinedButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('No es mía'))),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Sí, soy yo'))),
           ],
         ),
       );
@@ -388,11 +389,11 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       final bool? seguro = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: const Text('¿Seguro que no vas?'),
-          content: const Text('Para entrar después tendrías que pedirle otro enlace a quien organiza.'),
+          title: Text(tr('¿Seguro que no vas?')),
+          content: Text(tr('Para entrar después tendrías que pedirle otro enlace a quien organiza.')),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Volver')),
-            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, no voy')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Volver'))),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Sí, no voy'))),
           ],
         ),
       );
@@ -424,12 +425,12 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         if (!mounted) return;
         nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
         if (id != null) nav.pushNamed('/san/$id');
-        avisar(context, falloFecha == null ? 'Ya estás en ${inv.nombre}.' : 'Ya estás en ${inv.nombre}. $falloFecha');
+        avisar(context, falloFecha == null ? tr('Ya estás en {nombre}.', {'nombre': inv.nombre}) : tr('Ya estás en {nombre}. {falloFecha}', {'nombre': inv.nombre, 'falloFecha': falloFecha}));
       } else {
         await rechazarInvitacionReal(widget.clave);
         if (!mounted) return;
         nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
-        avisar(context, 'Le avisamos a quien organiza que no vas.');
+        avisar(context, tr('Le avisamos a quien organiza que no vas.'));
       }
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
@@ -501,13 +502,13 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   String _textoOrden(OrdenSan o) {
     switch (o) {
       case OrdenSan.sorteo:
-        return 'sorteo en la app';
+        return tr('sorteo en la app');
       case OrdenSan.papelitos:
         return tr('papelitos');
       case OrdenSan.acuerdo:
-        return 'por acuerdo';
+        return tr('por acuerdo');
       case OrdenSan.rifaCadaEntrega:
-        return 'se rifa en cada entrega';
+        return tr('se rifa en cada entrega');
     }
   }
 
@@ -518,13 +519,13 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final DateTime? p = f.isNotEmpty ? f.first : inv.primeraFecha;
     if (p == null) return null;
     final int n = f.isNotEmpty ? f.length : inv.cupo * inv.escala ~/ ((inv.numerosPorFecha ?? 0) <= 0 ? 1 : inv.numerosPorFecha!);
-    return 'Son $n fechas; la primera, ${fechaCorta(p)} ${p.year}.';
+    return tr('Son {n} fechas; la primera, {fechaCorta} {year}.', {'n': n, 'fechaCorta': fechaCorta(p), 'year': p.year});
   }
 
   String _cuando(InvitacionReal inv) {
     if (_sonFechas(inv) != null) return _sonFechas(inv)!;
     final DateTime? d = inv.primeraFecha;
-    if (inv.dias.isEmpty || d == null) return 'Se paga ${_frecuenciaTexto(inv.frecuencia)}';
+    if (inv.dias.isEmpty || d == null) return tr('Se paga {frecuenciaTexto}', {'frecuenciaTexto': _frecuenciaTexto(inv.frecuencia)});
     return frasePagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
   }
 
@@ -545,14 +546,14 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   String _cobrasEnTurnos(int total, int turnos, InvitacionReal inv) {
     final int? n = inv.numeros;
     if (n != null && n % turnos == 0 && total % turnos == 0) {
-      return 'Cobras ${inv.dinero(total ~/ turnos)} en cada turno (${inv.dinero(total)} en total)';
+      return tr('Cobras {dinero} en cada turno ({dinero2} en total)', {'dinero': inv.dinero(total ~/ turnos), 'dinero2': inv.dinero(total)});
     }
-    return 'Cobras ${inv.dinero(total)} en total, en $turnos turnos';
+    return tr('Cobras {dinero} en total, en {turnos} turnos', {'dinero': inv.dinero(total), 'turnos': turnos});
   }
 
   /// «dom 17 ene 2027 y mié 17 mar 2027».
   String _juntarFechas(List<String> f) =>
-      f.length <= 1 ? (f.isEmpty ? '' : f.first) : '${f.sublist(0, f.length - 1).join(', ')} y ${f.last}';
+      f.length <= 1 ? (f.isEmpty ? '' : f.first) : tr('{f} y {f2}', {'f': f.sublist(0, f.length - 1).join(', '), 'f2': f.last});
 
   /// 0.34.1: todas las fechas del san: las que manda el servidor (a la medida) o las del calendario. Vacía si no se sabe.
   List<DateTime> _fechasDelSan(InvitacionReal inv, int veces) {
@@ -572,13 +573,13 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       final String numeros = inv.numeros == null
           ? ''
           : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${inv.dinero(inv.cuota)})';
-      final String total = '${inv.dinero(paga * cuotas)} en total';
-      if (inv.aMedida) return 'Pagas ${inv.dinero(paga)} en $cuotas de las $fechasSan fechas$numeros: $total.';
+      final String total = tr('{dinero} en total', {'dinero': inv.dinero(paga * cuotas)});
+      if (inv.aMedida) return tr('Pagas {dinero} en {cuotas} de las {fechasSan} fechas{numeros}: {total}.', {'dinero': inv.dinero(paga), 'cuotas': cuotas, 'fechasSan': fechasSan, 'numeros': numeros, 'total': total});
       final DateTime? d = inv.primeraFecha;
       if (!inv.dias.isEmpty && d != null) {
         final (String cuando, DateTime primera) p =
             partesPagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
-        return 'Pagas ${inv.dinero(paga)} ${p.$1}$numeros, en $cuotas de las $fechasSan fechas: $total.';
+        return tr('Pagas {dinero} {v1}{numeros}, en {cuotas} de las {fechasSan} fechas: {total}.', {'dinero': inv.dinero(paga), 'v1': p.$1, 'numeros': numeros, 'cuotas': cuotas, 'fechasSan': fechasSan, 'total': total});
       }
     }
     if (inv.aMedida) {
@@ -586,7 +587,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           ? ''
           : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${inv.dinero(inv.cuota)})';
       final String? son = _sonFechas(inv);
-      return 'Pagas ${inv.dinero(paga)} en cada fecha$numeros.${son == null ? '' : ' $son'}';
+      return tr('Pagas {dinero} en cada fecha{numeros}.{v1}', {'dinero': inv.dinero(paga), 'numeros': numeros, 'v1': son == null ? '' : ' $son'});
     }
     final DateTime? d = inv.primeraFecha;
     if (inv.dias.isEmpty || d == null) return null;
@@ -595,7 +596,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final String numeros = inv.numeros == null
         ? ''
         : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${inv.dinero(inv.cuota)})';
-    return 'Pagas ${inv.dinero(paga)} ${p.$1}$numeros. Primera cuota: ${fechaCorta(p.$2)} ${p.$2.year}.';
+    return tr('Pagas {dinero} {v1}{numeros}. Primera cuota: {fechaCorta} {year}.', {'dinero': inv.dinero(paga), 'v1': p.$1, 'numeros': numeros, 'fechaCorta': fechaCorta(p.$2), 'year': p.$2.year});
   }
 
   /// Lo que le llega en un turno de [bruto]: menos su cuota [paga] y la comisión (la misma cuenta del san).
@@ -613,15 +614,15 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       veces = inv.cupo;
     }
     final int? personas = inv.topePersonas ?? (inv.porNumeros ? null : inv.cupo);
-    final String quien = inv.organiza.isEmpty ? 'quien organiza' : inv.organiza;
+    final String quien = inv.organiza.isEmpty ? tr('quien organiza') : inv.organiza;
     final int turnos = _turnos(inv);
     final List<DateTime> suyas = _misFechas(inv);
     final bool conFechas = suyas.isNotEmpty;
     final String? sinFecha = conFechas
         ? null
         : inv.orden == OrdenSan.sorteo
-            ? 'Tu fecha sale por sorteo cuando todos acepten'
-            : 'Tu fecha la pone $quien cuando termine de armar el san';
+            ? tr('Tu fecha sale por sorteo cuando todos acepten')
+            : tr('Tu fecha la pone {quien} cuando termine de armar el san', {'quien': quien});
     final List<DateTime> fechasSan = conFechas ? _fechasDelSan(inv, veces) : const <DateTime>[];
     final int? cuotas = fechasSan.isEmpty
         ? null
@@ -637,33 +638,33 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final int? neto = iguales ? _netoDeTurno(inv, porTurno, paga) : null;
     final List<String> fechasTexto = <String>[for (final DateTime d in suyas) '${fechaCorta(d)} ${d.year}'];
     final String frases = _juntarFechas(fechasTexto);
-    final String cuandoNoMandas = turnos > 1 ? 'En esas $turnos fechas no mandas tu cuota' : 'Ese día no mandas tu cuota';
-    final String cuandoNoPagas = turnos > 1 ? 'Esos días no pagas' : 'Ese día no pagas';
+    final String cuandoNoMandas = turnos > 1 ? tr('En esas {turnos} fechas no mandas tu cuota', {'turnos': turnos}) : tr('Ese día no mandas tu cuota');
+    final String cuandoNoPagas = turnos > 1 ? tr('Esos días no pagas') : tr('Ese día no pagas');
     final String? lineaNeto = !conFechas
-        ? 'El día que cobras no mandas tu cuota: se descuenta.'
+        ? tr('El día que cobras no mandas tu cuota: se descuenta.')
         : conCuotas
             ? (neto == null
-                ? '$cuandoNoPagas: se descuenta tu cuota.'
-                : '$cuandoNoPagas: ${inv.gananciaPct > 0 ? 'se descuenta también la comisión y ' : ''}te llegan ${inv.dinero(neto)}${turnos > 1 ? ' cada vez' : ''}.')
+                ? tr('{cuandoNoPagas}: se descuenta tu cuota.', {'cuandoNoPagas': cuandoNoPagas})
+                : tr('{cuandoNoPagas}: {v1}te llegan {dinero}{v2}.', {'cuandoNoPagas': cuandoNoPagas, 'v1': inv.gananciaPct > 0 ? tr('se descuenta también la comisión y ') : '', 'dinero': inv.dinero(neto), 'v2': turnos > 1 ? tr(' cada vez') : ''}))
             : neto == null
-                ? '$cuandoNoMandas: se descuenta.'
-                : '$cuandoNoMandas: se descuenta${inv.gananciaPct > 0 ? ' junto con la comisión' : ''} y te llegan ${inv.dinero(neto)}${turnos > 1 ? ' cada vez' : ''}.';
+                ? tr('{cuandoNoMandas}: se descuenta.', {'cuandoNoMandas': cuandoNoMandas})
+                : tr('{cuandoNoMandas}: se descuenta{v1} y te llegan {dinero}{v2}.', {'cuandoNoMandas': cuandoNoMandas, 'v1': inv.gananciaPct > 0 ? tr(' junto con la comisión') : '', 'dinero': inv.dinero(neto), 'v2': turnos > 1 ? tr(' cada vez') : ''});
     final String cobraTitulo = !conFechas
         ? (turnos > 1
             ? _cobrasEnTurnos(total, turnos, inv)
-            : 'Cobras ${inv.dinero(total)} una vez ($veces × ${inv.dinero(paga)})')
+            : tr('Cobras {dinero} una vez ({veces} × {dinero2})', {'dinero': inv.dinero(total), 'veces': veces, 'dinero2': inv.dinero(paga)}))
         : turnos > 1
             ? (iguales
-                ? 'Cobras $turnos veces, ${inv.dinero(porTurno)} cada vez: $frases.'
-                : 'Cobras ${inv.dinero(total)} en total, en $turnos turnos: $frases.')
-            : 'Cobras ${inv.dinero(total)} el $frases.';
+                ? tr('Cobras {turnos} veces, {dinero} cada vez: {frases}.', {'turnos': turnos, 'dinero': inv.dinero(porTurno), 'frases': frases})
+                : tr('Cobras {dinero} en total, en {turnos} turnos: {frases}.', {'dinero': inv.dinero(total), 'turnos': turnos, 'frases': frases}))
+            : tr('Cobras {dinero} el {frases}.', {'dinero': inv.dinero(total), 'frases': frases});
     return Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: lineaPago ?? 'Pagas ${inv.dinero(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
+        titulo: lineaPago ?? tr('Pagas {dinero} cada {v1}', {'dinero': inv.dinero(paga), 'v1': inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}),
         subtitulo: lineaPago == null
             ? _cuando(inv)
-            : (conCuotas && primeraCuota != null ? 'Tu primera cuota: ${fechaCorta(primeraCuota)} ${primeraCuota.year}.' : null),
+            : (conCuotas && primeraCuota != null ? tr('Tu primera cuota: {fechaCorta} {year}.', {'fechaCorta': fechaCorta(primeraCuota), 'year': primeraCuota.year}) : null),
       ),
       if (veces > 0)
         Fila(
@@ -675,16 +676,16 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       if (inv.aMedida && inv.fechas.isNotEmpty)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.ronda),
-          titulo: 'Ver las ${inv.fechas.length} fechas',
+          titulo: tr('Ver las {fechas} fechas', {'fechas': inv.fechas.length}),
           alTocar: () => verFechasAMedida(context, inv.fechas,
               suyas: suyas,
               monto: iguales ? inv.dinero(porTurno) : null,
-              puso: inv.organiza.isEmpty ? 'quien organiza' : inv.organiza),
+              puso: inv.organiza.isEmpty ? tr('quien organiza') : inv.organiza),
         ),
       if (personas != null)
-        Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),
+        Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: tr('{personas} personas, contándote a ti', {'personas': personas})),
       if (inv.organiza.isNotEmpty)
-        Fila(inicio: const CuadritoIcono(IconoMiSan.persona), titulo: 'Organiza ${inv.organiza}'),
+        Fila(inicio: const CuadritoIcono(IconoMiSan.persona), titulo: tr('Organiza {organiza}', {'organiza': inv.organiza})),
     ]);
   }
 
@@ -695,12 +696,12 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       if (inv.numeros != null)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.persona),
-          titulo: 'Tus números: ${cantidadTexto(inv.numeros!, inv.escala)}',
+          titulo: tr('Tus números: {cantidadTexto}', {'cantidadTexto': cantidadTexto(inv.numeros!, inv.escala)}),
         ),
       if (personas != null && personas > 0)
-        Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),
+        Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: tr('{personas} personas, contándote a ti', {'personas': personas})),
       if (inv.organiza.isNotEmpty)
-        Fila(inicio: const CuadritoIcono(IconoMiSan.persona), titulo: 'Organiza ${inv.organiza}'),
+        Fila(inicio: const CuadritoIcono(IconoMiSan.persona), titulo: tr('Organiza {organiza}', {'organiza': inv.organiza})),
     ]);
   }
 
@@ -725,12 +726,12 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return <Widget>[
       Text(
         inv.porSalida && (inv.saleNombre ?? '').isNotEmpty
-            ? 'Te proponen tomar el número de ${inv.saleNombre} en'
+            ? tr('Te proponen tomar el número de {saleNombre} en', {'saleNombre': inv.saleNombre})
             : inv.personal && para.isNotEmpty
-            ? '$para, te invitaron a'
+            ? tr('{para}, te invitaron a', {'para': para})
             : (inv.organiza.isEmpty
-                ? 'Te invitaron a formar parte de un san'
-                : '${inv.organiza} te invita a su san'),
+                ? tr('Te invitaron a formar parte de un san')
+                : tr('{organiza} te invita a su san', {'organiza': inv.organiza})),
         style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: 4),
@@ -744,22 +745,22 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         Semantics(
           header: true,
           // Sin repetir quién invita ni el san: ya están justo arriba.
-          child: Text('¿Estás de acuerdo?', style: t.textTheme.titleMedium),
+          child: Text(tr('¿Estás de acuerdo?'), style: t.textTheme.titleMedium),
         ),
         const SizedBox(height: 8),
         if (!inv.porNumeros && !inv.sinImportes)
-          Text('Llevas 1 número: ${inv.dinero(inv.cuota)} cada ${_cada(inv.frecuencia)}.', style: t.textTheme.bodyLarge),
+          Text(tr('Llevas 1 número: {dinero} cada {cada}.', {'dinero': inv.dinero(inv.cuota), 'cada': _cada(inv.frecuencia)}), style: t.textTheme.bodyLarge),
       ],
       if (_confirmando && !inv.sinImportes && inv.porNumeros && inv.libres > 0 && !_lleno(inv) && !inv.personal && !_cerrado(inv))
         Grupo(margen: const EdgeInsets.only(top: 8), hijos: <Widget>[
           Fila(
-            titulo: '¿Cuántos números quieres llevar?',
-            subtitulo: '${cantidadTexto(_unidades, inv.escala)} · Pagas ${inv.dinero(inv.cuota * _unidades ~/ inv.escala)} cada ${_cada(inv.frecuencia)}',
+            titulo: tr('¿Cuántos números quieres llevar?'),
+            subtitulo: tr('{cantidadTexto} · Pagas {dinero} cada {cada}', {'cantidadTexto': cantidadTexto(_unidades, inv.escala), 'dinero': inv.dinero(inv.cuota * _unidades ~/ inv.escala), 'cada': _cada(inv.frecuencia)}),
             fin: BotonesContador(
               texto: cantidadCorta(_unidades, inv.escala),
               escala: inv.escala,
-              tooltipMenos: 'Uno menos',
-              tooltipMas: 'Uno más',
+              tooltipMenos: tr('Uno menos'),
+              tooltipMas: tr('Uno más'),
               alMenos: _menos(inv) == null ? null : () => setState(() => _unidades = _menos(inv)!),
               alMas: _mas(inv, maximo) != null
                   ? () => setState(() => _unidades = _mas(inv, maximo)!)
@@ -771,8 +772,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: Text(
-            'Este san ya tiene sus ${llenoDePersonas ? '${inv.topePersonas} personas' : (inv.porNumeros ? '${inv.cupo} números' : '${inv.cupo} personas')}. '
-            'Pídele a ${inv.organiza.isEmpty ? 'quien organiza' : inv.organiza} que te avise si se abre un lugar.',
+            tr('Este san ya tiene sus {v1}. '
+            'Pídele a {v2} que te avise si se abre un lugar.', {'v1': llenoDePersonas ? tr('{topePersonas} personas', {'topePersonas': inv.topePersonas}) : (inv.porNumeros ? tr('{cupo} números', {'cupo': inv.cupo}) : tr('{cupo} personas', {'cupo': inv.cupo})), 'v2': inv.organiza.isEmpty ? tr('quien organiza') : inv.organiza}),
             style: t.textTheme.bodyLarge,
           ),
         )
@@ -784,54 +785,54 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuota),
-          titulo: inv.porNumeros ? '${inv.dinero(inv.cuota)} el número' : '${inv.dinero(inv.cuota)} cada quien',
+          titulo: inv.porNumeros ? tr('{dinero} el número', {'dinero': inv.dinero(inv.cuota)}) : tr('{dinero} cada quien', {'dinero': inv.dinero(inv.cuota)}),
           subtitulo: _cuando(inv),
         ),
         if (inv.personal && inv.numeros != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.persona),
-            titulo: 'Tus números: ${cantidadTexto(inv.numeros!, inv.escala)}',
-            subtitulo: inv.organiza.isEmpty ? null : 'Organiza ${inv.organiza}',
+            titulo: tr('Tus números: {cantidadTexto}', {'cantidadTexto': cantidadTexto(inv.numeros!, inv.escala)}),
+            subtitulo: inv.organiza.isEmpty ? null : tr('Organiza {organiza}', {'organiza': inv.organiza}),
           ),
         if (inv.personal && inv.numeros != null && _pagaPorFecha(inv) != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuota),
-            titulo: 'Pagas ${inv.dinero(_pagaPorFecha(inv)!)} por fecha',
+            titulo: tr('Pagas {dinero} por fecha', {'dinero': inv.dinero(_pagaPorFecha(inv)!)}),
             subtitulo: _recibeTotal(inv) == null
                 ? null
-                : (_turnos(inv) > 1 ? _cobrasEnTurnos(_recibeTotal(inv)!, _turnos(inv), inv) : 'Al cobrar recibes ${inv.dinero(_recibeTotal(inv)!)}'),
+                : (_turnos(inv) > 1 ? _cobrasEnTurnos(_recibeTotal(inv)!, _turnos(inv), inv) : tr('Al cobrar recibes {dinero}', {'dinero': inv.dinero(_recibeTotal(inv)!)})),
           ),
         if (inv.personal && inv.miFecha != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
             titulo: _misFechas(inv).length > 1
-                ? 'Cobras ${frasePuestos(_misFechas(inv))}'
-                : 'Cobras el ${fechaLarga(inv.miFecha!).toLowerCase()}',
+                ? tr('Cobras {frasePuestos}', {'frasePuestos': frasePuestos(_misFechas(inv))})
+                : tr('Cobras el {fechaLarga}', {'fechaLarga': fechaLarga(inv.miFecha!).toLowerCase()}),
           ),
         if (inv.personal && inv.miFecha == null && !inv.yaEmpezo)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
             titulo:
-                'Tu fecha de cobro se confirma cuando ${inv.organiza.isEmpty ? 'quien organiza' : inv.organiza} termine de armar el san.',
+                tr('Tu fecha de cobro se confirma cuando {v1} termine de armar el san.', {'v1': inv.organiza.isEmpty ? tr('quien organiza') : inv.organiza}),
           ),
         if (inv.porNumeros && inv.numerosPorFecha != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
-            titulo: 'Cada fecha cobran ${cantidadTexto(inv.numerosPorFecha!, inv.escala)}',
-            subtitulo: inv.tope == null ? null : 'Máximo ${cantidadTexto(inv.tope!, inv.escala)} por persona',
+            titulo: tr('Cada fecha cobran {cantidadTexto}', {'cantidadTexto': cantidadTexto(inv.numerosPorFecha!, inv.escala)}),
+            subtitulo: inv.tope == null ? null : tr('Máximo {cantidadTexto} por persona', {'cantidadTexto': cantidadTexto(inv.tope!, inv.escala)}),
           ),
         // Una sola unidad por fila: en un san de un número por persona se cuentan personas y lugares.
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.gente),
           titulo: inv.porNumeros && !(inv.tope == 1 && inv.escala == 1)
-              ? contar(inv.cupo, 'número', 'números')
-              : contar(inv.cupo, 'persona', 'personas'),
+              ? contar(inv.cupo, tr('número'), tr('números'))
+              : contar(inv.cupo, tr('persona'), tr('personas')),
           subtitulo: inv.libres <= 0
-              ? 'Ya no quedan lugares'
+              ? tr('Ya no quedan lugares')
               : (inv.porNumeros && !(inv.tope == 1 && inv.escala == 1)
                   // «Queda 1 número» y «Queda medio número»; con más de uno, «Quedan».
-                  ? '${inv.libres <= inv.escala ? 'Queda' : 'Quedan'} ${cantidadTexto(inv.libres, inv.escala)}'
-                  : (inv.libres == 1 ? 'Queda 1 lugar' : 'Quedan ${inv.libres} lugares')),
+                  ? '${inv.libres <= inv.escala ? tr('Queda') : tr('Quedan')} ${cantidadTexto(inv.libres, inv.escala)}'
+                  : (inv.libres == 1 ? tr('Queda 1 lugar') : tr('Quedan {libres} lugares', {'libres': inv.libres}))),
         ),
         if (textoVanEnInvitacion(inv.personas, inv.topePersonas) != null)
           Fila(
@@ -841,17 +842,17 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         if (cobra != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuenta),
-            titulo: 'Cobras ${inv.dinero(cobra.total)} una vez',
+            titulo: tr('Cobras {dinero} una vez', {'dinero': inv.dinero(cobra.total)}),
             subtitulo: cobra.detalle,
           ),
         if (!inv.personal)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
             titulo: [
-              if (inv.orden != null) 'Orden: ${_textoOrden(inv.orden!)}',
-              'Comisión: ${inv.gananciaPct > 0 ? '${inv.gananciaPct} % por cobro${inv.organiza.isEmpty ? '' : ' para ${inv.organiza}'}' : 'ninguna'}',
+              if (inv.orden != null) tr('Orden: {textoOrden}', {'textoOrden': _textoOrden(inv.orden!)}),
+              tr('Comisión: {v1}', {'v1': inv.gananciaPct > 0 ? tr('{comisionPct} % por cobro{v1}', {'comisionPct': inv.gananciaPct, 'v1': inv.organiza.isEmpty ? '' : tr(' para {organiza}', {'organiza': inv.organiza})}) : tr('ninguna')}),
             ].join(' · '),
-            subtitulo: inv.gananciaPct > 0 ? 'De cada entrega que cobra otra persona.' : null,
+            subtitulo: inv.gananciaPct > 0 ? tr('De cada entrega que cobra otra persona.') : null,
           ),
       ]),
       if (_cerrado(inv))
@@ -862,11 +863,11 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             children: <Widget>[
               Semantics(
                 header: true,
-                child: Text('Este san es por invitación', style: t.textTheme.titleLarge),
+                child: Text(tr('Este san es por invitación'), style: t.textTheme.titleLarge),
               ),
               const SizedBox(height: 8),
               Text(
-                'Pídele a ${inv.organiza.isEmpty ? 'quien organiza' : inv.organiza} tu enlace personal o que encienda la entrada con el código del san.',
+                tr('Pídele a {v1} tu enlace personal o que encienda la entrada con el código del san.', {'v1': inv.organiza.isEmpty ? tr('quien organiza') : inv.organiza}),
                 style: t.textTheme.bodyLarge,
               ),
             ],
@@ -882,15 +883,15 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   String _nombreDeFecha(FechaParaPedir f, List<FechaParaPedir> todas) {
     final bool repetida =
         todas.where((FechaParaPedir x) => x.fecha.day == f.fecha.day && x.fecha.month == f.fecha.month).length > 1;
-    return repetida ? '${diaDelMesLargo(f.fecha)} de ${f.fecha.year}' : diaDelMesLargo(f.fecha);
+    return repetida ? tr('{diaDelMesLargo} de {year}', {'diaDelMesLargo': diaDelMesLargo(f.fecha), 'year': f.fecha.year}) : diaDelMesLargo(f.fecha);
   }
 
   String _cuantasLaPidieron(FechaParaPedir f) {
     final bool mia = _prefiere == f.n;
     final int n = f.pedidas + (mia ? 1 : 0);
-    if (n == 0) return 'Nadie la ha pedido';
-    final String base = n == 1 ? 'La pidió 1' : 'La pidieron $n';
-    return mia ? '$base, contigo' : base;
+    if (n == 0) return tr('Nadie la ha pedido');
+    final String base = n == 1 ? tr('La pidió 1') : tr('La pidieron {n}', {'n': n});
+    return mia ? tr('{base}, contigo', {'base': base}) : base;
   }
 
   /// Paso 2 (maquetas 5 y 6): «¿Cuándo prefieres cobrar?».
@@ -906,13 +907,13 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final double ancho = MediaQuery.sizeOf(context).width - 32;
     final double deCada = letraGrande ? ancho : (ancho - 12) / 2;
     return <Widget>[
-      const CabezaRegistro(
+      CabezaRegistro(
         paso: 2,
         total: 2,
         progreso: false,
-        etiqueta: 'Paso 2 de 2',
-        titulo: '¿Cuándo prefieres cobrar?',
-        detalle: 'Si varios piden la misma fecha, se sortea entre ellos. No es seguro: se hará lo posible.',
+        etiqueta: tr('Paso 2 de 2'),
+        titulo: tr('¿Cuándo prefieres cobrar?'),
+        detalle: tr('Si varios piden la misma fecha, se sortea entre ellos. No es seguro: se hará lo posible.'),
         espacioAbajo: 16,
       ),
       Container(
@@ -929,10 +930,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           children: <Widget>[
             Text.rich(
               TextSpan(children: <InlineSpan>[
-                const TextSpan(text: 'Llevas '),
+                TextSpan(text: tr('Llevas ')),
                 TextSpan(text: cuantos, style: fuerte),
                 if (!inv.sinImportes) ...<InlineSpan>[
-                  const TextSpan(text: ' · cobras '),
+                  TextSpan(text: tr(' · cobras ')),
                   TextSpan(text: cobro, style: fuerte),
                 ],
               ]),
@@ -943,20 +944,20 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 8)),
                 onPressed: () => setState(() => _paso2 = false),
-                child: const Text('Cambiar'),
+                child: Text(tr('Cambiar')),
               ),
           ],
         ),
       ),
       const SizedBox(height: 12),
       CajaEleccion(
-        titulo: 'Me da igual',
-        detalle: 'La rifa decide mi fecha.',
+        titulo: tr('Me da igual'),
+        detalle: tr('La rifa decide mi fecha.'),
         elegida: _prefiere == null,
         alTocar: () => setState(() => _prefiere = null),
       ),
       const SizedBox(height: 20),
-      Text('O dinos cuál prefieres',
+      Text(tr('O dinos cuál prefieres'),
           style: t.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, color: k.tintaSuave)),
       const SizedBox(height: 8),
       Wrap(
@@ -987,13 +988,13 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
               OutlinedButton.icon(
                 onPressed: _uniendo ? null : () => setState(() => _paso2 = false),
                 icon: const Icon(Icons.arrow_back_rounded),
-                label: const Text('Atrás'),
+                label: Text(tr('Atrás')),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
                   onPressed: _uniendo || !_sePuedeEntrar ? null : (inv.personal ? () => _responder(true) : _unirme),
-                  child: const Text('Aceptar invitación', textAlign: TextAlign.center),
+                  child: Text(tr('Aceptar invitación'), textAlign: TextAlign.center),
                 ),
               ),
             ],
@@ -1007,9 +1008,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final bool haySesion = sesionReal.actual != null;
     final List<Widget> hijos = <Widget>[];
     if (_cargando) {
-      hijos.add(const Padding(
-        padding: EdgeInsets.only(top: 48),
-        child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+      hijos.add(Padding(
+        padding: const EdgeInsets.only(top: 48),
+        child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
       ));
     } else if (inv == null && _error != null) {
       hijos.addAll(<Widget>[
@@ -1017,16 +1018,16 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         const SizedBox(height: 16),
         Align(
           alignment: Alignment.centerLeft,
-          child: FilledButton(onPressed: _leer, child: const Text('Reintentar')),
+          child: FilledButton(onPressed: _leer, child: Text(tr('Reintentar'))),
         ),
       ]);
     } else if (inv == null) {
-      hijos.add(Text('Ese enlace o código no existe. Revisa que esté completo.', style: Theme.of(context).textTheme.bodyLarge));
+      hijos.add(Text(tr('Ese enlace o código no existe. Revisa que esté completo.'), style: Theme.of(context).textTheme.bodyLarge));
     } else if (_yaNoSeEntra(inv)) {
       hijos.add(Text(
           inv.estado == 'activo' || inv.estado == 'formando'
-              ? 'El san ${inv.nombre} ya empezó: ya no se puede entrar con este enlace.'
-              : 'El san ${inv.nombre} ya terminó.',
+              ? tr('El san {nombre} ya empezó: ya no se puede entrar con este enlace.', {'nombre': inv.nombre})
+              : tr('El san {nombre} ya terminó.', {'nombre': inv.nombre}),
           style: Theme.of(context).textTheme.bodyLarge));
     } else {
       // El rechazo del servidor (p. ej. «Este san es de 3 personas y ya están completas») va ARRIBA, a la vista y en
@@ -1038,7 +1039,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           if (!_lleno(inv))
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton(onPressed: () => _ahoraNo(haySesion), child: const Text('Volver a Inicio')),
+              child: OutlinedButton(onPressed: () => _ahoraNo(haySesion), child: Text(tr('Volver a Inicio'))),
             ),
           const SizedBox(height: 12),
         ]);
@@ -1056,18 +1057,18 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Text('Invitación'),
+                  Text(tr('Invitación')),
                   Text(inv.nombre,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: t.textTheme.labelSmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 ],
               )
-            : const Text('Invitación'),
+            : Text(tr('Invitación')),
         leading: enPaso2
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
+                tooltip: tr('Volver'),
                 onPressed: () => setState(() => _paso2 = false),
               )
             : BotonVolver(haySesion ? '/inicio' : '/entrar'),
@@ -1091,40 +1092,40 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
                               Expanded(
                                 child: FilledButton(
                                   onPressed: _uniendo ? null : () => _responder(true),
-                                  child: Text(_pregunta ? 'Seguir' : 'Aceptar'),
+                                  child: Text(_pregunta ? tr('Seguir') : tr('Aceptar')),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: OutlinedButton(
                                   onPressed: _uniendo ? null : () => _responder(false),
-                                  child: const Text('No voy'),
+                                  child: Text(tr('No voy')),
                                 ),
                               ),
                             ],
                           )
                         : FilledButton(
                             onPressed: () => _responder(true),
-                            child: const Text('Entrar para responder'),
+                            child: Text(tr('Entrar para responder')),
                           ))
                     : (_lleno(inv)
                         ? FilledButton(
                             onPressed: () => _ahoraNo(haySesion),
-                            child: const Text('Volver a Inicio'),
+                            child: Text(tr('Volver a Inicio')),
                           )
                         : Row(
                             children: <Widget>[
                               Expanded(
                                 child: FilledButton(
                                   onPressed: puede && (!_confirmando || _sePuedeEntrar) ? _unirme : null,
-                                  child: Text(_confirmando ? (_pregunta ? 'Seguir' : 'Sí, entrar') : 'Aceptar invitación'),
+                                  child: Text(_confirmando ? (_pregunta ? tr('Seguir') : tr('Sí, entrar')) : tr('Aceptar invitación')),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: OutlinedButton(
                                   onPressed: _uniendo ? null : () => _ahoraNo(haySesion),
-                                  child: const Text('Ahora no'),
+                                  child: Text(tr('Ahora no')),
                                 ),
                               ),
                             ],
@@ -1173,7 +1174,7 @@ class _EstadoInvitacionesReal extends State<PantallaInvitacionesReal> {
     }
     try {
       await responderInvitacionReal(miembroId, acepta);
-      if (mounted) avisar(context, acepta ? 'Ya estás dentro.' : 'Le avisamos que no entras.');
+      if (mounted) avisar(context, acepta ? tr('Ya estás dentro.') : tr('Le avisamos que no entras.'));
     } on ErrorDeServidor catch (e) {
       if (mounted) avisar(context, e.mensaje);
     } finally {
@@ -1188,18 +1189,18 @@ class _EstadoInvitacionesReal extends State<PantallaInvitacionesReal> {
       builder: (BuildContext context, Widget? _) {
         final List<MapEntry<String, String>> lista = sanesReales.misInvitaciones.entries.toList();
         return Scaffold(
-          appBar: AppBar(title: const Text('Te invitaron'), leading: BotonVolver('/inicio')),
+          appBar: AppBar(title: Text(tr('Te invitaron')), leading: BotonVolver('/inicio')),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: <Widget>[
               if (!sanesReales.cargado)
-                const Padding(
-                  padding: EdgeInsets.only(top: 48),
-                  child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+                Padding(
+                  padding: const EdgeInsets.only(top: 48),
+                  child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
                 )
               else if (lista.isEmpty)
-                Grupo(hijos: const <Widget>[
-                  Fila(titulo: 'No tienes invitaciones', subtitulo: 'Cuando te inviten a un san, sale aquí.'),
+                Grupo(hijos: <Widget>[
+                  Fila(titulo: tr('No tienes invitaciones'), subtitulo: tr('Cuando te inviten a un san, sale aquí.')),
                 ])
               else
                 for (final MapEntry<String, String> e in lista)
@@ -1208,17 +1209,17 @@ class _EstadoInvitacionesReal extends State<PantallaInvitacionesReal> {
                       Fila(
                         titulo: s.nombre,
                         tituloFuerte: true,
-                        subtitulo: 'Organiza ${s.organizadora.nombre} · llevas ${cantidadTexto(s.numerosDe(yo), s.escala)}',
+                        subtitulo: tr('Organiza {nombre} · llevas {cantidadTexto}', {'nombre': s.organizadora.nombre, 'cantidadTexto': cantidadTexto(s.numerosDe(yo), s.escala)}),
                         pie: Row(
                           children: <Widget>[
                             FilledButton.tonal(
                               onPressed: _ocupado ? null : () => _responder(s.id, e.value, true),
-                              child: const Text('Aceptar'),
+                              child: Text(tr('Aceptar')),
                             ),
                             const SizedBox(width: 8),
                             TextButton(
                               onPressed: _ocupado ? null : () => _responder(s.id, e.value, false),
-                              child: const Text('No entro'),
+                              child: Text(tr('No entro')),
                             ),
                           ],
                         ),

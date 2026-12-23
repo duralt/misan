@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../idioma.dart';
 import '../widgets/cargando.dart';
 import '../datos.dart';
 import '../tema.dart';
@@ -20,15 +21,15 @@ String textoPinIncorrecto(int quedan, {String? via}) {
   if (quedan <= 0) {
     switch (via ?? viaDeEntrada()) {
       case 'Correo':
-        return 'Por seguridad, entra con un código que te llega a tu correo.';
+        return tr('Por seguridad, entra con un código que te llega a tu correo.');
       case 'Apple':
-        return 'Por seguridad, entra otra vez con Apple.';
+        return tr('Por seguridad, entra otra vez con Apple.');
       default:
-        return 'Por seguridad, entra otra vez con Google.';
+        return tr('Por seguridad, entra otra vez con Google.');
     }
   }
-  if (quedan == 1) return 'Ese PIN no es. Te queda 1 intento.';
-  return 'Ese PIN no es. Te quedan $quedan intentos.';
+  if (quedan == 1) return tr('Ese PIN no es. Te queda 1 intento.');
+  return tr('Ese PIN no es. Te quedan {quedan} intentos.', {'quedan': quedan});
 }
 
 /// «¿Olvidaste tu PIN?» y «Recibir un código»: el mismo camino que cuando se acaban los intentos
@@ -92,7 +93,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
     final NavigatorState nav = Navigator.of(context);
     if (!_verificando) setState(() => _verificando = true);
     await cargarCon(context,
-        mensaje: 'Entrando…', duracion: const Duration(milliseconds: 800));
+        mensaje: tr('Entrando…'), duracion: const Duration(milliseconds: 800));
     if (!mounted) return;
     if (widget.entrando || !nav.canPop()) {
       nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
@@ -150,7 +151,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
   Widget _mensaje(TextTheme tt) {
     final ColoresMiSan k = context.col;
     if (_verificando) {
-      return Text('Verificando…', style: tt.bodyMedium!.copyWith(color: k.sobreBandaSuave));
+      return Text(tr('Verificando…'), style: tt.bodyMedium!.copyWith(color: k.sobreBandaSuave));
     }
     if (_incorrecto || _sinIntentos) {
       return Semantics(
@@ -172,7 +173,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
         ),
       );
     }
-    return Text('Escribe tu PIN', style: tt.bodyMedium!.copyWith(color: k.sobreBandaSuave));
+    return Text(tr('Escribe tu PIN'), style: tt.bodyMedium!.copyWith(color: k.sobreBandaSuave));
   }
 
   @override
@@ -222,7 +223,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                     Semantics(
                       header: true,
                       child: Text(
-                        'Hola, $nombre',
+                        tr('Hola, {nombre}', {'nombre': nombre}),
                         style: tt.titleLarge!.copyWith(color: k.sobreBanda),
                       ),
                     ),
@@ -259,7 +260,7 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                           foregroundColor: k.bandaDe,
                         ),
                         onPressed: _olvido,
-                        child: const Text('Recibir un código'),
+                        child: Text(tr('Recibir un código')),
                       )
                     else if (_errores >= 2)
                       FilledButton.tonal(
@@ -268,13 +269,13 @@ class _EstadoPantallaBloqueo extends State<PantallaBloqueo>
                           foregroundColor: k.sobreBanda,
                         ),
                         onPressed: _olvido,
-                        child: const Text('¿Olvidaste tu PIN?'),
+                        child: Text(tr('¿Olvidaste tu PIN?')),
                       )
                     else
                       TextButton(
                         style: TextButton.styleFrom(foregroundColor: k.sobreBanda),
                         onPressed: _olvido,
-                        child: const Text('¿Olvidaste tu PIN?'),
+                        child: Text(tr('¿Olvidaste tu PIN?')),
                       ),
                   ],
                 ),

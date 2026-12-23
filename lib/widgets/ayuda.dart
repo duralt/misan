@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../ayudas.dart';
+import '../idioma.dart';
 import 'iconos.dart';
 import 'cerrar_hoja.dart';
 
@@ -19,7 +20,7 @@ class BotonAyuda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String nombre = etiqueta ?? '¿Qué es ${ayuda.titulo}?';
+    final String nombre = etiqueta ?? tr('¿Qué es {titulo}?', {'titulo': ayuda.titulo});
     void abrir() => alTocar != null ? alTocar!() : mostrarAyuda(context, ayuda);
     return Semantics(
       container: true,
@@ -75,7 +76,7 @@ class _HojaAyuda extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton(
             onPressed: () => cerrarUnaVez(context),
-            child: const Text('Entendido'),
+            child: Text(tr('Entendido')),
           ),
         ],
       ),

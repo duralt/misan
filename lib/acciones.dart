@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'datos.dart';
+import 'idioma.dart';
 import 'servidor/modo.dart' show misanApp;
 import 'tema.dart';
 
@@ -15,14 +16,14 @@ void pedirCambioDeTurno(BuildContext context) {
   estado.pedirCambio();
   avisar(
     context,
-    'Le enviamos tu solicitud a Altagracia R.',
-    accion: 'Deshacer',
+    tr('Le enviamos tu solicitud a Altagracia R.'),
+    accion: tr('Deshacer'),
     alTocar: estado.cancelarPedidoCambio,
   );
 }
 
 /// Copia la invitación a MiSan para pasársela a quien no tiene WhatsApp activo.
 void invitar(BuildContext context, Miembro m) {
-  Clipboard.setData(ClipboardData(text: 'Únete a mi san en MiSan: $misanApp/'));
-  avisar(context, 'Invitación copiada. Pégala en un chat con ${conPunto(m.corto)}');
+  Clipboard.setData(ClipboardData(text: tr('Únete a mi san en MiSan: {misanApp}/', {'misanApp': misanApp})));
+  avisar(context, tr('Invitación copiada. Pégala en un chat con {conPunto}', {'conPunto': conPunto(m.corto)}));
 }

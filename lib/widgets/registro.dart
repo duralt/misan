@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import 'barra.dart';
 import 'boton_volver.dart';
@@ -47,7 +48,7 @@ class CabezaRegistro extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final String texto = etiqueta ?? 'Paso $paso de $total';
+    final String texto = etiqueta ?? tr('Paso {paso} de {total}', {'paso': paso, 'total': total});
     final SanNuevo? entrando = estado.registro.entrandoA;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,7 +62,7 @@ class CabezaRegistro extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'Entrando a ${entrando.nombre}',
+              tr('Entrando a {nombre}', {'nombre': entrando.nombre}),
               style: t.textTheme.bodyMedium!.copyWith(
                 color: c.onPrimaryContainer,
                 fontWeight: FontWeight.w600,
@@ -180,10 +181,10 @@ class PasoRegistro extends StatelessWidget {
                     onPressed: ocupado ? null : alBoton,
                     child: ocupado
                         ? Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                            const SizedBox(
+                            SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando')),
+                                child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando'))),
                             const SizedBox(width: 12),
                             Flexible(child: Text(boton!, textAlign: TextAlign.center)),
                           ])

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/formas_de_cobro.dart';
 import '../../real/pagos_reales.dart' show guardarMiCuentaReal, miCuentaReal;
 import '../../real/sanes_reales.dart';
@@ -47,7 +48,7 @@ class _EstadoFormaCobro extends State<PantallaFormaCobroReal> {
 
   void _listo() {
     final BuildContext? raiz = claveNavegador.currentContext;
-    if (raiz != null) avisar(raiz, 'Listo: los demás ya ven cómo pagarte.');
+    if (raiz != null) avisar(raiz, tr('Listo: los demás ya ven cómo pagarte.'));
   }
 
   Future<void> _elegir(String forma) async {
@@ -109,34 +110,34 @@ class _EstadoFormaCobro extends State<PantallaFormaCobroReal> {
         final FormaDeCobroReal? f = formasDeCobro.de(widget.sanId);
         final List<Widget> cuerpo = <Widget>[];
         if (f == null) {
-          cuerpo.add(Text('No encontramos este san.', style: t.textTheme.bodyLarge));
+          cuerpo.add(Text(tr('No encontramos este san.'), style: t.textTheme.bodyLarge));
         } else {
           final DateTime? d = f.proximoCobro;
           cuerpo.add(Semantics(
-              header: true, child: Text('¿Cómo vas a cobrar?', style: t.textTheme.headlineSmall)));
+              header: true, child: Text(tr('¿Cómo vas a cobrar?'), style: t.textTheme.headlineSmall)));
           cuerpo.add(const SizedBox(height: 8));
           // 0.38.1: el título lleva pocas palabras; el san y el turno van en texto normal.
           cuerpo.add(Text(
               d == null
-                  ? 'En ${f.sanNombre}, los demás necesitan saber cómo pagarte.'
-                  : 'En ${f.sanNombre}, tu turno es el ${fechaLarga(d)} de ${d.year}. Los demás necesitan saber cómo pagarte.',
+                  ? tr('En {sanNombre}, los demás necesitan saber cómo pagarte.', {'sanNombre': f.sanNombre})
+                  : tr('En {sanNombre}, tu turno es el {fechaLarga} de {year}. Los demás necesitan saber cómo pagarte.', {'sanNombre': f.sanNombre, 'fechaLarga': fechaLarga(d), 'year': d.year}),
               style: t.textTheme.bodyLarge));
           cuerpo.add(const SizedBox(height: 16));
           cuerpo.add(Grupo(margen: EdgeInsets.zero, hijos: <Widget>[
             Fila(
               inicio: const CuadritoIcono(IconoMiSan.cuenta),
-              titulo: 'Por transferencia o depósito',
+              titulo: tr('Por transferencia o depósito'),
               flecha: true,
-              subtitulo: 'Te pagan a tu cuenta y te mandan el comprobante.',
-              marca: f.forma == 'transferencia' ? 'Elegido' : null,
+              subtitulo: tr('Te pagan a tu cuenta y te mandan el comprobante.'),
+              marca: f.forma == 'transferencia' ? tr('Elegido') : null,
               alTocar: _ocupado ? null : () => _transferencia(f),
             ),
             Fila(
               inicio: const CuadritoIcono(IconoMiSan.cuota),
-              titulo: 'En efectivo',
+              titulo: tr('En efectivo'),
               flecha: true,
-              subtitulo: 'Te entregan el dinero en la mano.',
-              marca: f.forma == 'efectivo' ? 'Elegido' : null,
+              subtitulo: tr('Te entregan el dinero en la mano.'),
+              marca: f.forma == 'efectivo' ? tr('Elegido') : null,
               alTocar: _ocupado ? null : () => _elegir('efectivo'),
             ),
           ]));
@@ -147,14 +148,14 @@ class _EstadoFormaCobro extends State<PantallaFormaCobroReal> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false),
-                child: const Text('Volver a Inicio'),
+                child: Text(tr('Volver a Inicio')),
               ),
             ));
           }
         }
         return Scaffold(
           appBar: AppBar(
-            title: Text(widget.obligatoria ? '' : '¿Cómo cobro en este san?'),
+            title: Text(widget.obligatoria ? '' : tr('¿Cómo cobro en este san?')),
             automaticallyImplyLeading: false,
             leading: widget.obligatoria ? null : const BotonVolver('/inicio'),
           ),

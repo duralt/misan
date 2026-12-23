@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/burbuja_mensaje.dart';
@@ -17,7 +18,7 @@ class PantallaListaRecordatorios extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Avisos a tu gente'),
+        title: Text(tr('Avisos a tu gente')),
         leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
@@ -29,7 +30,7 @@ class PantallaListaRecordatorios extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'MiSan les recuerda la cuota a los miembros de cada san que administras.',
+                  tr('MiSan les recuerda la cuota a los miembros de cada san que administras.'),
                   style: t.textTheme.bodyMedium,
                 ),
               ),
@@ -59,12 +60,12 @@ class PantallaRecordatorios extends StatelessWidget {
 
   final San san;
 
-  static const List<String> _opciones = <String>[
-    'Recordar la cuota 2 días antes',
-    'Avisar el día del pago',
-    'Avisar al grupo cuando alguien paga',
-    'Avisar a quien le toca recibir',
-    'Mensaje a quien se atrasó, al día siguiente',
+  static List<String> get _opciones => <String>[
+    tr('Recordar la cuota 2 días antes'),
+    tr('Avisar el día del pago'),
+    tr('Avisar al grupo cuando alguien paga'),
+    tr('Avisar a quien le toca recibir'),
+    tr('Mensaje a quien se atrasó, al día siguiente'),
   ];
 
   @override
@@ -76,7 +77,7 @@ class PantallaRecordatorios extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Recordatorios automáticos'),
+        title: Text(tr('Recordatorios automáticos')),
         leading: BotonVolver('/recordatorios'),
       ),
       body: ListenableBuilder(
@@ -90,7 +91,7 @@ class PantallaRecordatorios extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  '${san.nombre}: MiSan les recuerda la cuota a los miembros.',
+                  tr('{nombre}: MiSan les recuerda la cuota a los miembros.', {'nombre': san.nombre}),
                   style: t.textTheme.bodyMedium,
                 ),
               ),
@@ -120,7 +121,7 @@ class PantallaRecordatorios extends StatelessWidget {
                 ],
               ),
               Grupo(
-                titulo: 'Vista previa',
+                titulo: tr('Vista previa'),
                 hijos: <Widget>[
                   Padding(
                     padding: const EdgeInsets.all(16),
@@ -133,8 +134,8 @@ class PantallaRecordatorios extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Text(
                     esOficina
-                        ? 'Cada miembro debe aceptar recibir mensajes. $aceptaron de ${oficina.numeros} ya aceptaron.'
-                        : 'Cada miembro debe aceptar recibir mensajes por WhatsApp o SMS.',
+                        ? tr('Cada miembro debe aceptar recibir mensajes. {aceptaron} de {numeros} ya aceptaron.', {'aceptaron': aceptaron, 'numeros': oficina.numeros})
+                        : tr('Cada miembro debe aceptar recibir mensajes por WhatsApp o SMS.'),
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
                 ),

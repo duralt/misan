@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../paises.dart' show urlWhatsApp;
 import '../../real/acciones_reales.dart';
 import '../../real/mensajes.dart' show fechaDeCobroDe, fechasDeCobroDe;
@@ -19,14 +20,14 @@ import '../../widgets/registro.dart' show ErrorConIcono;
 String estadoDeInvitacion(String estado, {required bool enviada, bool conMarca = false}) {
   switch (estado) {
     case 'activo':
-      return 'Aceptó';
+      return tr('Aceptó');
     case 'rechazo':
-      return 'No aceptó';
+      return tr('No aceptó');
     default:
       // H10: mientras el servidor no guarde quién recibió el enlace, no se afirma «sin enviar» ni «enviada».
       // 0.34.1: con `enviada_en` del servidor (conMarca) son tres estados.
-      if (!conMarca) return 'Sin aceptar';
-      return enviada ? 'Enviada · falta que acepte' : 'Por enviar';
+      if (!conMarca) return tr('Sin aceptar');
+      return enviada ? tr('Enviada · falta que acepte') : tr('Por enviar');
   }
 }
 
@@ -95,7 +96,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
     Clipboard.setData(ClipboardData(text: p.mensaje));
     marcarEnviada(p.fila);
     setState(() {});
-    avisar(context, 'Copiamos el mensaje con el enlace.');
+    avisar(context, tr('Copiamos el mensaje con el enlace.'));
   }
 
   /// Los números de la persona, lo que paga y cuándo cobra.
@@ -104,8 +105,8 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
       if (sanesReales.filaDeMiembro(san.id, pa.miembro) != fila) continue;
       if (san.aMedida) {
         // «5 números · RD$5,000 por fecha (10 fechas)».
-        return '${cantidadTexto(pa.numeros, san.escala)} · ${san.dinero(san.cuotaDeUnidades(pa.numeros))} por fecha '
-            '(${san.fechasCobro.length} fechas)';
+        return tr('{cantidadTexto} · {dinero} por fecha '
+            '({fechasCobro} fechas)', {'cantidadTexto': cantidadTexto(pa.numeros, san.escala), 'dinero': san.dinero(san.cuotaDeUnidades(pa.numeros)), 'fechasCobro': san.fechasCobro.length});
       }
       final String frec = san.calendario == null
           ? san.frecuencia
@@ -128,7 +129,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
       if (sanesReales.filaDeMiembro(san.id, pa.miembro) != fila) continue;
       final List<DateTime> todas = fechasDeCobroDe(san, pa.miembro);
       if (todas.isEmpty) return null;
-      return todas.length == 1 ? 'cobra el ${fechaLarga(todas.first).toLowerCase()}' : 'cobra ${frasePuestos(todas)}';
+      return todas.length == 1 ? tr('cobra el {fechaLarga}', {'fechaLarga': fechaLarga(todas.first).toLowerCase()}) : tr('cobra {frasePuestos}', {'frasePuestos': frasePuestos(todas)});
     }
     return null;
   }
@@ -174,13 +175,13 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
           Semantics(
             liveRegion: true,
             child: Text(
-                _enviadasAhora == 1 ? 'Listo: enviaste 1 invitación.' : 'Listo: enviaste $_enviadasAhora invitaciones.',
+                _enviadasAhora == 1 ? tr('Listo: enviaste 1 invitación.') : tr('Listo: enviaste {enviadasAhora} invitaciones.', {'enviadasAhora': _enviadasAhora}),
                 style: t.textTheme.headlineSmall),
           ),
           const SizedBox(height: 24),
-          FilledButton(onPressed: () => volver(context, '/san/${widget.sanId}'), child: const Text('Ir al san')),
+          FilledButton(onPressed: () => volver(context, '/san/${widget.sanId}'), child: Text(tr('Ir al san'))),
           const SizedBox(height: 8),
-          TextButton(onPressed: () => setState(() => _guiado = false), child: const Text('Ver la lista')),
+          TextButton(onPressed: () => setState(() => _guiado = false), child: Text(tr('Ver la lista'))),
         ],
       );
     }
@@ -193,7 +194,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       children: <Widget>[
-        Text('${_pos + 1} de ${_cola.length}', style: t.textTheme.labelLarge!.copyWith(color: context.col.tintaSuave)),
+        Text(tr('{v1} de {cola}', {'v1': _pos + 1, 'cola': _cola.length}), style: t.textTheme.labelLarge!.copyWith(color: context.col.tintaSuave)),
         const SizedBox(height: 8),
         Semantics(header: true, child: Text(g.nombre, style: t.textTheme.headlineSmall)),
         const SizedBox(height: 4),
@@ -204,11 +205,11 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
         const SizedBox(height: 24),
         FilledButton(
           onPressed: p == null ? null : () => _enviarGuiado(p),
-          child: Text('Enviar a ${g.nombre} por WhatsApp'),
+          child: Text(tr('Enviar a {nombre} por WhatsApp', {'nombre': g.nombre})),
         ),
         const SizedBox(height: 8),
-        OutlinedButton(onPressed: () => setState(_siguiente), child: const Text('Saltar')),
-        TextButton(onPressed: () => setState(() => _terminoGuiado = true), child: const Text('Terminar')),
+        OutlinedButton(onPressed: () => setState(_siguiente), child: Text(tr('Saltar'))),
+        TextButton(onPressed: () => setState(() => _terminoGuiado = true), child: Text(tr('Terminar'))),
       ],
     );
   }
@@ -223,7 +224,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
     ];
     if (_guiado && san != null && _porFila != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Invitaciones'), leading: BotonVolver('/san/${widget.sanId}')),
+        appBar: AppBar(title: Text(tr('Invitaciones')), leading: BotonVolver('/san/${widget.sanId}')),
         body: _cuerpoGuiado(t, san, gente),
       );
     }
@@ -245,14 +246,14 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
               if (_sinTildes(g.nombre).contains(q)) g,
           ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Invitaciones'), leading: BotonVolver('/san/${widget.sanId}')),
+      appBar: AppBar(title: Text(tr('Invitaciones')), leading: BotonVolver('/san/${widget.sanId}')),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
-              'Manda a cada persona su enlace. Verá sus números, lo que paga y cuándo cobra antes de aceptar.',
+              tr('Manda a cada persona su enlace. Verá sus números, lo que paga y cuándo cobra antes de aceptar.'),
               style: t.textTheme.bodyMedium!.copyWith(color: context.col.tintaSuave),
             ),
           ),
@@ -261,7 +262,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: TextField(
-                decoration: campo('Buscar por nombre'),
+                decoration: campo(tr('Buscar por nombre')),
                 textInputAction: TextInputAction.search,
                 onChanged: (String v) => setState(() => _buscar = v),
               ),
@@ -271,7 +272,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Semantics(
                 liveRegion: true,
-                child: Text('Enviadas $enviadas de ${invitados.length} · aceptaron $aceptaron', style: t.textTheme.titleMedium),
+                child: Text(tr('Enviadas {enviadas} de {invitados} · aceptaron {aceptaron}', {'enviadas': enviadas, 'invitados': invitados.length, 'aceptaron': aceptaron}), style: t.textTheme.titleMedium),
               ),
             ),
           if (_porFila != null && pendientes.length >= 2)
@@ -280,12 +281,12 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
               child: FilledButton(
                 onPressed: () => _empezarGuiado(pendientes),
                 child: Text(conMarca
-                    ? 'Enviar a los ${pendientes.length} que faltan, uno por uno'
-                    : 'Enviar a todos, uno por uno (${pendientes.length})'),
+                    ? tr('Enviar a los {pendientes} que faltan, uno por uno', {'pendientes': pendientes.length})
+                    : tr('Enviar a todos, uno por uno ({pendientes})', {'pendientes': pendientes.length})),
               ),
             ),
           if (_porFila == null && _error == null)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'))),
+            Padding(padding: const EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando')))),
           if (san != null && _porFila != null)
             Grupo(
               margen: const EdgeInsets.only(top: 16),
@@ -300,7 +301,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
                       titulo: g.nombre,
                       subtitulo: <String>[
                         if (_detalle(san, g.fila) != null) _detalle(san, g.fila)!,
-                        if (f != null) 'C${(_cobra(san, g.fila) ?? '').substring(1)}',
+                        if (f != null) tr('C{v1}', {'v1': (_cobra(san, g.fila) ?? '').substring(1)}),
                       ].join('\n'),
                       pie: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,15 +313,15 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
                               onPressed: () async {
                                 if (await corregirNombreDePersonaReal(context, g.fila, g.nombre) && mounted) _leer();
                               },
-                              child: const Text('Corregir el nombre'),
+                              child: Text(tr('Corregir el nombre')),
                             ),
                           if (p != null)
                             Wrap(
                               spacing: 8,
                               children: <Widget>[
                                 FilledButton.tonal(
-                                    onPressed: () => _enviar(p), child: const Text('Enviar invitación')),
-                                TextButton(onPressed: () => _copiar(p), child: const Text('Copiar su mensaje')),
+                                    onPressed: () => _enviar(p), child: Text(tr('Enviar invitación'))),
+                                TextButton(onPressed: () => _copiar(p), child: Text(tr('Copiar su mensaje'))),
                               ],
                             ),
                         ],
@@ -336,17 +337,17 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
               child: (_porFila != null && pendientes.length >= 2)
                   ? OutlinedButton(
                       onPressed: () => volver(context, '/san/${widget.sanId}'),
-                      child: const Text('Ir al san'),
+                      child: Text(tr('Ir al san')),
                     )
                   : FilledButton(
                       onPressed: () => volver(context, '/san/${widget.sanId}'),
-                      child: const Text('Ir al san'),
+                      child: Text(tr('Ir al san')),
                     ),
             ),
           if (san != null && _porFila != null && gente.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('No hay personas con la app todavía.', style: t.textTheme.bodyLarge),
+              child: Text(tr('No hay personas con la app todavía.'), style: t.textTheme.bodyLarge),
             ),
         ],
       ),

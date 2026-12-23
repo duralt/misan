@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../idioma.dart';
 import '../../paises.dart' show celularBonito;
 import '../../real/celular_propio.dart';
 import '../../real/mensajes.dart' show urlDeConexionWa;
@@ -48,10 +49,10 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext c) => AlertDialog(
-        title: const Text('¿Quitar los avisos por WhatsApp?'),
+        title: Text(tr('¿Quitar los avisos por WhatsApp?')),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(c, false), child: const Text('No')),
-          FilledButton(onPressed: () => cerrarUnaVez(c, true), child: const Text('Sí, quitar')),
+          TextButton(onPressed: () => cerrarUnaVez(c, false), child: Text(tr('No'))),
+          FilledButton(onPressed: () => cerrarUnaVez(c, true), child: Text(tr('Sí, quitar'))),
         ],
       ),
     );
@@ -81,12 +82,12 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
                   Expanded(
                     child: _nodo(Text(
                       e.terminaEn == null || e.terminaEn!.isEmpty
-                          ? 'Conectado a tu WhatsApp.'
-                          : 'Conectado al WhatsApp que termina en ${e.terminaEn}.',
+                          ? tr('Conectado a tu WhatsApp.')
+                          : tr('Conectado al WhatsApp que termina en {terminaEn}.', {'terminaEn': e.terminaEn}),
                       style: t.textTheme.bodyLarge,
                     )),
                   ),
-                  TextButton(onPressed: c.ocupado ? null : _quitar, child: const Text('Quitar')),
+                  TextButton(onPressed: c.ocupado ? null : _quitar, child: Text(tr('Quitar'))),
                 ],
               ),
             ),
@@ -95,7 +96,7 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
           hijos = <Widget>[
             Padding(
               padding: lados,
-              child: _nodo(Text('Falta un paso: en WhatsApp, toca el botón para compartir tu número (o responde SÍ).',
+              child: _nodo(Text(tr('Falta un paso: en WhatsApp, toca el botón para compartir tu número (o responde SÍ).'),
                   style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600))),
             ),
           ];
@@ -107,22 +108,22 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  _nodo(Text('1. Envía el mensaje que se abre en WhatsApp.', style: t.textTheme.bodyLarge)),
+                  _nodo(Text(tr('1. Envía el mensaje que se abre en WhatsApp.'), style: t.textTheme.bodyLarge)),
                   const SizedBox(height: 4),
-                  _nodo(Text('2. MiSan te pregunta si quieres conectar. Toca el botón para compartir tu número (o responde SÍ).', style: t.textTheme.bodyLarge)),
+                  _nodo(Text(tr('2. MiSan te pregunta si quieres conectar. Toca el botón para compartir tu número (o responde SÍ).'), style: t.textTheme.bodyLarge)),
                   const SizedBox(height: 8),
-                  _nodo(Text('Tu código: ${k.codigo} · vale 30 minutos', style: suave)),
+                  _nodo(Text(tr('Tu código: {codigo} · vale 30 minutos', {'codigo': k.codigo}), style: suave)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     children: <Widget>[
                       FilledButton(
                         onPressed: () => abrirEnlaceUnaVez(urlDeConexionWa(k.numero, k.codigo)),
-                        child: const Text('Abrir WhatsApp'),
+                        child: Text(tr('Abrir WhatsApp')),
                       ),
                       TextButton(
                         onPressed: c.ocupado ? null : c.pedir,
-                        child: const Text('Pedir otro código'),
+                        child: Text(tr('Pedir otro código')),
                       ),
                     ],
                   ),
@@ -139,10 +140,10 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  _nodo(Text('Tu WhatsApp ${celularBonito(celularPropio.telefono!)} ya está validado. ¿Te mandamos los avisos ahí? Puedes quitarlos cuando quieras.',
+                  _nodo(Text(tr('Tu WhatsApp {celularBonito} ya está validado. ¿Te mandamos los avisos ahí? Puedes quitarlos cuando quieras.', {'celularBonito': celularBonito(celularPropio.telefono!)}),
                       style: t.textTheme.bodyLarge)),
                   const SizedBox(height: 12),
-                  FilledButton(onPressed: c.ocupado ? null : c.pedir, child: const Text('Sí, mándamelos')),
+                  FilledButton(onPressed: c.ocupado ? null : c.pedir, child: Text(tr('Sí, mándamelos'))),
                 ],
               ),
             ),
@@ -153,7 +154,7 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
               value: _acepto,
               onChanged: (bool? v) => setState(() => _acepto = v ?? false),
               controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('Quiero recibir los avisos de mi san por WhatsApp. Puedo quitarlos cuando quiera.'),
+              title: Text(tr('Quiero recibir los avisos de mi san por WhatsApp. Puedo quitarlos cuando quiera.')),
             ),
             Padding(
               padding: lados,
@@ -161,12 +162,12 @@ class _EstadoBloqueWhatsApp extends State<BloqueWhatsApp> with WidgetsBindingObs
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   if (!_acepto) ...<Widget>[
-                    _nodo(Text('Marca la casilla para poder conectar.', style: suave)),
+                    _nodo(Text(tr('Marca la casilla para poder conectar.'), style: suave)),
                     const SizedBox(height: 8),
                   ],
                   FilledButton(
                   onPressed: _acepto && !c.ocupado ? c.pedir : null,
-                  child: const Text('Conectar WhatsApp'),
+                  child: Text(tr('Conectar WhatsApp')),
                   ),
                 ],
               ),
@@ -242,7 +243,7 @@ class _EstadoLineaWaDelSan extends State<LineaWaDelSan> {
                 // Nadie los recibe, tampoco quien organiza: su WhatsApp se conecta en «Avisos a ti».
                 TextButton(
                   onPressed: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
-                  child: const Text('Conectar el mío'),
+                  child: Text(tr('Conectar el mío')),
                 ),
               ],
             ),
@@ -265,10 +266,10 @@ class _MuestraDeAviso extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('Así te llega un aviso', style: suave.copyWith(fontWeight: FontWeight.w500)),
+          Text(tr('Así te llega un aviso'), style: suave.copyWith(fontWeight: FontWeight.w500)),
           const SizedBox(height: 8),
           Semantics(
-            label: 'Ejemplo de aviso por WhatsApp',
+            label: tr('Ejemplo de aviso por WhatsApp'),
             child: ExcludeSemantics(
               child: Padding(
                 padding: const EdgeInsets.only(right: 56),
@@ -289,7 +290,7 @@ class _MuestraDeAviso extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'MiSan: mañana, viernes 25 dic, toca pagar tu cuota de RD\$1,000 en el san San de la oficina. Si ya pagaste, avísalo en la app.',
+                          tr('MiSan: mañana, viernes 25 dic, toca pagar tu cuota de RD\$1,000 en el san San de la oficina. Si ya pagaste, avísalo en la app.'),
                           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurface),
                         ),
                         const SizedBox(height: 4),
@@ -305,7 +306,7 @@ class _MuestraDeAviso extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text('Solo avisos de tu san: cuándo pagas y cuándo cobras.', style: suave),
+          Text(tr('Solo avisos de tu san: cuándo pagas y cuándo cobras.'), style: suave),
         ],
       ),
     );

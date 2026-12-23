@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../salidas.dart' show EstadoSalida, SalidaDeSan;
 import '../sin_terminar.dart';
 import 'sanes.dart' show seguirSinTerminar;
@@ -45,12 +46,12 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       children: <Widget>[
         IconButton(
           icon: Icon(Icons.add_rounded, color: context.col.sobreBanda),
-          tooltip: 'Nuevo san',
+          tooltip: tr('Nuevo san'),
           onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
         ),
         IconButton(
           icon: Icon(Icons.calculate_outlined, color: context.col.sobreBanda),
-          tooltip: 'Calculadora',
+          tooltip: tr('Calculadora'),
           onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
         ),
         ListenableBuilder(
@@ -59,12 +60,12 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
             final int sinLeer = estado.sinLeer;
             return Semantics(
               label: sinLeer == 0
-                  ? 'Avisos'
-                  : (sinLeer == 1 ? 'Avisos, 1 sin leer' : 'Avisos, $sinLeer sin leer'),
+                  ? tr('Avisos')
+                  : (sinLeer == 1 ? tr('Avisos, 1 sin leer') : tr('Avisos, {sinLeer} sin leer', {'sinLeer': sinLeer})),
               button: true,
               excludeSemantics: true,
               child: Tooltip(
-                message: 'Avisos',
+                message: tr('Avisos'),
                 child: InkWell(
                   onTap: () => Navigator.of(context).pushNamed('/avisos'),
                   customBorder: const CircleBorder(),
@@ -109,7 +110,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       for (final SinTerminar s in sinTerminar.lista)
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.libreta),
-          titulo: s.enArmar ? 'Terminar de armar' : 'Terminar de crear',
+          titulo: s.enArmar ? tr('Terminar de armar') : tr('Terminar de crear'),
           subtitulo: '${s.titulo} · ${s.faltaCorto}',
           flecha: true,
           alTocar: () => seguirSinTerminar(context, s),
@@ -123,9 +124,9 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
               p.fecha,
               Fila(
                 inicio: const CuadritoIcono(IconoMiSan.cuota),
-                titulo: 'Pagar ${p.san.dinero(p.monto)}',
+                titulo: tr('Pagar {dinero}', {'dinero': p.san.dinero(p.monto)}),
                 subtitulo:
-                    '${p.san.nombre} · a ${p.para} · vence ${fechaCorta(p.fecha)}',
+                    tr('{nombre} · a {para} · vence {fechaCorta}', {'nombre': p.san.nombre, 'para': p.para, 'fechaCorta': fechaCorta(p.fecha)}),
                 flecha: true,
                 alTocar: () => Navigator.of(context).pushNamed('/pagar'),
               ),
@@ -136,12 +137,12 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
               p.fecha,
               Fila(
                 inicio: const CuadritoIcono(IconoMiSan.candado),
-                titulo: 'Esperando que ${p.para} confirme tu pago',
-                subtitulo: 'San familiar · cuota del ${fechaCorta(p.fecha)}',
+                titulo: tr('Esperando que {para} confirme tu pago', {'para': p.para}),
+                subtitulo: tr('San familiar · cuota del {fechaCorta}', {'fechaCorta': fechaCorta(p.fecha)}),
                 pie: DemoDePantalla(
                   id: 'confirmacion-familiar',
-                  titulo: 'Simular confirmación del San familiar',
-                  detalle: 'Hace como si quien cobra hubiera confirmado tu pago.',
+                  titulo: tr('Simular confirmación del San familiar'),
+                  detalle: tr('Hace como si quien cobra hubiera confirmado tu pago.'),
                   alTocar: estado.simularConfirmacionFamiliar,
                 ),
               ),
@@ -155,8 +156,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           p.fecha,
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuota),
-            titulo: 'Pagar ${p.san.dinero(p.monto)}',
-            subtitulo: '${p.san.nombre} · a ${p.para} · vence ${fechaCorta(p.fecha)}',
+            titulo: tr('Pagar {dinero}', {'dinero': p.san.dinero(p.monto)}),
+            subtitulo: tr('{nombre} · a {para} · vence {fechaCorta}', {'nombre': p.san.nombre, 'para': p.para, 'fechaCorta': fechaCorta(p.fecha)}),
             flecha: true,
             alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
           ),
@@ -167,14 +168,14 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     final int porConfirmar = estado.porConfirmarOficina;
     final DesgloseCobro? tuyo = desgloseTuyo(oficina);
     final String sub = porConfirmar > 0
-        ? 'San de la oficina · ${fechaConDia(oficina.fechaCuota)} · $porConfirmar por confirmar'
-        : 'San de la oficina · ${fechaConDia(oficina.fechaCuota)}';
+        ? tr('San de la oficina · {fechaConDia} · {porConfirmar} por confirmar', {'fechaConDia': fechaConDia(oficina.fechaCuota), 'porConfirmar': porConfirmar})
+        : tr('San de la oficina · {fechaConDia}', {'fechaConDia': fechaConDia(oficina.fechaCuota)});
     if (sanesTodos.contains(oficina)) {
     filas.add((
       fechaDe(oficina.fechaCuota),
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuenta),
-        titulo: 'Te llegan ${oficina.dinero(tuyo!.neto)}',
+        titulo: tr('Te llegan {dinero}', {'dinero': oficina.dinero(tuyo!.neto)}),
         subtitulo: sub,
         flecha: true,
         alTocar: () => porConfirmar > 0
@@ -194,7 +195,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         f,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.comprobante),
-          titulo: s.seRifa ? 'Recoges ${s.dinero(a.total)}' : 'Te llegan ${s.dinero(a.total)}',
+          titulo: s.seRifa ? tr('Recoges {dinero}', {'dinero': s.dinero(a.total)}) : tr('Te llegan {dinero}', {'dinero': s.dinero(a.total)}),
           subtitulo: '${s.nombre} · ${fechaCorta(f)}',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/validar', arguments: s),
@@ -207,9 +208,9 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     }
     if (filas.isEmpty) {
       return <Widget>[
-        const Fila(
-          inicio: CuadritoIcono(IconoMiSan.verificado),
-          titulo: 'Nada pendiente por ahora',
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.verificado),
+          titulo: tr('Nada pendiente por ahora'),
         ),
       ];
     }
@@ -229,9 +230,9 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         entrega,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.sorteo),
-          titulo: 'Rifar la entrega',
+          titulo: tr('Rifar la entrega'),
           subtitulo:
-              '${barrio.nombre} · ${fechaCorta(entrega)} · ${n - estado.faltanPorPagar(barrio)} de $n confirmados',
+              tr('{nombre} · {fechaCorta} · {v1} de {n} confirmados', {'nombre': barrio.nombre, 'fechaCorta': fechaCorta(entrega), 'v1': n - estado.faltanPorPagar(barrio), 'n': n}),
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/san/barrio'),
         ),
@@ -244,8 +245,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         ultimaFechaDe(s),
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.ronda),
-          titulo: 'Preparar el próximo san',
-          subtitulo: '${s.nombre} · termina el ${fechaCorta(ultimaFechaDe(s))}',
+          titulo: tr('Preparar el próximo san'),
+          subtitulo: tr('{nombre} · termina el {fechaCorta}', {'nombre': s.nombre, 'fechaCorta': fechaCorta(ultimaFechaDe(s))}),
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/proximo', arguments: s),
         ),
@@ -262,13 +263,13 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       final String nota = atrasados.isEmpty
           ? '${oficina.nombre} · ${oficina.fechaCuota}'
           : (atrasados.length == 1
-              ? '${oficina.nombre} · ${oficina.fechaCuota} · ${atrasados.first.miembro.corto} está atrasado'
-              : '${oficina.nombre} · ${oficina.fechaCuota} · ${atrasados.first.miembro.corto} y ${atrasados.length - 1} más están atrasados');
+              ? tr('{nombre} · {fechaCuota} · {corto} está atrasado', {'nombre': oficina.nombre, 'fechaCuota': oficina.fechaCuota, 'corto': atrasados.first.miembro.corto})
+              : tr('{nombre} · {fechaCuota} · {corto} y {v1} más están atrasados', {'nombre': oficina.nombre, 'fechaCuota': oficina.fechaCuota, 'corto': atrasados.first.miembro.corto, 'v1': atrasados.length - 1}));
       tareas.add((
         fechaDe(oficina.fechaCuota),
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-          titulo: deben == 1 ? 'Cobrar 1 cuota' : 'Cobrar $deben cuotas',
+          titulo: deben == 1 ? tr('Cobrar 1 cuota') : tr('Cobrar {deben} cuotas', {'deben': deben}),
           subtitulo: nota,
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/cuotas'),
@@ -280,8 +281,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         null,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cambio),
-          titulo: 'Aprobar un cambio de turno',
-          subtitulo: '${oficina.nombre} · Franklin T. y Yudelka B.',
+          titulo: tr('Aprobar un cambio de turno'),
+          subtitulo: tr('{nombre} · Franklin T. y Yudelka B.', {'nombre': oficina.nombre}),
           flecha: true,
           alTocar: () => mostrarCambio(context, san: oficina),
         ),
@@ -293,7 +294,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         null,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.persona),
-          titulo: 'Aceptar una división',
+          titulo: tr('Aceptar una división'),
           subtitulo: '${d.contexto.sanNombre} · ${d.quienes}',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/division', arguments: d.id),
@@ -310,7 +311,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         null,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.persona),
-          titulo: porPagar ? 'Pagar el número de ${s.quien.corto}' : 'Pedido de salida',
+          titulo: porPagar ? tr('Pagar el número de {corto}', {'corto': s.quien.corto}) : tr('Pedido de salida'),
           subtitulo: '${s.sanNombre} · ${s.quien.corto}',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/salida', arguments: s.id),
@@ -333,7 +334,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     return <Widget>[
       ...filas.take(_maximoTareas),
       Fila(
-        titulo: 'Ver $resto más',
+        titulo: tr('Ver {resto} más', {'resto': resto}),
         flecha: true,
         alTocar: () => setState(() => _verMas = true),
       ),
@@ -343,7 +344,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
   Widget _tarjetaSan(BuildContext context, San san, List<String> lineas) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
-    final String rol = puedeOrganizar(san) ? 'Administras' : 'Participas';
+    final String rol = puedeOrganizar(san) ? tr('Administras') : tr('Participas');
     final String ruta = rutaDeSan(san);
     return InkWell(
       onTap: () => Navigator.of(context).pushNamed(ruta),
@@ -396,7 +397,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           ListenableBuilder(
             listenable: sinTerminar,
             builder: (BuildContext context, Widget? _) => BandaPestana(
-              titulo: 'Inicio',
+              titulo: tr('Inicio'),
               subtitulo: fechaLarga(sinTerminar.hoy),
               inicio: MarcaMiSan(tam: 44, navidad: temporadaNavidad),
               acciones: <Widget>[_acciones(context)],
@@ -409,26 +410,26 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                 final int pc = estado.porConfirmarOficina;
                 final String sufijoPc = pc == 0
                     ? ''
-                    : (pc == 1 ? ' · 1 pago por confirmar' : ' · $pc pagos por confirmar');
+                    : (pc == 1 ? tr(' · 1 pago por confirmar') : tr(' · {pc} pagos por confirmar', {'pc': pc}));
                 final List<String> lineasOficina = <String>[
-                  'Tu turno: ${oficina.tuNumero} · te llegan ${oficina.dinero(desgloseTuyo(oficina)!.neto)} el ${oficina.tuTurno.fecha}',
-                  'Confirmados ${oficina.dinero(estado.llegadoOficina)}$sufijoPc',
+                  tr('Tu turno: {tuNumero} · te llegan {dinero} el {fecha}', {'tuNumero': oficina.tuNumero, 'dinero': oficina.dinero(desgloseTuyo(oficina)!.neto), 'fecha': oficina.tuTurno.fecha}),
+                  tr('Confirmados {dinero}{sufijoPc}', {'dinero': oficina.dinero(estado.llegadoOficina), 'sufijoPc': sufijoPc}),
                 ];
                 final String quien = familiar.turnoProximo.miembro.corto;
                 final String cuotaFamiliar;
                 switch (estado.pagoFamiliar) {
                   case PagoFamiliar.pendiente:
-                    cuotaFamiliar = 'Tu cuota de esta semana: pendiente';
+                    cuotaFamiliar = tr('Tu cuota de esta semana: pendiente');
                     break;
                   case PagoFamiliar.enviado:
-                    cuotaFamiliar = 'Tu cuota de esta semana: enviada, falta que $quien confirme';
+                    cuotaFamiliar = tr('Tu cuota de esta semana: enviada, falta que {quien} confirme', {'quien': quien});
                     break;
                   case PagoFamiliar.confirmado:
-                    cuotaFamiliar = 'Tu cuota de esta semana: confirmada';
+                    cuotaFamiliar = tr('Tu cuota de esta semana: confirmada');
                     break;
                 }
                 final List<String> lineasFamiliar = <String>[
-                  'Tu turno: ${familiar.tuNumero} · te llegan ${familiar.dinero(desgloseTuyo(familiar)!.neto)} el ${familiar.tuTurno.fecha}',
+                  tr('Tu turno: {tuNumero} · te llegan {dinero} el {fecha}', {'tuNumero': familiar.tuNumero, 'dinero': familiar.dinero(desgloseTuyo(familiar)!.neto), 'fecha': familiar.tuTurno.fecha}),
                   cuotaFamiliar,
                 ];
                 final PagoFamiliar pago = estado.pagoFamiliar;
@@ -444,20 +445,20 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                         hijos: <Widget>[
                           Fila(
                             inicio: const Icon(Icons.info_outline_rounded),
-                            titulo: 'No pudimos leer algunos pagos guardados en este teléfono. '
-                                'Guardamos una copia por si hace falta.',
+                            titulo: tr('No pudimos leer algunos pagos guardados en este teléfono. '
+                                'Guardamos una copia por si hace falta.'),
                             fin: IconButton(
                               icon: const Icon(Icons.close_rounded),
-                              tooltip: 'Cerrar aviso',
+                              tooltip: tr('Cerrar aviso'),
                               onPressed: estado.cerrarAvisoDelLibro,
                             ),
                           ),
                         ],
                       ),
-                    Grupo(titulo: 'Te toca', sangria: 72, hijos: _teToca(context)),
+                    Grupo(titulo: tr('Te toca'), sangria: 72, hijos: _teToca(context)),
                     if (organizar.isNotEmpty)
                       Grupo(
-                        titulo: 'Para organizar (${tareas.length})',
+                        titulo: tr('Para organizar ({tareas})', {'tareas': tareas.length}),
                         sangria: 72,
                         hijos: organizar,
                       ),
@@ -466,7 +467,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                       child: Semantics(
                         header: true,
-                        child: Text('Tus sanes', style: Theme.of(context).textTheme.titleMedium),
+                        child: Text(tr('Tus sanes'), style: Theme.of(context).textTheme.titleMedium),
                       ),
                     ),
                     // Los sanes que de verdad tiene la persona, cada uno con su rol.
@@ -491,34 +492,34 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                           ],
                         ),
                     Grupo(
-                      titulo: 'Actividad',
+                      titulo: tr('Actividad'),
                       sangria: 72,
                       hijos: <Widget>[
                         if (pago == PagoFamiliar.confirmado)
                           _actividad(
                             IconoMiSan.verificado,
-                            '$quien confirmó tu cuota',
-                            'San familiar · hoy, 10:20 a. m.',
+                            tr('{quien} confirmó tu cuota', {'quien': quien}),
+                            tr('San familiar · hoy, 10:20 a. m.'),
                           )
                         else if (pago == PagoFamiliar.enviado)
                           _actividad(
                             IconoMiSan.comprobante,
-                            'Enviaste tu cuota a $quien · falta que confirme',
-                            'San familiar · hoy, 10:02 a. m.',
+                            tr('Enviaste tu cuota a {quien} · falta que confirme', {'quien': quien}),
+                            tr('San familiar · hoy, 10:02 a. m.'),
                           ),
                         if (sanesTodos.contains(oficina))
                           _actividad(
                               IconoMiSan.comprobante,
-                              'Wanda E. te envió la cuota del ${oficina.fechaCuota}',
-                              '${oficina.nombre} · hoy, 9:40 a. m.'),
+                              tr('Wanda E. te envió la cuota del {fechaCuota}', {'fechaCuota': oficina.fechaCuota}),
+                              tr('{nombre} · hoy, 9:40 a. m.', {'nombre': oficina.nombre})),
                         if (puedeOrganizar(oficina) && sanesTodos.contains(oficina))
                           _actividad(IconoMiSan.recordatorio,
-                              'Recordatorio enviado por WhatsApp a 2 personas',
-                              '${oficina.nombre} · ayer'),
+                              tr('Recordatorio enviado por WhatsApp a 2 personas'),
+                              tr('{nombre} · ayer', {'nombre': oficina.nombre})),
                         if (sanesTodos.contains(familiar))
                           _actividad(
                               IconoMiSan.cuenta,
-                              '${_turnoAnterior(familiar).miembro.corto} recibió ${familiar.dinero(familiar.entrega)}',
+                              tr('{corto} recibió {dinero}', {'corto': _turnoAnterior(familiar).miembro.corto, 'dinero': familiar.dinero(familiar.entrega)}),
                               '${familiar.nombre} · ${_turnoAnterior(familiar).fecha}'),
                       ],
                     ),

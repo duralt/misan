@@ -1,5 +1,6 @@
 import 'dart:ui' show FontFeature;
 
+import '../../idioma.dart';
 import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -44,9 +45,9 @@ class BotonCompartirInvitacion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: 'Compartir invitación',
+        tooltip: tr('Compartir invitación'),
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: Icon(Icons.share_rounded, color: context.col.enlace, semanticLabel: 'Compartir invitación'),
+        icon: Icon(Icons.share_rounded, color: context.col.enlace, semanticLabel: tr('Compartir invitación')),
         onPressed: () => mostrarEnlaceReal(context, san),
       );
 }
@@ -82,10 +83,10 @@ class BloqueParaEmpezar extends StatelessWidget {
     final int aceptaron = total - sinAceptar;
     final bool faltaGente = san.numeros - san.totalNumeros > 0;
     final int faltan = san.numeros - san.totalNumeros;
-    final String lugares = san.porNumeros ? cantidadTexto(faltan, san.escala) : contar(faltan ~/ san.escala, 'persona', 'personas');
+    final String lugares = san.porNumeros ? cantidadTexto(faltan, san.escala) : contar(faltan ~/ san.escala, tr('persona'), tr('personas'));
     final String titulo = faltaGente
-        ? 'Para empezar ${faltan == san.escala ? 'falta' : 'faltan'} $lugares'
-        : (sinAceptar == 0 ? 'Ya aceptaron todos' : 'Para empezar faltan $sinAceptar');
+        ? tr('Para empezar {v1} {lugares}', {'v1': faltan == san.escala ? tr('falta') : tr('faltan'), 'lugares': lugares})
+        : (sinAceptar == 0 ? tr('Ya aceptaron todos') : tr('Para empezar faltan {sinAceptar}', {'sinAceptar': sinAceptar}));
     final double avance = total <= 0 ? 0 : (aceptaron / total).clamp(0, 1).toDouble();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -109,7 +110,7 @@ class BloqueParaEmpezar extends StatelessWidget {
                   Text(titulo,
                       style: TextStyle(
                           fontFamily: familiaLetra, fontSize: 15.5, height: 1.3, fontWeight: FontWeight.w600, color: k.tinta)),
-                  Text('Aceptaron $aceptaron de $total',
+                  Text(tr('Aceptaron {aceptaron} de {total}', {'aceptaron': aceptaron, 'total': total}),
                       style: TextStyle(
                           fontFamily: familiaLetra, fontSize: 12.5, height: 1.3, color: k.tintaSuave, fontFeatures: cifrasTabulares)),
                 ],
@@ -128,12 +129,12 @@ class BloqueParaEmpezar extends StatelessWidget {
                   final Widget invitar = FilledButton(
                     style: estiloRelleno(context),
                     onPressed: () => mostrarEnlaceReal(context, san),
-                    child: const Text('Invitar', textAlign: TextAlign.center),
+                    child: Text(tr('Invitar'), textAlign: TextAlign.center),
                   );
                   final Widget quienes = OutlinedButton(
                     style: estiloContorno(context),
                     onPressed: () => Navigator.of(context).pushNamed('/invitaciones/${san.id}'),
-                    child: const Text('Ver quiénes faltan', textAlign: TextAlign.center),
+                    child: Text(tr('Ver quiénes faltan'), textAlign: TextAlign.center),
                   );
                   if (cs.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 250) {
                     return Column(
@@ -195,22 +196,22 @@ class BloqueFaltaUnPaso extends StatelessWidget {
             children: <Widget>[
               Semantics(
                 header: true,
-                child: Text('Falta un paso para pasar tu san',
+                child: Text(tr('Falta un paso para pasar tu san'),
                     style: TextStyle(
                         fontFamily: familiaLetra, fontSize: 15.5, height: 1.3, fontWeight: FontWeight.w600, color: k.tinta)),
               ),
               const SizedBox(height: 4),
               Text(
                 listo
-                    ? 'Dime hasta dónde va y MiSan lleva las cuentas desde ahí.'
-                    : 'Cuando estén todos y cada fecha tenga quién cobra, dime hasta dónde va.',
+                    ? tr('Dime hasta dónde va y MiSan lleva las cuentas desde ahí.')
+                    : tr('Cuando estén todos y cada fecha tenga quién cobra, dime hasta dónde va.'),
                 style: tt.bodyMedium!.copyWith(color: k.tintaSuave),
               ),
               const SizedBox(height: 12),
               FilledButton(
                 style: estiloRelleno(context),
                 onPressed: listo ? () => Navigator.of(context).pushNamed('/migrar', arguments: san) : null,
-                child: const Text('Seguir', textAlign: TextAlign.center),
+                child: Text(tr('Seguir'), textAlign: TextAlign.center),
               ),
             ],
           ),
@@ -225,19 +226,19 @@ String textoFaltaGente(San san) {
   final int faltan = san.numeros - san.totalNumeros;
   final String hay = cantidadSola(san.totalNumeros, san.escala);
   final String de = cantidadSola(san.numeros, san.escala);
-  final String verbo = faltan == san.escala ? 'Falta' : 'Faltan';
+  final String verbo = faltan == san.escala ? tr('Falta') : tr('Faltan');
   final String cuanto = san.porNumeros
       ? cantidadTexto(faltan, san.escala)
-      : contar(faltan ~/ san.escala, 'persona', 'personas');
-  return '$verbo $cuanto: hay $hay y el san es de $de.';
+      : contar(faltan ~/ san.escala, tr('persona'), tr('personas'));
+  return tr('{verbo} {cuanto}: hay {hay} y el san es de {de}.', {'verbo': verbo, 'cuanto': cuanto, 'hay': hay, 'de': de});
 }
 
 /// «Ofrecer los 2 que quedan a quienes ya están».
 String textoOfrecerLibres(int libres, int escala) {
   final String que = libres == escala
-      ? 'el que queda'
-      : (libres < escala ? 'el medio que queda' : 'los ${cantidadSola(libres, escala)} que quedan');
-  return 'Ofrecer $que a quienes ya están';
+      ? tr('el que queda')
+      : (libres < escala ? tr('el medio que queda') : tr('los {cantidadSola} que quedan', {'cantidadSola': cantidadSola(libres, escala)}));
+  return tr('Ofrecer {que} a quienes ya están', {'que': que});
 }
 
 class _BarraSanReal extends StatefulWidget {
@@ -282,18 +283,18 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('¿Empezar el san?'),
-        content: const Text('Ya no se podrá armar ni sortear otra vez.'),
+        title: Text(tr('¿Empezar el san?')),
+        content: Text(tr('Ya no se podrá armar ni sortear otra vez.')),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Empezar')),
+          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: Text(tr('Cancelar'))),
+          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: Text(tr('Empezar'))),
         ],
       ),
     );
     if (si != true) return;
     await _hacer(() async {
       await activarSanReal(widget.san.id);
-      return 'El san empezó';
+      return tr('El san empezó');
     });
   }
 
@@ -302,29 +303,29 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
 
   Future<void> _ofrecerLibres(San san) => _hacer(() async {
         final int n = await ofrecerLibresReal(san.id);
-        return 'Listo: les avisamos a ${contar(n, 'persona', 'personas')}.';
+        return tr('Listo: les avisamos a {contar}.', {'contar': contar(n, tr('persona'), tr('personas'))});
       });
 
   /// «Dejarlo en N»: tras confirmar, el cupo baja a lo que ya está ocupado (`cambiar_cupo`).
   Future<void> _dejarloEn(San san) async {
     final int n = san.totalNumeros;
-    final String que = san.porNumeros ? cantidadTexto(n, san.escala) : '${cantidadSola(n, san.escala)} participantes';
+    final String que = san.porNumeros ? cantidadTexto(n, san.escala) : tr('{cantidadSola} participantes', {'cantidadSola': cantidadSola(n, san.escala)});
     final int fechas = n ~/ san.numerosPorFecha;
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: Text('¿Dejar el san en $que?'),
-        content: Text('Tendrá ${contar(fechas, 'fecha', 'fechas')}.'),
+        title: Text(tr('¿Dejar el san en {que}?', {'que': que})),
+        content: Text(tr('Tendrá {contar}.', {'contar': contar(fechas, tr('fecha'), tr('fechas'))})),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Dejarlo')),
+          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: Text(tr('Cancelar'))),
+          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: Text(tr('Dejarlo'))),
         ],
       ),
     );
     if (si != true) return;
     await _hacer(() async {
       await cambiarCupoReal(san.id, n, san.escala);
-      return 'Listo: el san quedó en $que.';
+      return tr('Listo: el san quedó en {que}.', {'que': que});
     });
   }
 
@@ -369,7 +370,7 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
           child: Text(b.texto, textAlign: TextAlign.center),
         );
     // F8: un san que ya empezó en libreta no se «empieza»: se pasa a MiSan.
-    final String textoEmpezar = widget.san.porMigrar ? 'Pasar a MiSan' : 'Empezar el san';
+    final String textoEmpezar = widget.san.porMigrar ? tr('Pasar a MiSan') : tr('Empezar el san');
     final Widget empezar = _conPorque(
       noEmpezar,
       FilledButton.icon(
@@ -452,11 +453,11 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     final int faltan = san.numeros - san.totalNumeros;
     final bool faltaGente = faltan > 0;
     final String? noSortear = solo
-        ? 'Agrega al menos otra persona.'
+        ? tr('Agrega al menos otra persona.')
         : (faltaGente
             ? textoFaltaGente(san)
             : (faltanAceptar.isNotEmpty
-                ? 'Falta que acepten ${faltanAceptar.length} de ${gente.length + 1}. Ver quiénes ›'
+                ? tr('Falta que acepten {faltanAceptar} de {v1}. Ver quiénes ›', {'faltanAceptar': faltanAceptar.length, 'v1': gente.length + 1})
                 : null));
     // El párrafo con todos los nombres ya no sale: «Ver quiénes ›» abre «Invitaciones».
     final bool verQuienes = !solo && !faltaGente && faltanAceptar.isNotEmpty;
@@ -472,10 +473,10 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
     final String? noEmpezar = noSortear ??
         (faltanFechas
             ? (sanesReales.borradorDeSan[san.id] != null
-                ? 'Hay cambios sin guardar en «Personas y fechas»: ábrelo y toca «Listo».'
+                ? tr('Hay cambios sin guardar en «Personas y fechas»: ábrelo y toca «Listo».')
                 : (san.orden == OrdenSan.sorteo
-                    ? 'Falta sortear las fechas: toca «Sortear».'
-                    : 'Falta poner quién cobra en cada fecha.'))
+                    ? tr('Falta sortear las fechas: toca «Sortear».')
+                    : tr('Falta poner quién cobra en cada fecha.')))
             : null);
     return BarraInferior(
       hijos: <Widget>[
@@ -491,11 +492,11 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
               _filaDeBotones(
                 context,
                 armar: armar
-                    ? (texto: solo ? 'Agregar personas' : 'Personas y fechas', alTocar: _ocupado ? null : _armar)
+                    ? (texto: solo ? tr('Agregar personas') : tr('Personas y fechas'), alTocar: _ocupado ? null : _armar)
                     : null,
                 sortear: sortear
                     ? (
-                        texto: 'Sortear',
+                        texto: tr('Sortear'),
                         alTocar: _ocupado || noSortear != null
                             ? null
                             : () => _hacer(() async {
@@ -547,7 +548,7 @@ class _EstadoBarraSanReal extends State<_BarraSanReal> {
               if (sePuedeDejar)
                 TextButton(
                   onPressed: _ocupado ? null : () => _dejarloEn(san),
-                  child: Text('Dejarlo en ${cantidadSola(ocupados, san.escala)}'),
+                  child: Text(tr('Dejarlo en {cantidadSola}', {'cantidadSola': cantidadSola(ocupados, san.escala)})),
                 ),
             ],
           ),
@@ -656,13 +657,13 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
   static String _estadoTexto(String estado) {
     switch (estado) {
       case 'activo':
-        return 'Aceptó';
+        return tr('Aceptó');
       case 'rechazo':
-        return 'No aceptó';
+        return tr('No aceptó');
       case 'salio':
-        return 'Salió';
+        return tr('Salió');
       default:
-        return 'Invitación sin responder';
+        return tr('Invitación sin responder');
     }
   }
 
@@ -672,7 +673,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
     if (_entranSolos != true) {
       // Safari no deja copiar ni abrir WhatsApp después de esperar al servidor: se enciende y se pide otro toque.
       await _cambiarEntranSolos(true);
-      if (_entranSolos == true && mounted) avisar(context, 'Listo: la entrada con el enlace está encendida. Toca otra vez.');
+      if (_entranSolos == true && mounted) avisar(context, tr('Listo: la entrada con el enlace está encendida. Toca otra vez.'));
       return;
     }
     if (!cerrarUnaVez(context)) return;
@@ -683,7 +684,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
   Future<void> _enviarPorWhatsApp(String enlace) async {
     if (_entranSolos != true) {
       await _cambiarEntranSolos(true);
-      if (_entranSolos == true && mounted) avisar(context, 'Listo: la entrada con el enlace está encendida. Toca otra vez.');
+      if (_entranSolos == true && mounted) avisar(context, tr('Listo: la entrada con el enlace está encendida. Toca otra vez.'));
       return;
     }
     if (!cerrarUnaVez(context)) return;
@@ -711,13 +712,13 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: <Widget>[
-          Semantics(header: true, child: Text('Invitar a ${san.nombre}', style: t.textTheme.titleLarge)),
+          Semantics(header: true, child: Text(tr('Invitar a {nombre}', {'nombre': san.nombre}), style: t.textTheme.titleLarge)),
           // 0. Las invitaciones personales que siguen sin aceptar.
           if (sinAceptar > 0)
             Grupo(margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
               Fila(
-                titulo: 'Invitaciones ($sinAceptar sin aceptar)',
-                subtitulo: 'Manda a cada persona su enlace.',
+                titulo: tr('Invitaciones ({sinAceptar} sin aceptar)', {'sinAceptar': sinAceptar}),
+                subtitulo: tr('Manda a cada persona su enlace.'),
                 flecha: true,
                 alTocar: () {
                   if (!cerrarUnaVez(context)) return;
@@ -726,14 +727,14 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
               ),
             ]),
           // 1. El enlace del san: el camino principal para invitar.
-          Grupo(titulo: 'Enlace del san', margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
+          Grupo(titulo: tr('Enlace del san'), margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
             Fila(
-              titulo: 'Mándalo a quien quieras invitar. Con ese código entra directo al san.',
+              titulo: tr('Mándalo a quien quieras invitar. Con ese código entra directo al san.'),
               pie: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Semantics(
-                    label: 'Código del san',
+                    label: tr('Código del san'),
                     child: SelectableText(
                       clave,
                       textAlign: TextAlign.center,
@@ -746,7 +747,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                   const SizedBox(height: 12),
                   if (lleno) ...<Widget>[
                     Text(
-                      'El san está completo ($cupo de $cupo). Para invitar a más gente, agrega lugares en «Personas y fechas».',
+                      tr('El san está completo ({cupo} de {cupo}). Para invitar a más gente, agrega lugares en «Personas y fechas».', {'cupo': cupo}),
                       style: t.textTheme.bodyMedium,
                     ),
                     if (!san.seRifa)
@@ -757,7 +758,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                             if (!cerrarUnaVez(context)) return;
                             Navigator.of(widget.avisarEn).pushNamed('/armar', arguments: san);
                           },
-                          child: const Text('Personas y fechas'),
+                          child: Text(tr('Personas y fechas')),
                         ),
                       ),
                   ] else
@@ -766,24 +767,24 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                       child: FilledButton.icon(
                         onPressed: _cambiando ? null : () => _enviarPorWhatsApp(general),
                         icon: const Icon(Icons.chat_rounded),
-                        label: const Text('Enviar por WhatsApp'),
+                        label: Text(tr('Enviar por WhatsApp')),
                       ),
                     ),
                     Row(
                       children: <Widget>[
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: _cambiando ? null : () => _darEnlace(mensajeEnlaceDelSan(san, general), 'Copiamos el mensaje con el enlace.'),
+                            onPressed: _cambiando ? null : () => _darEnlace(mensajeEnlaceDelSan(san, general), tr('Copiamos el mensaje con el enlace.')),
                             icon: const Icon(Icons.share_rounded),
-                            label: const Text('Copiar el mensaje'),
+                            label: Text(tr('Copiar el mensaje')),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: _cambiando ? null : () => _darEnlace(clave, 'Copiamos el código'),
+                            onPressed: _cambiando ? null : () => _darEnlace(clave, tr('Copiamos el código')),
                             icon: const Icon(Icons.copy_rounded),
-                            label: const Text('Copiar código'),
+                            label: Text(tr('Copiar código')),
                           ),
                         ),
                       ],
@@ -793,10 +794,10 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
             ),
             MergeSemantics(
               child: Fila(
-                titulo: 'Dejar entrar con el enlace del san',
+                titulo: tr('Dejar entrar con el enlace del san'),
                 subtitulo: abierto
-                    ? 'Encendido: quien tenga el enlace entra, hasta llenar el cupo.'
-                    : 'Apagado: solo entra quien tú agregues.',
+                    ? tr('Encendido: quien tenga el enlace entra, hasta llenar el cupo.')
+                    : tr('Apagado: solo entra quien tú agregues.'),
                 fin: Switch(
                   value: abierto,
                   onChanged: _entranSolos == null || _cambiando ? null : _cambiarEntranSolos,
@@ -808,19 +809,19 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
           // 2. Las personas que agregó quien organiza, cada una con su enlace.
           if (_error != null) ErrorConIcono(_error!),
           if (_codigos == null && _error == null)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
             ),
-          Grupo(titulo: 'Personas que agregaste tú', margen: const EdgeInsets.only(top: 20), hijos: <Widget>[
+          Grupo(titulo: tr('Personas que agregaste tú'), margen: const EdgeInsets.only(top: 20), hijos: <Widget>[
             if (gente.isEmpty && san.seRifa)
-              const Fila(
-                titulo: 'Todavía no hay nadie',
-                subtitulo: 'En un san que se rifa la gente entra con el enlace del san.',
+              Fila(
+                titulo: tr('Todavía no hay nadie'),
+                subtitulo: tr('En un san que se rifa la gente entra con el enlace del san.'),
               ),
             if (gente.isEmpty && !san.seRifa)
               Fila(
-                titulo: 'Todavía no has agregado a nadie',
+                titulo: tr('Todavía no has agregado a nadie'),
                 pie: Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonal(
@@ -828,14 +829,14 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                       if (!cerrarUnaVez(context)) return;
                       Navigator.of(widget.avisarEn).pushNamed('/armar', arguments: san);
                     },
-                    child: const Text('Agregar personas'),
+                    child: Text(tr('Agregar personas')),
                   ),
                 ),
               ),
             for (final ({String fila, String nombre, String estado}) g in gente)
               Fila(
                 titulo: g.nombre,
-                subtitulo: sanesReales.libro.esSinAppFila(g.fila) ? 'Sin la app · la llevas tú' : _estadoTexto(g.estado),
+                subtitulo: sanesReales.libro.esSinAppFila(g.fila) ? tr('Sin la app · la llevas tú') : _estadoTexto(g.estado),
                 pie: g.estado == 'invitado' && _codigos?[g.fila] != null
                     ? Wrap(
                         spacing: 4,
@@ -850,20 +851,20 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
                           if (sanesReales.telefonoDeFila(g.fila).trim().isNotEmpty)
                             TextButton.icon(
                             icon: const Icon(Icons.link_rounded),
-                            label: const Text('Copiar su mensaje'),
+                            label: Text(tr('Copiar su mensaje')),
                             onPressed: () {
                               final String mensaje = porInvitarDeFila(san.id, g.fila, g.nombre, _codigos![g.fila]!).mensaje;
                               if (!cerrarUnaVez(context)) return;
-                              _copiar(widget.avisarEn, mensaje, 'Copiamos el mensaje con el enlace.');
+                              _copiar(widget.avisarEn, mensaje, tr('Copiamos el mensaje con el enlace.'));
                             },
                           ),
                           TextButton.icon(
                             icon: const Icon(Icons.copy_rounded),
-                            label: const Text('Copiar su código'),
+                            label: Text(tr('Copiar su código')),
                             onPressed: () {
                               final String codigo = _codigos![g.fila]!;
                               if (!cerrarUnaVez(context)) return;
-                              _copiar(widget.avisarEn, codigo, 'Copiamos el código de ${g.nombre}');
+                              _copiar(widget.avisarEn, codigo, tr('Copiamos el código de {nombre}', {'nombre': g.nombre}));
                             },
                           ),
                         ],
@@ -874,7 +875,7 @@ class _EstadoHojaInvitar extends State<_HojaInvitar> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Cada persona que agregas tú entra con su propio enlace y ocupa su lugar.',
+              tr('Cada persona que agregas tú entra con su propio enlace y ocupa su lugar.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -901,18 +902,18 @@ Future<void> _quitarInvitacion(BuildContext context, San san, Miembro m, String 
   final bool? si = await showDialog<bool>(
     context: context,
     builder: (BuildContext ctx) => AlertDialog(
-      title: Text('¿Quitar a ${m.corto} del san?'),
-      content: const Text('Todavía no aceptó la invitación.'),
+      title: Text(tr('¿Quitar a {corto} del san?', {'corto': m.corto})),
+      content: Text(tr('Todavía no aceptó la invitación.')),
       actions: <Widget>[
-        TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Quitar')),
+        TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: Text(tr('Cancelar'))),
+        FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: Text(tr('Quitar'))),
       ],
     ),
   );
   if (si != true) return;
   try {
     await retirarInvitacionReal(san.id, fila);
-    if (context.mounted) avisar(context, conPunto('Quitamos a ${m.corto}'));
+    if (context.mounted) avisar(context, conPunto(tr('Quitamos a {corto}', {'corto': m.corto})));
   } on ErrorDeServidor catch (e) {
     if (context.mounted) avisar(context, e.mensaje);
   }
@@ -925,7 +926,7 @@ Future<void> seguirBorradorReal(BuildContext context, BorradorReal b) => unaVez(
     if (!context.mounted) return;
     final San? san = sanId == null ? null : sanPorId(sanId);
     if (san == null || sanesReales.estadoDe[san.id] != 'formando') {
-      avisar(context, 'Ese san ya no se puede armar. Puedes borrarlo.');
+      avisar(context, tr('Ese san ya no se puede armar. Puedes borrarlo.'));
       return;
     }
     await Navigator.of(context).pushNamed('/armar', arguments: san);
@@ -938,7 +939,7 @@ Future<void> seguirBorradorReal(BuildContext context, BorradorReal b) => unaVez(
 Future<void> borrarBorradorConAviso(BuildContext context, BorradorReal b) => unaVez('borrar:${b.id}', () async {
   try {
     await borrarBorradorReal(b.id);
-    if (context.mounted) avisar(context, 'Borré “${b.nombre}”');
+    if (context.mounted) avisar(context, tr('Borré “{nombre}”', {'nombre': b.nombre}));
   } on ErrorDeServidor catch (e) {
     if (context.mounted) avisar(context, e.mensaje);
   }
@@ -961,14 +962,14 @@ Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: <Widget>[
-            Semantics(header: true, child: Text('Así quedó', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('Así quedó'), style: t.textTheme.titleLarge)),
             Grupo(margen: const EdgeInsets.only(top: 12), hijos: <Widget>[
               for (int i = 0; i < fechas.length && i < cobros.length; i++)
                 Fila(
                   titulo: '${fechaCortaInicial(fechas[i])} ${fechas[i].year}',
                   subtitulo: cobros[i].isEmpty
-                      ? 'Sin turno todavía'
-                      : cobros[i].map((Cobro c) => c.miembro.corto).join(' y '),
+                      ? tr('Sin turno todavía')
+                      : cobros[i].map((Cobro c) => c.miembro.corto).join(tr(' y ')),
                 ),
             ]),
             const SizedBox(height: 12),
@@ -977,10 +978,10 @@ Future<void> mostrarResultadoSorteoReal(BuildContext context, String sanId) {
                 if (!cerrarUnaVez(hoja)) return;
                 comprobarSorteoDeSanReal(context, sanId);
               },
-              child: const Text('¿Cómo se comprueba?'),
+              child: Text(tr('¿Cómo se comprueba?')),
             ),
             const SizedBox(height: 8),
-            FilledButton(onPressed: () => cerrarUnaVez(hoja), child: const Text('Entendido')),
+            FilledButton(onPressed: () => cerrarUnaVez(hoja), child: Text(tr('Entendido'))),
           ],
         ),
       );

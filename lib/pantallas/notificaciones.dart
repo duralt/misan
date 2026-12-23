@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
@@ -41,7 +42,7 @@ class PantallaNotificaciones extends StatelessWidget {
       fin: leido
           ? null
           : Semantics(
-              label: 'Sin leer',
+              label: tr('Sin leer'),
               child: Container(
                 width: 10,
                 height: 10,
@@ -69,7 +70,7 @@ class PantallaNotificaciones extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Avisos'),
+        title: Text(tr('Avisos')),
         leading: BotonVolver('/inicio'),
       ),
       body: ListenableBuilder(
@@ -94,7 +95,7 @@ class PantallaNotificaciones extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Text(
-                  'No tienes avisos.',
+                  tr('No tienes avisos.'),
                   textAlign: TextAlign.center,
                   style: t.textTheme.bodyLarge,
                 ),
@@ -111,13 +112,13 @@ class PantallaNotificaciones extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 8),
                   child: TextButton(
                     onPressed: estado.sinLeer == 0 ? null : estado.marcarTodoLeido,
-                    child: const Text('Marcar todo como leído'),
+                    child: Text(tr('Marcar todo como leído')),
                   ),
                 ),
               ),
-              _grupo(context, 'Hoy', de(GrupoAviso.hoy)),
-              _grupo(context, 'Esta semana', de(GrupoAviso.semana)),
-              _grupo(context, 'Antes', de(GrupoAviso.antes)),
+              _grupo(context, tr('Hoy'), de(GrupoAviso.hoy)),
+              _grupo(context, tr('Esta semana'), de(GrupoAviso.semana)),
+              _grupo(context, tr('Antes'), de(GrupoAviso.antes)),
             ],
           );
         },

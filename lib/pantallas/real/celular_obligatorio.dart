@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../idioma.dart';
 import '../../real/celular_propio.dart';
 import '../../real/sanes_reales.dart' show sanesReales;
 import '../../tema.dart';
@@ -25,8 +26,8 @@ Future<bool> asegurarCelularReal(BuildContext context) async {
 /// El párrafo de la hoja: de quién queda el número. [nombre] es el de la cuenta, tal como la app ya lo tiene.
 String textoCelularDeLaCuenta(String? nombre) {
   final String n = (nombre ?? '').trim();
-  return 'Es obligatorio: el que usas con WhatsApp. Queda guardado como el celular de tu cuenta'
-      '${n.isEmpty ? '' : ' ($n)'}. No pongas el de otra persona.';
+  return tr('Es obligatorio: el que usas con WhatsApp. Queda guardado como el celular de tu cuenta'
+      '{v1}. No pongas el de otra persona.', {'v1': n.isEmpty ? '' : ' ($n)'});
 }
 
 class _HojaCelularObligatorio extends StatefulWidget {
@@ -77,19 +78,19 @@ class _EstadoHojaCelular extends State<_HojaCelularObligatorio> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('Antes de seguir, tu celular', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('Antes de seguir, tu celular'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 8),
             Text(textoCelularDeLaCuenta(sanesReales.persona?.nombreCompleto), style: t.textTheme.bodyMedium),
             const SizedBox(height: 12),
             CampoCelular(
               controlador: _campo,
-              decoracion: campo('Tu celular personal', errorText: _campo.malo ? _campo.textoDeError : _error),
+              decoracion: campo(tr('Tu celular personal'), errorText: _campo.malo ? _campo.textoDeError : _error),
               alCambiar: (String _) => setState(() => _error = null),
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _campo.e164 != null && !_guardando ? _guardar : null,
-              child: const Text('Guardar y seguir'),
+              child: Text(tr('Guardar y seguir')),
             ),
           ],
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../idioma.dart';
 import '../../real/celular_propio.dart';
 import '../../real/whatsapp_real.dart';
 import '../../widgets/abrir_una_vez.dart';
@@ -55,30 +56,30 @@ class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingO
           children: <Widget>[
             Icon(Icons.check_rounded, size: 18, color: verde),
             const SizedBox(width: 6),
-            Expanded(child: Text('Validado por WhatsApp.', style: t.textTheme.bodyMedium!.copyWith(color: verde))),
+            Expanded(child: Text(tr('Validado por WhatsApp.'), style: t.textTheme.bodyMedium!.copyWith(color: verde))),
           ],
         ),
       ];
     }
     final EstadoWa? e = waPropio.estado;
     if (e == null || !e.disponible) return const <Widget>[];
-    if (!e.vinculado) return <Widget>[Text('Se valida cuando conectas los avisos por WhatsApp.', style: suave)];
+    if (!e.vinculado) return <Widget>[Text(tr('Se valida cuando conectas los avisos por WhatsApp.'), style: suave)];
     final String? numero = waPropio.numeroMiSan;
     if (numero == null) {
       // El servidor no dio el número de MiSan: se explica cómo hacerlo desde el chat que ya tiene.
       return <Widget>[
-        Text('Tu WhatsApp ya está conectado. Falta validar este número: escribe VALIDAR en el chat de MiSan.',
+        Text(tr('Tu WhatsApp ya está conectado. Falta validar este número: escribe VALIDAR en el chat de MiSan.'),
             style: suave),
       ];
     }
     return <Widget>[
-      Text('Tu WhatsApp ya está conectado. Falta validar este número.', style: suave),
+      Text(tr('Tu WhatsApp ya está conectado. Falta validar este número.'), style: suave),
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.tonal(
           onPressed: () => abrirEnlaceUnaVez(urlValidarCelularWa(numero)),
-          child: const Text('Validar por WhatsApp'),
+          child: Text(tr('Validar por WhatsApp')),
         ),
       ),
     ];
@@ -92,9 +93,9 @@ class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingO
   /// Por qué «Guardar» está apagado (0.41.1, F30); nada si está encendido o guardando.
   String? _razonSinGuardar() {
     if (_guardando || _puede) return null;
-    if (_campo.vacio) return 'Escribe tu celular para poder guardarlo.';
-    if (_campo.e164 == null) return 'Revisa el número para poder guardarlo.';
-    return 'Es el número que ya tienes guardado.';
+    if (_campo.vacio) return tr('Escribe tu celular para poder guardarlo.');
+    if (_campo.e164 == null) return tr('Revisa el número para poder guardarlo.');
+    return tr('Es el número que ya tienes guardado.');
   }
 
   Future<void> _guardar(String e164) async {
@@ -118,14 +119,14 @@ class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingO
     }
     if (!cerrarUnaVez(context)) return;
     // Después de cerrar: al cambiar de ruta se oculta el aviso que hubiera.
-    avisar(context, e164.isEmpty ? 'Celular quitado.' : 'Celular guardado.');
+    avisar(context, e164.isEmpty ? tr('Celular quitado.') : tr('Celular guardado.'));
   }
 
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Tu celular'), leading: BotonVolver('/perfil')),
+      appBar: AppBar(title: Text(tr('Tu celular')), leading: BotonVolver('/perfil')),
       body: ListenableBuilder(
         listenable: Listenable.merge(<Listenable>[celularPropio, waPropio]),
         builder: (BuildContext context, Widget? _) {
@@ -141,31 +142,31 @@ class _EstadoCelularReal extends State<PantallaCelularReal> with WidgetsBindingO
               CampoCelular(
                 controlador: _campo,
                 sinBandera: true,
-                decoracion: campo('Tu celular personal',
+                decoracion: campo(tr('Tu celular personal'),
                     errorText: _campo.malo ? _campo.textoDeError : _error),
                 alCambiar: (String _) => setState(() => _error = null),
               ),
               const SizedBox(height: 12),
               Text(
-                'Pon tu número personal de celular, el que usas con WhatsApp; no el de la casa ni el del trabajo. Con él te encuentran quienes te invitan.',
+                tr('Pon tu número personal de celular, el que usas con WhatsApp; no el de la casa ni el del trabajo. Con él te encuentran quienes te invitan.'),
                 style: suave,
               ),
               if (celularPropio.telefono != null) ...<Widget>[
                 const SizedBox(height: 8),
-                Text('Si cambias el número, tendrás que validarlo otra vez por WhatsApp.', style: suave),
+                Text(tr('Si cambias el número, tendrás que validarlo otra vez por WhatsApp.'), style: suave),
               ],
               const SizedBox(height: 16),
               if (razon != null) ...<Widget>[Text(razon, style: suave), const SizedBox(height: 8)],
               FilledButton(
                 onPressed: _puede ? () => _guardar(_campo.e164!) : null,
                 child: _guardando
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
-                    : const Text('Guardar'),
+                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando')))
+                    : Text(tr('Guardar')),
               ),
               if (celularPropio.telefono != null && !celularPropio.validado)
                 TextButton(
                   onPressed: _guardando ? null : () => _guardar(''),
-                  child: const Text('Quitar mi celular'),
+                  child: Text(tr('Quitar mi celular')),
                 ),
             ],
           );

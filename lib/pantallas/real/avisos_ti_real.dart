@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../idioma.dart';
 import '../../real/whatsapp_real.dart';
 import '../../widgets/boton_volver.dart';
 import 'whatsapp_bloque.dart';
@@ -30,7 +31,7 @@ class _EstadoAvisosTiReal extends State<PantallaAvisosTiReal> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Avisos por WhatsApp'), leading: BotonVolver('/perfil')),
+      appBar: AppBar(title: Text(tr('Avisos por WhatsApp')), leading: BotonVolver('/perfil')),
       body: ListenableBuilder(
         listenable: _wa,
         builder: (BuildContext context, Widget? _) {
@@ -43,7 +44,7 @@ class _EstadoAvisosTiReal extends State<PantallaAvisosTiReal> {
               if (noDisponible)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Text('Los avisos por WhatsApp todavía no están disponibles.',
+                  child: Text(tr('Los avisos por WhatsApp todavía no están disponibles.'),
                       style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 ),
             ],

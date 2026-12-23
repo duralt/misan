@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../archivos/archivos.dart' show ArchivoElegido, NoSePudoLeerArchivo;
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/mensajes.dart' show fechasDeCobroDe;
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
@@ -35,7 +36,7 @@ bool _ocupadoPedir = false;
 /// H14: lo que se dice a quien tiene más de un turno antes de pedir salir.
 String textoPedirSalirVarios(
         {required String san, required String numeros, required String fechas, required String organiza}) =>
-    'Dejarías tus $numeros (cobras $fechas). $organiza decide y te dice si te toca devolver o recibir dinero.';
+    tr('Dejarías tus {numeros} (cobras {fechas}). {organiza} decide y te dice si te toca devolver o recibir dinero.', {'numeros': numeros, 'fechas': fechas, 'organiza': organiza});
 
 /// «Pedir salir del san» (quien participa, desde el menú del san): `pedir_salida`.
 Future<void> pedirSalirReal(BuildContext context, San san) async {
@@ -44,24 +45,24 @@ Future<void> pedirSalirReal(BuildContext context, San san) async {
   final bool? si = await showDialog<bool>(
     context: context,
     builder: (BuildContext d) => AlertDialog(
-      title: Text(varios ? '¿Pedir salir de ${san.nombre}?' : 'Pedir salir del san'),
+      title: Text(varios ? tr('¿Pedir salir de {nombre}?', {'nombre': san.nombre}) : tr('Pedir salir del san')),
       content: Text(varios
           ? textoPedirSalirVarios(
               san: san.nombre,
               numeros: cantidadTexto(san.numerosDe(yo), san.escala),
               fechas: frasePuestos(suyas),
               organiza: san.organizadora.corto)
-          : 'Quien organiza decide. Te decimos cómo quedan las cuentas.'),
+          : tr('Quien organiza decide. Te decimos cómo quedan las cuentas.')),
       actions: <Widget>[
-        TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Pedir salir')),
+        TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
+        FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Pedir salir'))),
       ],
     ),
   );
   if (si != true || !context.mounted || _ocupadoPedir) return;
   _ocupadoPedir = true;
   try {
-    await _probar(context, () => pedirSalidaReal(san.id), listo: 'Pediste salir. Falta quien organiza.');
+    await _probar(context, () => pedirSalidaReal(san.id), listo: tr('Pediste salir. Falta quien organiza.'));
   } finally {
     _ocupadoPedir = false;
   }
@@ -79,11 +80,11 @@ Future<void> sacarDelSanReal(BuildContext context, San san, Miembro m) async {
   final bool? si = await showDialog<bool>(
     context: context,
     builder: (BuildContext d) => AlertDialog(
-      title: const Text('Sacar del san'),
-      content: Text('Después buscas quién toma el número de ${m.corto}.'),
+      title: Text(tr('Sacar del san')),
+      content: Text(tr('Después buscas quién toma el número de {corto}.', {'corto': m.corto})),
       actions: <Widget>[
-        TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sacar del san')),
+        TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
+        FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Sacar del san'))),
       ],
     ),
   );
@@ -105,7 +106,7 @@ List<Widget> filasDeSalidasReal(BuildContext context) {
     for (final SalidaReal x in l.misSalidasAbiertas())
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: 'Pedido de salida',
+        titulo: tr('Pedido de salida'),
         subtitulo: '${sanPorId(x.sanId)?.nombre ?? ''} · ${x.saleNombre ?? l.nombreDe(x.miembro)}',
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/salida', arguments: x.id),
@@ -203,11 +204,11 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
       final bool? si = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          content: Text('Vas a cobrar en dos fechas: la tuya (${f(propia)}) y la de ${l.nombreDe(x.miembro)} '
-              '(${f(deQuien)}). También te toca pagar las dos cuotas en cada fecha.'),
+          content: Text(tr('Vas a cobrar en dos fechas: la tuya ({f}) y la de {nombreDe} '
+              '({f2}). También te toca pagar las dos cuotas en cada fecha.', {'f': f(propia), 'nombreDe': l.nombreDe(x.miembro), 'f2': f(deQuien)})),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, lo tomo yo')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Sí, lo tomo yo'))),
           ],
         ),
       );
@@ -237,7 +238,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
       if (a == null || !mounted) return;
       setState(() => _comprobante = a.bytes);
     } on NoSePudoLeerArchivo {
-      if (mounted) avisar(context, 'No pudimos leer esa foto. Prueba con otra.');
+      if (mounted) avisar(context, tr('No pudimos leer esa foto. Prueba con otra.'));
     }
   }
 
@@ -252,8 +253,8 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
         final List<Widget> cuerpo = <Widget>[];
         if (x == null) {
           cuerpo.add(sanesReales.cargado
-              ? Text('Esa salida no está en tu lista.', style: t.textTheme.bodyLarge)
-              : const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')));
+              ? Text(tr('Esa salida no está en tu lista.'), style: t.textTheme.bodyLarge)
+              : Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))));
         } else {
           _leerCuentaSiCambio(x);
           final Set<String> mias = l.misFilas;
@@ -272,40 +273,40 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
           cuerpo.add(const SizedBox(height: 8));
           if (c != null && x.abierta) {
             cuerpo.add(Text(
-                'Lo que puso: ${dineroDe(x.sanId, c.monto)} · devuelto ${dineroDe(x.sanId, c.devuelto)} · falta ${dineroDe(x.sanId, c.falta)}',
+                tr('Lo que puso: {dineroDe} · devuelto {dineroDe2} · falta {dineroDe3}', {'dineroDe': dineroDe(x.sanId, c.monto), 'dineroDe2': dineroDe(x.sanId, c.devuelto), 'dineroDe3': dineroDe(x.sanId, c.falta)}),
                 style: t.textTheme.bodyLarge));
             cuerpo.add(const SizedBox(height: 12));
           }
           switch (x.estado) {
             case 'buscando':
               if (organiza) {
-                cuerpo.add(Text('¿Quién toma el número de $quien?', style: t.textTheme.bodyLarge));
+                cuerpo.add(Text(tr('¿Quién toma el número de {quien}?', {'quien': quien}), style: t.textTheme.bodyLarge));
                 cuerpo.add(const SizedBox(height: 12));
                 cuerpo.add(FilledButton(
-                    onPressed: _ocupado ? null : () => _tomoYo(l, x), child: const Text('Lo tomo yo')));
+                    onPressed: _ocupado ? null : () => _tomoYo(l, x), child: Text(tr('Lo tomo yo'))));
                 cuerpo.add(const SizedBox(height: 8));
                 cuerpo.add(OutlinedButton(
-                    onPressed: _ocupado ? null : () => _otraPersona(x), child: const Text('Lo toma otra persona')));
+                    onPressed: _ocupado ? null : () => _otraPersona(x), child: Text(tr('Lo toma otra persona'))));
               } else {
-                cuerpo.add(Text('Falta que quien organiza busque quién toma el número.',
+                cuerpo.add(Text(tr('Falta que quien organiza busque quién toma el número.'),
                     style: t.textTheme.bodyLarge));
               }
               break;
             case 'esperando_persona':
               if (soyQuienToma) {
-                cuerpo.add(Text(conPunto('Te proponen tomar el número de $quien'), style: t.textTheme.bodyLarge));
+                cuerpo.add(Text(conPunto(tr('Te proponen tomar el número de {quien}', {'quien': quien})), style: t.textTheme.bodyLarge));
                 cuerpo.add(const SizedBox(height: 12));
                 cuerpo.add(FilledButton(
                   onPressed: _ocupado ? null : () => _hacer(() => responderSalidaReal(x.id, true)),
-                  child: const Text('Acepto'),
+                  child: Text(tr('Acepto')),
                 ));
                 cuerpo.add(const SizedBox(height: 8));
                 cuerpo.add(OutlinedButton(
                   onPressed: _ocupado ? null : () => _hacer(() => responderSalidaReal(x.id, false)),
-                  child: const Text('No acepto'),
+                  child: Text(tr('No acepto')),
                 ));
               } else {
-                cuerpo.add(Text('Esperando que ${toma ?? ''} acepte tomar el número.', style: t.textTheme.bodyLarge));
+                cuerpo.add(Text(tr('Esperando que {v1} acepte tomar el número.', {'v1': toma ?? ''}), style: t.textTheme.bodyLarge));
               }
               break;
             case 'por_devolver':
@@ -316,8 +317,8 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                   if (p.estado == 'enviado') p,
               ];
               if (soyQuienToma) {
-                cuerpo.add(Text('Le devuelves a $quien lo que ya puso.', style: t.textTheme.bodyLarge));
-                cuerpo.add(Text('Hasta que $quien confirme que le llegó, sigue en el san.',
+                cuerpo.add(Text(tr('Le devuelves a {quien} lo que ya puso.', {'quien': quien}), style: t.textTheme.bodyLarge));
+                cuerpo.add(Text(tr('Hasta que {quien} confirme que le llegó, sigue en el san.', {'quien': quien}),
                     style: t.textTheme.bodyMedium));
                 cuerpo.add(CuentaParaDevolver(nombre: quien, salida: x.id));
                 cuerpo.add(const SizedBox(height: 12));
@@ -325,51 +326,51 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                 // enviada y sin confirmar, se espera a que quien sale diga si le llegó.
                 if (c != null && c.falta > 0 && enviados.isEmpty) {
                   final int falta = c.falta;
-                  cuerpo.add(Text('Le mandas ${dineroDe(x.sanId, falta)}', style: t.textTheme.titleMedium));
+                  cuerpo.add(Text(tr('Le mandas {dineroDe}', {'dineroDe': dineroDe(x.sanId, falta)}), style: t.textTheme.titleMedium));
                   cuerpo.add(const SizedBox(height: 8));
                   cuerpo.add(OutlinedButton.icon(
                     onPressed: _ocupado ? null : _adjuntar,
                     icon: Icon(_comprobante != null ? Icons.check_rounded : Icons.photo_outlined),
-                    label: Text(_comprobante != null ? 'Comprobante listo' : 'Adjuntar comprobante'),
+                    label: Text(_comprobante != null ? tr('Comprobante listo') : tr('Adjuntar comprobante')),
                   ));
                   cuerpo.add(const SizedBox(height: 8));
                   cuerpo.add(FilledButton(
                     onPressed: _ocupado
                         ? null
                         : () => _hacer(() => pagarDevolucionReal(x.id, falta, _comprobante),
-                            listo: 'Le avisamos a $quien'),
-                    child: const Text('Ya pagué'),
+                            listo: tr('Le avisamos a {quien}', {'quien': quien})),
+                    child: Text(tr('Ya pagué')),
                   ));
                 }
               } else if (!soyQuienSale) {
-                cuerpo.add(Text('Esperando que ${toma ?? ''} le devuelva a $quien lo que puso.',
+                cuerpo.add(Text(tr('Esperando que {v1} le devuelva a {quien} lo que puso.', {'v1': toma ?? '', 'quien': quien}),
                     style: t.textTheme.bodyLarge));
               }
               for (final PagoReal p in enviados) {
                 cuerpo.add(const SizedBox(height: 8));
-                cuerpo.add(Text('${l.nombreDe(p.de)} dice que pagó ${dineroDe(x.sanId, p.monto)}.', style: t.textTheme.bodyLarge));
+                cuerpo.add(Text(tr('{nombreDe} dice que pagó {dineroDe}.', {'nombreDe': l.nombreDe(p.de), 'dineroDe': dineroDe(x.sanId, p.monto)}), style: t.textTheme.bodyLarge));
                 if (soyQuienSale) {
                   cuerpo.add(FilledButton(
                     onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p, true)),
-                    child: const Text('Me llegó'),
+                    child: Text(tr('Me llegó')),
                   ));
                   cuerpo.add(OutlinedButton(
                     onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p, false)),
-                    child: const Text('No llegó'),
+                    child: Text(tr('No llegó')),
                   ));
                 }
               }
               }
               break;
             case 'aplicada':
-              cuerpo.add(Text('$quien salió del san${toma == null ? '' : ': su número lo tomó $toma'}.',
+              cuerpo.add(Text(tr('{quien} salió del san{v1}.', {'quien': quien, 'v1': toma == null ? '' : tr(': su número lo tomó {toma}', {'toma': toma})}),
                   style: t.textTheme.bodyLarge));
               break;
             case 'rechazada':
-              cuerpo.add(Text(conPunto('No se aceptó la salida de $quien'), style: t.textTheme.bodyLarge));
+              cuerpo.add(Text(conPunto(tr('No se aceptó la salida de {quien}', {'quien': quien})), style: t.textTheme.bodyLarge));
               break;
             default:
-              cuerpo.add(Text('Esta salida se canceló.', style: t.textTheme.bodyLarge));
+              cuerpo.add(Text(tr('Esta salida se canceló.'), style: t.textTheme.bodyLarge));
           }
           if (_error != null) {
             cuerpo.add(const SizedBox(height: 12));
@@ -378,13 +379,13 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
           if (puedeCancelar) {
             cuerpo.add(const SizedBox(height: 16));
             cuerpo.add(TextButton(
-              onPressed: _ocupado ? null : () => _hacer(() => cancelarSalidaReal(x.id), listo: 'Cancelamos la salida'),
-              child: const Text('Cancelar la salida'),
+              onPressed: _ocupado ? null : () => _hacer(() => cancelarSalidaReal(x.id), listo: tr('Cancelamos la salida')),
+              child: Text(tr('Cancelar la salida')),
             ));
           }
         }
         return Scaffold(
-          appBar: AppBar(title: const Text('Pedido de salida'), leading: BotonVolver('/inicio')),
+          appBar: AppBar(title: Text(tr('Pedido de salida')), leading: BotonVolver('/inicio')),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: cuerpo,
@@ -429,24 +430,24 @@ class _EstadoHojaOtraPersonaReal extends State<_HojaOtraPersonaReal> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('¿Quién toma el número?', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('¿Quién toma el número?'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 12),
             TextField(
               controller: _nombre,
               textCapitalization: TextCapitalization.words,
-              decoration: campo('Nombre'),
+              decoration: campo(tr('Nombre')),
               onChanged: (String _) => setState(() {}),
             ),
             const SizedBox(height: 12),
             CampoCelular(
               controlador: _celular,
-              decoracion: campo('Celular', errorText: _celular.error ? _celular.textoDeError : null),
+              decoracion: campo(tr('Celular'), errorText: _celular.error ? _celular.textoDeError : null),
               alCambiar: (String _) => setState(() {}),
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _listo ? () => widget.alMandar(_nombre.text.trim(), _celular.e164!) : null,
-              child: const Text('Mandar invitación'),
+              child: Text(tr('Mandar invitación')),
             ),
           ],
         ),
@@ -496,14 +497,14 @@ class _EstadoCuentaParaDevolver extends State<CuentaParaDevolver> {
     if (!_leida) {
       return Align(
         alignment: Alignment.centerLeft,
-        child: TextButton(onPressed: _leyendo ? null : _ver, child: const Text('Ver su cuenta')),
+        child: TextButton(onPressed: _leyendo ? null : _ver, child: Text(tr('Ver su cuenta'))),
       );
     }
     final Map<String, Object?>? c = _cuenta;
     if (c == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text('Pregúntale a ${widget.nombre} cómo quiere que le pagues.', style: t.textTheme.bodyMedium),
+        child: Text(tr('Pregúntale a {nombre} cómo quiere que le pagues.', {'nombre': widget.nombre}), style: t.textTheme.bodyMedium),
       );
     }
     return Padding(
@@ -511,9 +512,9 @@ class _EstadoCuentaParaDevolver extends State<CuentaParaDevolver> {
       child: Text(
         <String>[
           '${c['banco'] ?? ''} · ${c['tipo'] ?? ''}',
-          'Cuenta ${c['numero'] ?? ''}',
-          'A nombre de ${c['titular'] ?? ''}',
-          if ((c['documento'] ?? '') != '') 'Documento ${c['documento']}',
+          tr('Cuenta {v1}', {'v1': c['numero'] ?? ''}),
+          tr('A nombre de {v1}', {'v1': c['titular'] ?? ''}),
+          if ((c['documento'] ?? '') != '') tr('Documento {c}', {'c': c['documento']}),
         ].join('\n'),
         style: t.textTheme.bodyMedium,
       ),

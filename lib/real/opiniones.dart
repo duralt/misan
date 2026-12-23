@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
 
 import '../almacen/almacen_base.dart';
+import '../idioma.dart';
 import '../servidor/servidor.dart';
 import 'sesion_real.dart';
 
 /// Las cinco notas, con palabra y no solo carita.
-const List<String> palabrasDeNota = <String>['Muy mal', 'Mal', 'Regular', 'Bien', 'Muy bien'];
+List<String> get palabrasDeNota => <String>[tr('Muy mal'), tr('Mal'), tr('Regular'), tr('Bien'), tr('Muy bien')];
 
 /// «Muy mal» … «Muy bien» para una nota de 1 a 5.
 String palabraDeNota(int n) => n >= 1 && n <= 5 ? palabrasDeNota[n - 1] : '$n';

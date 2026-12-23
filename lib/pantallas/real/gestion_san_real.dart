@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter, TextInputFormatter;
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/conectado.dart' show hojaProximaEntrega;
 import '../../real/sanes_reales.dart';
@@ -41,7 +42,7 @@ Future<bool?> _confirmar(BuildContext context, String titulo, String texto, Stri
         title: Text(titulo),
         content: texto.isEmpty ? null : Text(texto),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
           FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(si)),
         ],
       ),
@@ -54,11 +55,11 @@ Future<void> cambiarNombreDelSanReal(BuildContext context, San san) async {
     isScrollControlled: true,
     showDragHandle: true,
     builder: (BuildContext h) => _HojaCampo(
-      titulo: 'Cambiar el nombre',
-      etiqueta: 'Nombre del san',
+      titulo: tr('Cambiar el nombre'),
+      etiqueta: tr('Nombre del san'),
       inicial: san.nombre,
       maximo: 60,
-      boton: 'Guardar',
+      boton: tr('Guardar'),
       validar: (String v) => v.trim().isNotEmpty && v.trim() != san.nombre,
     ),
   );
@@ -66,7 +67,7 @@ Future<void> cambiarNombreDelSanReal(BuildContext context, San san) async {
   _ocupado = true;
   try {
     final bool ok = await _correr(context, () => cambiarSanReal(san.id, nombre: nuevo.trim()));
-    if (ok && context.mounted) avisar(context, 'El san ahora se llama ${nuevo.trim()}.');
+    if (ok && context.mounted) avisar(context, tr('El san ahora se llama {nuevo}.', {'nuevo': nuevo.trim()}));
   } finally {
     _ocupado = false;
   }
@@ -80,11 +81,11 @@ Future<bool> corregirNombreDePersonaReal(BuildContext context, String fila, Stri
     isScrollControlled: true,
     showDragHandle: true,
     builder: (BuildContext h) => _HojaCampo(
-      titulo: 'Corregir el nombre',
-      etiqueta: 'Nombre',
+      titulo: tr('Corregir el nombre'),
+      etiqueta: tr('Nombre'),
       inicial: actual,
       maximo: 60,
-      boton: 'Guardar',
+      boton: tr('Guardar'),
       cancelar: true,
       validar: (String v) => v.trim().length >= 2 && v.trim().length <= 60,
     ),
@@ -93,7 +94,7 @@ Future<bool> corregirNombreDePersonaReal(BuildContext context, String fila, Stri
   _ocupado = true;
   try {
     final bool ok = await _correr(context, () => corregirNombreReal(fila, nuevo.trim()));
-    if (ok && context.mounted) avisar(context, 'Nombre corregido.');
+    if (ok && context.mounted) avisar(context, tr('Nombre corregido.'));
     return ok;
   } finally {
     _ocupado = false;
@@ -104,10 +105,10 @@ Future<bool> corregirNombreDePersonaReal(BuildContext context, String fila, Stri
 Future<void> borrarSanConAvisoReal(BuildContext context, San san) async {
   final int n = personasQueYaEntraron(san.id);
   final String quienes = n == 0
-      ? 'Se borra para ti. Nadie más ha entrado todavía.'
-      : 'Se borra para ti y para ${n == 1 ? 'la 1 persona que ya entró' : 'las $n personas que ya entraron'}, y se les avisa.';
+      ? tr('Se borra para ti. Nadie más ha entrado todavía.')
+      : tr('Se borra para ti y para {v1}, y se les avisa.', {'v1': n == 1 ? tr('la 1 persona que ya entró') : tr('las {n} personas que ya entraron', {'n': n})});
   final bool? si = await _confirmar(
-      context, '¿Borrar el san ${san.nombre}?', '$quienes No se puede deshacer.', 'Borrar el san');
+      context, tr('¿Borrar el san {nombre}?', {'nombre': san.nombre}), tr('{quienes} No se puede deshacer.', {'quienes': quienes}), tr('Borrar el san'));
   if (si != true || !context.mounted || _ocupado) return;
   _ocupado = true;
   final NavigatorState nav = Navigator.of(context);
@@ -115,7 +116,7 @@ Future<void> borrarSanConAvisoReal(BuildContext context, San san) async {
     final bool ok = await _correr(context, () => borrarSanReal(san.id));
     if (!ok || !context.mounted) return;
     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
-    avisar(context, 'Se borró el san ${san.nombre}.');
+    avisar(context, tr('Se borró el san {nombre}.', {'nombre': san.nombre}));
   } finally {
     _ocupado = false;
   }
@@ -125,9 +126,9 @@ Future<void> borrarSanConAvisoReal(BuildContext context, San san) async {
 Future<void> salirDeEsteSanReal(BuildContext context, San san) async {
   final bool? si = await _confirmar(
     context,
-    '¿Salir del san ${san.nombre}?',
-    'Le avisamos a ${conPunto(san.organizadora.corto)} Puedes volver a entrar con el enlace si todavía hay lugar.',
-    'Salir del san',
+    tr('¿Salir del san {nombre}?', {'nombre': san.nombre}),
+    tr('Le avisamos a {conPunto} Puedes volver a entrar con el enlace si todavía hay lugar.', {'conPunto': conPunto(san.organizadora.corto)}),
+    tr('Salir del san'),
   );
   if (si != true || !context.mounted || _ocupado) return;
   _ocupado = true;
@@ -136,7 +137,7 @@ Future<void> salirDeEsteSanReal(BuildContext context, San san) async {
     final bool ok = await _correr(context, () => salirDelSanReal(san.id));
     if (!ok || !context.mounted) return;
     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
-    avisar(context, 'Saliste del san ${san.nombre}.');
+    avisar(context, tr('Saliste del san {nombre}.', {'nombre': san.nombre}));
   } finally {
     _ocupado = false;
   }
@@ -164,9 +165,9 @@ Future<void> hojaQuitarDelSanReal(BuildContext context, San san, Miembro m, Stri
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: t.colorScheme.error, foregroundColor: t.colorScheme.onError),
               onPressed: () => cerrarUnaVez(h, true),
-              child: const Text('Quitar del san'),
+              child: Text(tr('Quitar del san')),
             ),
-            TextButton(onPressed: () => cerrarUnaVez(h, false), child: const Text('Cancelar')),
+            TextButton(onPressed: () => cerrarUnaVez(h, false), child: Text(tr('Cancelar'))),
           ],
         ),
       );
@@ -174,12 +175,12 @@ Future<void> hojaQuitarDelSanReal(BuildContext context, San san, Miembro m, Stri
   );
   if (quitar != true || !context.mounted) return;
   final bool? si = await _confirmar(
-      context, '¿Quitar a ${m.corto} del san ${san.nombre}?', 'Se le avisa.', 'Quitar a ${m.corto}');
+      context, tr('¿Quitar a {corto} del san {nombre}?', {'corto': m.corto, 'nombre': san.nombre}), tr('Se le avisa.'), tr('Quitar a {corto}', {'corto': m.corto}));
   if (si != true || !context.mounted || _ocupado) return;
   _ocupado = true;
   try {
     final bool ok = await _correr(context, () => quitarMiembroReal(fila));
-    if (ok && context.mounted) avisar(context, conPunto('Quitaste a ${m.corto}'));
+    if (ok && context.mounted) avisar(context, conPunto(tr('Quitaste a {corto}', {'corto': m.corto})));
   } finally {
     _ocupado = false;
   }
@@ -244,7 +245,7 @@ class _EstadoHojaCampo extends State<_HojaCampo> {
             onPressed: widget.validar(_c.text) ? () => cerrarUnaVez(context, _c.text) : null,
             child: Text(widget.boton),
           ),
-          if (widget.cancelar) TextButton(onPressed: () => cerrarUnaVez(context), child: const Text('Cancelar')),
+          if (widget.cancelar) TextButton(onPressed: () => cerrarUnaVez(context), child: Text(tr('Cancelar'))),
         ],
       ),
     );

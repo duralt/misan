@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart' show dineroDe, fechaCorta, hoy, monedaDe, sanPorId;
+import '../../idioma.dart';
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../tema.dart';
@@ -104,8 +105,8 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         comprobante: rutaEnviada == null
             ? null
             : TextButton(
-                onPressed: () => verComprobanteReal(context, nombre: quien.isEmpty ? '' : 'a $quien', ruta: rutaEnviada),
-                child: const Text('Ver comprobante'),
+                onPressed: () => verComprobanteReal(context, nombre: quien.isEmpty ? '' : tr('a {quien}', {'quien': quien}), ruta: rutaEnviada),
+                child: Text(tr('Ver comprobante')),
               ),
         elegida: elegida == claveCuota(c),
         alElegir: () => setState(() => _elegida = claveCuota(c)),
@@ -134,7 +135,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         san: sanPorId(c.sanId)?.nombre ?? '',
         aQuien: '',
         monto: montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId)) ?? '',
-        encimaDelMonto: montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId)) == null ? null : 'Te llegan',
+        encimaDelMonto: montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId)) == null ? null : tr('Te llegan'),
         estado: EstadoEnTabla.cobras,
       );
     }
@@ -174,12 +175,12 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
           fecha: null,
           fechaTexto: textoRangoDeAntes(grupo),
           san: sanPorId(sanId)?.nombre ?? '',
-          aQuien: '${grupo.length} cuotas',
+          aQuien: tr('{grupo} cuotas', {'grupo': grupo.length}),
           monto: dineroDe(sanId, totalDe(grupo)),
           estado: EstadoEnTabla.antesDeMisan,
           comprobante: TextButton(
             onPressed: () => setState(() => abierto ? _abiertos.remove(sanId) : _abiertos.add(sanId)),
-            child: Text(abierto ? 'Ocultar' : 'Ver las ${grupo.length}'),
+            child: Text(abierto ? tr('Ocultar') : tr('Ver las {grupo}', {'grupo': grupo.length})),
           ),
         ));
         if (abierto) {
@@ -195,14 +196,14 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _EncabezadoTabla(anchoMonto: anchoMonto),
-        _Seccion(titulo: 'Para ahora'),
+        _Seccion(titulo: tr('Para ahora')),
         if (ahora.isEmpty && widget.otras.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('Nada por ahora', style: t.textTheme.titleMedium),
+                Text(tr('Nada por ahora'), style: t.textTheme.titleMedium),
                 const SizedBox(height: 2),
                 Text(textoPagosLuego, style: t.textTheme.bodyMedium!.copyWith(color: k.tintaSuave)),
               ],
@@ -212,16 +213,16 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         if (widget.otras.isNotEmpty)
           Grupo(margen: const EdgeInsets.only(top: 12), borde: true, sangria: 72, hijos: widget.otras),
         if (adelante.isNotEmpty) ...<Widget>[
-          _Seccion(titulo: 'Más adelante', nota: linea),
+          _Seccion(titulo: tr('Más adelante'), nota: linea),
           for (final ({CuotaReal cuota, bool cobro}) x in adelante) filaAdelante(x),
         ],
         if (pagados.isNotEmpty) ...<Widget>[
-          _Seccion(titulo: 'Ya pagados'),
+          _Seccion(titulo: tr('Ya pagados')),
           ...filasPagadas(),
           if (pagados.length > _limite)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(onPressed: () => setState(() => _limite += 20), child: const Text('Ver más')),
+              child: TextButton(onPressed: () => setState(() => _limite += 20), child: Text(tr('Ver más'))),
             ),
         ],
       ],
@@ -240,7 +241,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('Nada por ahora', style: t.textTheme.titleMedium),
+                Text(tr('Nada por ahora'), style: t.textTheme.titleMedium),
                 const SizedBox(height: 2),
                 Text(textoPagosLuego, style: t.textTheme.bodyMedium!.copyWith(color: k.tintaSuave)),
               ],
@@ -258,9 +259,9 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Semantics(header: true, child: Text('Pagos', style: estiloTitulo(52, altura: 1.1, color: k.tinta))),
+                  Semantics(header: true, child: Text(tr('Pagos'), style: estiloTitulo(52, altura: 1.1, color: k.tinta))),
                   const SizedBox(height: 4),
-                  Text('Tus cuotas y lo que falta confirmar',
+                  Text(tr('Tus cuotas y lo que falta confirmar'),
                       style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
                 ],
               ),
@@ -358,13 +359,13 @@ double anchoDeLaColumnaMonto(BuildContext context, Iterable<String> montos, {boo
     return w;
   }
 
-  double m = medir('MONTO', _rotulo(context));
+  double m = medir(tr('MONTO'), _rotulo(context));
   for (final String t in montos) {
     final double w = medir(t, _estiloCifra(context));
     if (w > m) m = w;
   }
   if (conEncima) {
-    final double w = medir('Te llegan', _estiloEncima(context));
+    final double w = medir(tr('Te llegan'), _estiloEncima(context));
     if (w > m) m = w;
   }
   // Un poco de holgura por el redondeo del trazado.
@@ -386,7 +387,7 @@ class _EncabezadoTabla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const List<String> rotulos = <String>['FECHA', 'SAN', '¿A QUIÉN?', 'MONTO', 'ESTADO', 'COMPROBANTE'];
+    final List<String> rotulos = <String>[tr('FECHA'), 'SAN', tr('¿A QUIÉN?'), tr('MONTO'), tr('ESTADO'), tr('COMPROBANTE')];
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.col.tinta, width: 2))),
@@ -495,13 +496,13 @@ class FilaTablaPago extends StatelessWidget {
     final EstadoEnTabla? e = estado;
     if (e == null) return ExcludeSemantics(child: Text('—', style: TextStyle(color: k.tintaSuave)));
     final (String texto, Color color, IconData? icono) = switch (e) {
-      EstadoEnTabla.atrasada => ('Atrasada', k.error, Icons.schedule_rounded),
-      EstadoEnTabla.deAntesDeMisan => ('De antes de MiSan', k.error, Icons.schedule_rounded),
-      EstadoEnTabla.pendiente => ('Pendiente', k.pendiente, null),
-      EstadoEnTabla.porConfirmar => ('Por confirmar', k.pendiente, null),
-      EstadoEnTabla.confirmado => ('Confirmado', k.tinta, Icons.check_rounded),
+      EstadoEnTabla.atrasada => (tr('Atrasada'), k.error, Icons.schedule_rounded),
+      EstadoEnTabla.deAntesDeMisan => (tr('De antes de MiSan'), k.error, Icons.schedule_rounded),
+      EstadoEnTabla.pendiente => (tr('Pendiente'), k.pendiente, null),
+      EstadoEnTabla.porConfirmar => (tr('Por confirmar'), k.pendiente, null),
+      EstadoEnTabla.confirmado => (tr('Confirmado'), k.tinta, Icons.check_rounded),
       EstadoEnTabla.antesDeMisan => (textoPagadoAntes, k.tinta, Icons.check_rounded),
-      EstadoEnTabla.cobras => ('No pagas, cobras.', k.tinta, null),
+      EstadoEnTabla.cobras => (tr('No pagas, cobras.'), k.tinta, null),
     };
     return Row(
       children: <Widget>[

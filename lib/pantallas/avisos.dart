@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
@@ -15,11 +16,11 @@ class PantallaAvisos extends StatefulWidget {
 }
 
 class _EstadoPantallaAvisos extends State<PantallaAvisos> {
-  static const List<String> _tipos = <String>[
-    'Cuando confirman tu pago',
-    'Cuando alguien te envía una cuota',
-    'Cuando alguien se atrasa',
-    'Un día antes de que venza tu cuota',
+  static List<String> get _tipos => <String>[
+    tr('Cuando confirman tu pago'),
+    tr('Cuando alguien te envía una cuota'),
+    tr('Cuando alguien se atrasa'),
+    tr('Un día antes de que venza tu cuota'),
   ];
 
   late final TextEditingController _correo;
@@ -38,7 +39,7 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
 
   String? _validarCorreo(String? v) {
     final String d = (v ?? '').trim();
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(d)) return 'Escribe un correo válido';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(d)) return tr('Escribe un correo válido');
     return null;
   }
 
@@ -55,7 +56,7 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Avisos a ti'),
+        title: Text(tr('Avisos a ti')),
         leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
@@ -88,7 +89,7 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
                     child: TextFormField(
                       controller: _correo,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: campo('Correo'),
+                      decoration: campo(tr('Correo')),
                       validator: _validarCorreo,
                       onChanged: estado.ponerCorreo,
                     ),
@@ -103,12 +104,12 @@ class _EstadoPantallaAvisos extends State<PantallaAvisos> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    'Sin ningún canal no te enteras cuando confirman tus pagos.',
+                    tr('Sin ningún canal no te enteras cuando confirman tus pagos.'),
                     style: t.textTheme.bodyMedium!.copyWith(color: context.col.pendiente),
                   ),
                 ),
               Grupo(
-                titulo: '¿Qué te avisamos?',
+                titulo: tr('¿Qué te avisamos?'),
                 hijos: <Widget>[
                   for (int i = 0; i < _tipos.length; i++)
                     // «Cuando alguien se atrasa» solo tiene sentido si organizas algún san.

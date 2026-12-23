@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart' show sanesDelServidor;
+import '../idioma.dart';
 import '../main.dart' show ColumnaCentrada, MisanApp, anchoMaximoApp, rutaVisible;
 import '../real/sanes_reales.dart';
 import '../real/persona_real.dart';
@@ -197,7 +198,7 @@ class RielEscritorio extends StatelessWidget {
         child: Semantics(
           container: true,
           explicitChildNodes: true,
-          label: 'Principal',
+          label: tr('Principal'),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 26, 18, 22),
             child: ListenableBuilder(
@@ -216,7 +217,7 @@ class RielEscritorio extends StatelessWidget {
                       child: Semantics(
                         container: true,
                         button: true,
-                        label: 'MiSan, inicio',
+                        label: tr('MiSan, inicio'),
                         excludeSemantics: true,
                         child: InkWell(
                           onTap: () => irAPestana(0),
@@ -255,7 +256,7 @@ class RielEscritorio extends StatelessWidget {
                       ),
                       onPressed: () => _abrir('/nuevo'),
                       icon: const Icon(Icons.add_rounded, size: 20),
-                      label: const Text('Nuevo san'),
+                      label: Text(tr('Nuevo san')),
                     ),
                     const SizedBox(height: 6),
                     TextButton.icon(
@@ -265,7 +266,7 @@ class RielEscritorio extends StatelessWidget {
                       ),
                       onPressed: () => _abrir('/unirme'),
                       icon: IconoMS(IconoMiSan.invitacion, tam: 18, color: texto.withValues(alpha: 0.78)),
-                      label: const Text('Unirme con un código'),
+                      label: Text(tr('Unirme con un código')),
                     ),
                     const Spacer(),
                     _Persona(persona: sanesReales.persona, texto: texto, alTocar: () => irAPestana(3)),
@@ -370,7 +371,7 @@ class _Persona extends StatelessWidget {
     if (p == null) return const SizedBox.shrink();
     final ColoresMiSan k = paletaMarca.claro!;
     final int n = sanesDelServidor.length;
-    final String sanes = n == 0 ? 'Todavía en ningún san' : (n == 1 ? '1 san' : '$n sanes');
+    final String sanes = n == 0 ? tr('Todavía en ningún san') : (n == 1 ? tr('1 san') : tr('{n} sanes', {'n': n}));
     return DecoratedBox(
       decoration: BoxDecoration(border: Border(top: BorderSide(color: texto.withValues(alpha: 0.14)))),
       child: Padding(

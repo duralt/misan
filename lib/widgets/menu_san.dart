@@ -1,4 +1,5 @@
 import '../archivos/descarga.dart';
+import '../idioma.dart';
 import '../real/conectado.dart';
 import '../servidor/modo.dart';
 import 'package:flutter/material.dart';
@@ -35,7 +36,7 @@ bool _yaAnda(San san) => entregaVencida(entregasDe(san), sinTerminar.hoy) >= 0;
 /// Hoja «Guardar como plantilla»: el resumen y el botón «Guardar plantilla».
 void hojaGuardarPlantilla(BuildContext context, San san) {
   if (!puedeOrganizar(san)) {
-    avisar(context, 'Esto lo hace quien organiza este san.');
+    avisar(context, tr('Esto lo hace quien organiza este san.'));
     return;
   }
   final PlantillaSan p = plantillaDe(san);
@@ -53,7 +54,7 @@ void hojaGuardarPlantilla(BuildContext context, San san) {
           children: <Widget>[
             Semantics(
               header: true,
-              child: Text('Guardar como plantilla', style: t.textTheme.titleLarge),
+              child: Text(tr('Guardar como plantilla'), style: t.textTheme.titleLarge),
             ),
             const SizedBox(height: 8),
             Text(p.resumen, style: t.textTheme.bodyLarge),
@@ -62,9 +63,9 @@ void hojaGuardarPlantilla(BuildContext context, San san) {
               onPressed: () {
                 estado.guardarPlantilla(san);
                 if (!cerrarUnaVez(hoja)) return;
-                avisar(context, 'Plantilla guardada. La usas en Nuevo san → Desde una plantilla.');
+                avisar(context, tr('Plantilla guardada. La usas en Nuevo san → Desde una plantilla.'));
               },
-              child: const Text('Guardar plantilla'),
+              child: Text(tr('Guardar plantilla')),
             ),
           ],
         ),
@@ -76,7 +77,7 @@ void hojaGuardarPlantilla(BuildContext context, San san) {
 /// Descarga el san como .xlsx y avisa.
 void exportarSan(BuildContext context, San san) {
   if (!puedeOrganizar(san)) {
-    avisar(context, 'Esto lo hace quien organiza este san.');
+    avisar(context, tr('Esto lo hace quien organiza este san.'));
     return;
   }
   final String nombre = '${san.nombre}.xlsx';
@@ -128,7 +129,7 @@ void elegirEnMenuSan(BuildContext context, San san, String v) {
               context,
               '/estado',
               arguments: ArgumentosEstado(sanId: san.id),
-              mensaje: 'Preparando tu estado de cuenta…',
+              mensaje: tr('Preparando tu estado de cuenta…'),
               duracion: const Duration(milliseconds: 1200),
             );
             break;
@@ -169,24 +170,24 @@ class MenuSan extends StatelessWidget {
     final bool admin = puedeOrganizar(san);
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert_rounded),
-      tooltip: 'Más opciones',
+      tooltip: tr('Más opciones'),
       onSelected: (String v) => elegirEnMenuSan(context, san, v),
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
         if (_tieneEstado(san))
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             value: 'estado',
-            child: Text('Estado de cuenta (PDF)'),
+            child: Text(tr('Estado de cuenta (PDF)')),
           ),
         // En el modo real, el cuadre solo con el san andando (antes no hay nada que cuadrar).
         if (menuSanConCuadre(san) && !sinAtajos)
           PopupMenuItem<String>(
             value: 'cuadre',
-            child: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
+            child: Text(admin ? tr('Cuadre del san') : tr('Mi cuadre')),
           ),
         if (!admin && (modoReal ? sanesReales.estadoDe[san.id] == 'activo' : _yaAnda(san)))
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             value: 'salir',
-            child: Text('Pedir salir del san'),
+            child: Text(tr('Pedir salir del san')),
           ),
         if (!modoReal && ofreceDividir(contextoDeSan(san)))
           PopupMenuItem<String>(
@@ -197,11 +198,11 @@ class MenuSan extends StatelessWidget {
           PopupMenuItem<String>(value: 'dividir', child: Text(etiquetaDeDividirReal(san))),
         // Real: cualquier miembro exporta lo que ya ve (quien organiza, también los celulares).
         if (menuSanConExcel(san) && !sinAtajos)
-          const PopupMenuItem<String>(value: 'excel', child: Text('Descargar Excel completo del san')),
+          PopupMenuItem<String>(value: 'excel', child: Text(tr('Descargar Excel completo del san'))),
         if (modoReal && formasDeCobro.disponible == true && (formasDeCobro.de(san.id)?.puedoCambiar ?? false))
-          const PopupMenuItem<String>(value: 'formaCobro', child: Text('¿Cómo cobro en este san?')),
+          PopupMenuItem<String>(value: 'formaCobro', child: Text(tr('¿Cómo cobro en este san?'))),
         if (modoReal && puedoOfrecerCambio(san))
-          const PopupMenuItem<String>(value: 'cambiarTurno', child: Text('Cambiar de turno')),
+          PopupMenuItem<String>(value: 'cambiarTurno', child: Text(tr('Cambiar de turno'))),
         // En formación se edita todo en «Editar el san»; ya empezado solo queda el nombre.
         if (modoReal && admin && sanesReales.estadoDe[san.id] == 'formando')
           PopupMenuItem<String>(
@@ -210,37 +211,37 @@ class MenuSan extends StatelessWidget {
               spacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                const Text('Editar el san'),
+                Text(tr('Editar el san')),
                 if (etiquetaNuevoVisible(hoy)) const EtiquetaNuevo(),
               ],
             ),
           ),
         if (modoReal && admin && sanesReales.estadoDe[san.id] != 'formando')
-          const PopupMenuItem<String>(value: 'nombre', child: Text('Cambiar el nombre')),
+          PopupMenuItem<String>(value: 'nombre', child: Text(tr('Cambiar el nombre'))),
         if (modoReal && !admin && sanesReales.estadoDe[san.id] == 'formando')
-          const PopupMenuItem<String>(value: 'salirFormando', child: Text('Salir de este san')),
+          PopupMenuItem<String>(value: 'salirFormando', child: Text(tr('Salir de este san'))),
         if (admin) ...<PopupMenuEntry<String>>[
           if (entradaVisible('menuGuardarPlantilla'))
-            const PopupMenuItem<String>(
+            PopupMenuItem<String>(
               value: 'plantilla',
-              child: Text('Guardar como plantilla'),
+              child: Text(tr('Guardar como plantilla')),
             ),
           if (!modoReal && entradaVisible('menuExportarExcel'))
-            const PopupMenuItem<String>(
+            PopupMenuItem<String>(
               value: 'excel',
-              child: TextoConPlus('Exportar a Excel'),
+              child: TextoConPlus(tr('Exportar a Excel')),
             ),
           if (entradaVisible('menuProximoSan'))
-            const PopupMenuItem<String>(
+            PopupMenuItem<String>(
               value: 'proximo',
-              child: Text('Preparar el próximo san'),
+              child: Text(tr('Preparar el próximo san')),
             ),
         ],
-        if (modoReal) const PopupMenuItem<String>(value: 'reportar', child: Text('Reportar un problema')),
+        if (modoReal) PopupMenuItem<String>(value: 'reportar', child: Text(tr('Reportar un problema'))),
         if (modoReal && admin && sanesReales.estadoDe[san.id] == 'formando')
           PopupMenuItem<String>(
             value: 'borrar',
-            child: Text('Borrar este san', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            child: Text(tr('Borrar este san'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
       ],
     );

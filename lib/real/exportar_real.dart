@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../excel.dart' show fechaDMA;
+import '../idioma.dart';
 import '../tema.dart';
 import '../xlsx/escribir_xlsx.dart';
 import '../pantallas/real/pagos_real.dart' show fechaIdReal;
@@ -24,20 +25,20 @@ String _dia(DateTime d) => fechaDMA(d);
 
 /// Cómo va una cuota, en palabras.
 String estadoDeCuotaTexto(CuotaReal c) {
-  if (c.debe <= 0) return 'No paga';
-  if (c.confirmado >= c.debe) return sanesReales.libro.pagadoAntesDeMisan(c.fechaId, c.miembroId) ? textoPagadoAntes : 'Confirmado';
-  if (c.confirmado + c.enviado >= c.debe) return 'Enviado, por confirmar';
-  if (c.confirmado + c.enviado > 0) return 'Parcial';
-  return 'Falta';
+  if (c.debe <= 0) return tr('No paga');
+  if (c.confirmado >= c.debe) return sanesReales.libro.pagadoAntesDeMisan(c.fechaId, c.miembroId) ? textoPagadoAntes : tr('Confirmado');
+  if (c.confirmado + c.enviado >= c.debe) return tr('Enviado, por confirmar');
+  if (c.confirmado + c.enviado > 0) return tr('Parcial');
+  return tr('Falta');
 }
 
 /// Cómo va una cuota en la tabla de cuadre: «Pagó», «Por confirmar», «Parcial», «Falta» o vacío si ese día no paga.
 String celdaDeCuadre(CuotaReal c) {
   if (c.debe <= 0) return '';
-  if (c.confirmado >= c.debe) return sanesReales.libro.pagadoAntesDeMisan(c.fechaId, c.miembroId) ? textoPagadoAntes : 'Pagó';
-  if (c.confirmado + c.enviado >= c.debe) return 'Por confirmar';
-  if (c.confirmado + c.enviado > 0) return 'Parcial';
-  return 'Falta';
+  if (c.confirmado >= c.debe) return sanesReales.libro.pagadoAntesDeMisan(c.fechaId, c.miembroId) ? textoPagadoAntes : tr('Pagó');
+  if (c.confirmado + c.enviado >= c.debe) return tr('Por confirmar');
+  if (c.confirmado + c.enviado > 0) return tr('Parcial');
+  return tr('Falta');
 }
 
 /// La tabla «Cuadre»: una fila por persona, una columna por fecha, y al final lo pagado y lo que le falta.
@@ -56,12 +57,12 @@ List<List<String>> cuadreDeSanReal(San san, int n) {
     }
   }
   final List<List<String>> r = <List<String>>[
-    <String>['Cuadre'],
+    <String>[tr('Cuadre')],
     <String>[
-      'Persona',
+      tr('Persona'),
       for (int i = 0; i < n; i++) _dia(fechas[i]),
-      conMoneda('Pagado', san.moneda),
-      conMoneda('Le falta', san.moneda),
+      conMoneda(tr('Pagado'), san.moneda),
+      conMoneda(tr('Le falta'), san.moneda),
     ],
   ];
   final List<int> porFecha = List<int>.filled(n, 0);
@@ -92,7 +93,7 @@ List<List<String>> cuadreDeSanReal(San san, int n) {
     r.add(<String>[nombres[m]!, ...celdas, celdaNumerica(pagado), celdaNumerica(falta)]);
   }
   r.add(<String>[
-    'Total pagado por fecha',
+    tr('Total pagado por fecha'),
     for (int i = 0; i < n; i++) celdaNumerica(porFecha[i]),
     celdaNumerica(pagadoTotal),
     celdaNumerica(faltaTotal),
@@ -108,13 +109,13 @@ List<List<String>> filasDeSanReal(San san) {
   final int n = fechas.length < cobros.length ? fechas.length : cobros.length;
   final List<List<String>> r = <List<String>>[
     <String>['MiSan', san.nombre],
-    <String>[conMoneda('Cuota por número', san.moneda), celdaNumerica(san.valorNumero)],
-    <String>['Fechas', '$n'],
+    <String>[conMoneda(tr('Cuota por número'), san.moneda), celdaNumerica(san.valorNumero)],
+    <String>[tr('Fechas'), '$n'],
     <String>[],
     ...cuadreDeSanReal(san, n),
     <String>[],
-    <String>['Fechas de cobro'],
-    <String>['Fecha', 'Cobra', 'Números', conMoneda('Cobra en total', san.moneda)],
+    <String>[tr('Fechas de cobro')],
+    <String>[tr('Fecha'), tr('Cobra'), tr('Números'), conMoneda(tr('Cobra en total'), san.moneda)],
   ];
   int totalCobra = 0;
   int totalUnidades = 0;
@@ -125,22 +126,22 @@ List<List<String>> filasDeSanReal(San san) {
     totalCobra += cobra;
     r.add(<String>[
       _dia(fechas[i]),
-      cobros[i].map((Cobro c) => c.miembro.nombre).join(' y '),
+      cobros[i].map((Cobro c) => c.miembro.nombre).join(tr(' y ')),
       _cantidad(unidades, san.escala),
       celdaNumerica(cobra),
     ]);
   }
-  r.add(<String>['Total', '', _cantidad(totalUnidades, san.escala), celdaNumerica(totalCobra)]);
+  r.add(<String>[tr('Total'), '', _cantidad(totalUnidades, san.escala), celdaNumerica(totalCobra)]);
   r
     ..add(<String>[])
-    ..add(<String>['Pagos por fecha'])
+    ..add(<String>[tr('Pagos por fecha')])
     ..add(<String>[
-      'Fecha',
-      'Persona',
-      conMoneda('Debe', san.moneda),
-      conMoneda('Confirmado', san.moneda),
-      conMoneda('Enviado', san.moneda),
-      'Estado',
+      tr('Fecha'),
+      tr('Persona'),
+      conMoneda(tr('Debe'), san.moneda),
+      conMoneda(tr('Confirmado'), san.moneda),
+      conMoneda(tr('Enviado'), san.moneda),
+      tr('Estado'),
     ]);
   int debe = 0;
   int confirmado = 0;
@@ -156,11 +157,11 @@ List<List<String>> filasDeSanReal(San san) {
       r.add(<String>[_dia(fechas[i]), c.nombre, celdaNumerica(c.debe), celdaNumerica(c.confirmado), celdaNumerica(c.enviado), estadoDeCuotaTexto(c)]);
     }
   }
-  r.add(<String>['Total', '', celdaNumerica(debe), celdaNumerica(confirmado), celdaNumerica(enviado), '']);
+  r.add(<String>[tr('Total'), '', celdaNumerica(debe), celdaNumerica(confirmado), celdaNumerica(enviado), '']);
   r
     ..add(<String>[])
-    ..add(<String>['Personas'])
-    ..add(<String>['Nombre', 'Números', if (organiza) 'Teléfono']);
+    ..add(<String>[tr('Personas')])
+    ..add(<String>[tr('Nombre'), tr('Números'), if (organiza) tr('Teléfono')]);
   for (final Participacion p in san.participaciones) {
     r.add(<String>[
       p.miembro.nombre,

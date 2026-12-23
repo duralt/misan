@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../idioma.dart';
 import '../../real/celular_propio.dart';
 import '../../real/persona_real.dart';
 import '../../real/textos_legales.dart' show versionDeTerminos;
@@ -134,9 +135,9 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
       paso: 1,
       progreso: false,
       conVolver: _cambiando,
-      titulo: 'Tus datos',
-      detalle: 'Así te van a ver quienes organizan un san contigo.',
-      boton: _cambiando ? 'Guardar' : 'Continuar',
+      titulo: tr('Tus datos'),
+      detalle: tr('Así te van a ver quienes organizan un san contigo.'),
+      boton: _cambiando ? tr('Guardar') : tr('Continuar'),
       alBoton: _valido && !_guardando ? _guardar : null,
       ocupado: _guardando,
       hijos: <Widget>[
@@ -144,7 +145,7 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
           controller: _nombre,
           textCapitalization: TextCapitalization.words,
           autofillHints: const <String>[AutofillHints.givenName],
-          decoration: campoRegistro(context, 'Nombre'),
+          decoration: campoRegistro(context, tr('Nombre')),
           textInputAction: TextInputAction.next,
           onChanged: (String v) {
             if (!_cambiando) borradorDatos.nombre = v;
@@ -156,7 +157,7 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
           controller: _apellido,
           textCapitalization: TextCapitalization.words,
           autofillHints: const <String>[AutofillHints.familyName],
-          decoration: campoRegistro(context, 'Apellido'),
+          decoration: campoRegistro(context, tr('Apellido')),
           textInputAction: TextInputAction.done,
           onSubmitted: (String _) => _guardar(),
           onChanged: (String v) {
@@ -168,7 +169,7 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
           const SizedBox(height: 16),
           CampoCelular(
             controlador: _celular,
-            decoracion: campoRegistro(context, 'Tu celular personal', error: _celular.malo),
+            decoracion: campoRegistro(context, tr('Tu celular personal'), error: _celular.malo),
             alCambiar: (String _) => setState(() => _error = null),
           ),
           if (_celular.malo)
@@ -176,7 +177,7 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
           else
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('El que usas con WhatsApp. Con él te encuentran quienes te invitan.',
+              child: Text(tr('El que usas con WhatsApp. Con él te encuentran quienes te invitan.'),
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall!
@@ -189,24 +190,24 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Semantics(
-                label: 'Acepto los términos de uso y el aviso de privacidad',
+                label: tr('Acepto los términos de uso y el aviso de privacidad'),
                 child: Checkbox(value: _acepto, onChanged: (bool? v) => setState(() => _acepto = v ?? false)),
               ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text.rich(TextSpan(
-                    text: 'Acepto los ',
+                    text: tr('Acepto los '),
                     style: Theme.of(context).textTheme.bodyMedium,
                     children: <InlineSpan>[
                       TextSpan(
-                        text: 'términos de uso',
+                        text: tr('términos de uso'),
                         recognizer: _verTerminos,
                         style: TextStyle(decoration: TextDecoration.underline, color: Theme.of(context).colorScheme.primary),
                       ),
-                      const TextSpan(text: ' y el '),
+                      TextSpan(text: tr(' y el ')),
                       TextSpan(
-                        text: 'aviso de privacidad',
+                        text: tr('aviso de privacidad'),
                         recognizer: _verPrivacidad,
                         style: TextStyle(decoration: TextDecoration.underline, color: Theme.of(context).colorScheme.primary),
                       ),
@@ -217,11 +218,11 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
             ],
           ),
           if (!_acepto)
-            Text('Marca la casilla para seguir.',
+            Text(tr('Marca la casilla para seguir.'),
                 style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],
         if (_nombre.text.trim().length > 60 || _apellido.text.trim().length > 60)
-          const ErrorConIcono('Escribe máximo 60 letras en el nombre y en el apellido.'),
+          ErrorConIcono(tr('Escribe máximo 60 letras en el nombre y en el apellido.')),
         if (_error != null) ErrorConIcono(_error!),
       ],
     );

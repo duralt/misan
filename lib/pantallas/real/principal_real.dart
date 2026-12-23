@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../calculadora.dart' show DatosCalculadora;
 import '../../datos.dart' show Moneda, San, fechaLarga, hoy, puedeOrganizar, sanPorId, sanesDelServidor, sumaDeMonedas;
+import '../../idioma.dart';
 import '../../real/pagos_reales.dart' show CuotaReal, PagoReal;
 import '../../real/acciones_reales.dart' show InvitacionReal, verInvitacionReal;
 import '../../real/admin_real.dart';
@@ -53,15 +54,15 @@ import '../../widgets/tarjeta_san.dart' show TarjetaSan, sanVivo, textoDeEstadoS
 import '../../widgets/cerrar_hoja.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
-const String textoPagosLuego = 'Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.';
+String get textoPagosLuego => tr('Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.');
 
 /// El estado para la línea del rol: «se está armando», «en marcha»…
 String textoDeEstadoEnLinea(String estado) {
   switch (estado) {
     case 'formando':
-      return 'se está armando';
+      return tr('se está armando');
     case 'activo':
-      return 'en marcha';
+      return tr('en marcha');
     default:
       return textoDeEstadoSan(estado).toLowerCase();
   }
@@ -185,7 +186,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
       if (!mando) {
         opiniones.guardarAhoraNo(DateTime.now());
       } else if (mounted) {
-        avisar(context, 'Gracias por tu opinión.');
+        avisar(context, tr('Gracias por tu opinión.'));
       }
     } on ErrorDeServidor {
       // Preguntar es un extra: si falla, no se le dice nada.
@@ -282,14 +283,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
   String get _resumenSanes {
     final int n = _sanes.length;
     if (_persona == null) return '';
-    if (n == 0) return 'Todavía en ningún san';
-    return n == 1 ? '1 san' : '$n sanes';
+    if (n == 0) return tr('Todavía en ningún san');
+    return n == 1 ? tr('1 san') : tr('{n} sanes', {'n': n});
   }
 
   /// Lo de debajo de la banda: cargando, el error con «Reintentar», o la lista.
   Widget _cuerpo(List<Widget> Function() hijos) {
     if (_cargando) {
-      return const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'));
+      return Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando')));
     }
     if (_error != null) {
       return ListView(
@@ -299,7 +300,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton(onPressed: _cargar, child: const Text('Reintentar')),
+            child: FilledButton(onPressed: _cargar, child: Text(tr('Reintentar'))),
           ),
         ],
       );
@@ -321,22 +322,22 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     return <Widget>[
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.ronda),
-        titulo: 'Empezar un san nuevo',
-        subtitulo: 'Te pregunto lo necesario, paso a paso',
+        titulo: tr('Empezar un san nuevo'),
+        subtitulo: tr('Te pregunto lo necesario, paso a paso'),
         flecha: true,
         alTocar: () => ir('/nuevo'),
       ),
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.libreta),
-        titulo: 'Pasar un san que ya empezó',
-        subtitulo: 'Libreta, Excel o WhatsApp',
+        titulo: tr('Pasar un san que ya empezó'),
+        subtitulo: tr('Libreta, Excel o WhatsApp'),
         flecha: true,
         alTocar: () => ir('/nuevo', argumentoPasarSan),
       ),
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.invitacion),
-        titulo: 'Unirme con un código',
-        subtitulo: 'Si te mandaron una invitación',
+        titulo: tr('Unirme con un código'),
+        subtitulo: tr('Si te mandaron una invitación'),
         flecha: true,
         alTocar: () => ir('/unirme'),
       ),
@@ -362,7 +363,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
   Widget _botonUnirme(BuildContext context) => OutlinedButton.icon(
         onPressed: () => Navigator.of(context).pushNamed('/unirme'),
         icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.secundario),
-        label: const Text('Unirme con un código'),
+        label: Text(tr('Unirme con un código')),
       );
 
   Widget _acciones(BuildContext context) {
@@ -372,12 +373,12 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
       children: <Widget>[
         IconButton(
           icon: Icon(Icons.add_rounded, color: k.sobreBanda),
-          tooltip: 'Nuevo san',
+          tooltip: tr('Nuevo san'),
           onPressed: () => _hojaNuevo(context),
         ),
         IconButton(
           icon: Icon(Icons.calculate_outlined, color: k.sobreBanda),
-          tooltip: 'Calculadora',
+          tooltip: tr('Calculadora'),
           onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
         ),
         _botonAvisos(context, k.sobreBanda),
@@ -389,11 +390,11 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
   Widget _botonAvisos(BuildContext context, Color color) {
     final ColoresMiSan k = context.col;
     return Semantics(
-      label: avisosReales.sinLeer > 0 ? 'Avisos, ${avisosReales.sinLeer} sin leer' : 'Avisos',
+      label: avisosReales.sinLeer > 0 ? tr('Avisos, {sinLeer} sin leer', {'sinLeer': avisosReales.sinLeer}) : tr('Avisos'),
       button: true,
       excludeSemantics: true,
       child: Tooltip(
-        message: 'Avisos',
+        message: tr('Avisos'),
         child: InkWell(
           // Al volver de los avisos se repinta (el punto ya no está).
           onTap: () => Navigator.of(context).pushNamed('/avisos').then<void>((Object? _) {
@@ -499,7 +500,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         for (final Widget f in otras) Grupo(margen: EdgeInsets.zero, borde: true, hijos: <Widget>[f]),
         if (fichas.isEmpty && otras.isEmpty)
           Grupo(margen: EdgeInsets.zero, borde: true, hijos: <Widget>[
-            _filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego),
+            _filaVacia(IconoMiSan.verificado, tr('Nada por ahora'), textoPagosLuego),
           ]),
       ];
       return <Widget>[
@@ -515,7 +516,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                   const SizedBox(height: 4),
                   Semantics(
                     header: true,
-                    child: Text('Hola, ${_persona?.nombre ?? ''}',
+                    child: Text(tr('Hola, {v1}', {'v1': _persona?.nombre ?? ''}),
                         style: estiloTitulo(52, altura: 1.1, color: k.tinta)),
                   ),
                 ],
@@ -525,7 +526,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
               icon: const Icon(Icons.calculate_outlined),
-              label: const Text('Calculadora'),
+              label: Text(tr('Calculadora')),
             ),
             const SizedBox(width: 12),
             DecoratedBox(
@@ -538,7 +539,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
             ),
           ],
         ),
-        _tituloSeccion(context, 'Te toca'),
+        _tituloSeccion(context, tr('Te toca')),
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints cs) {
             if (organizar.isEmpty) return _rejilla(tarjetas, cs.maxWidth, cs.maxWidth >= 900 ? 3 : 2);
@@ -564,14 +565,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         ),
         _tituloSeccion(
           context,
-          'Tus sanes',
+          tr('Tus sanes'),
           accion: _sanes.isEmpty
               ? null
               : TextButton.icon(
                   onPressed: () => irAPestana(1),
                   iconAlignment: IconAlignment.end,
                   icon: const Icon(Icons.chevron_right_rounded),
-                  label: const Text('Sanes'),
+                  label: Text(tr('Sanes')),
                 ),
         ),
         if (_sanes.isEmpty)
@@ -629,7 +630,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
           padding: const EdgeInsets.fromLTRB(20, 18, 16, 12),
           child: Semantics(
             header: true,
-            child: Text('Empieza tu primer san',
+            child: Text(tr('Empieza tu primer san'),
                 style: Theme.of(context).textTheme.titleLarge!.copyWith(fontSize: 32, height: 1.12)),
           ),
         ),
@@ -642,15 +643,15 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
               style: estiloEnlace(context),
               onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
               icon: const Icon(Icons.calculate_outlined, size: 20),
-              label: const Text('Probar números en la calculadora'),
+              label: Text(tr('Probar números en la calculadora')),
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 32, 16, 0),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 32, 16, 0),
           child: RondaConFrase(
             fuerte: 'Chin a chin, todos llegan.',
-            suave: 'Aquí verás cuánto pones y cuándo cobras.',
+            suave: tr('Aquí verás cuánto pones y cuándo cobras.'),
             llenos: 0,
           ),
         ),
@@ -665,15 +666,15 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
       else if (r.pagar.isEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: Tarjeta(hijos: <Widget>[_filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego)]),
+          child: Tarjeta(hijos: <Widget>[_filaVacia(IconoMiSan.verificado, tr('Nada por ahora'), textoPagosLuego)]),
         ),
       if (organizar.isNotEmpty) ...<Widget>[
-        EtiquetaSeccion('Para organizar (${organizar.length})'),
+        EtiquetaSeccion(tr('Para organizar ({organizar})', {'organizar': organizar.length})),
         Tarjeta(hijos: <Widget>[
           ...(organizar.length > 3 && !_verMasOrganizar ? organizar.take(3) : organizar),
           if (organizar.length > 3 && !_verMasOrganizar)
             Fila(
-              titulo: 'Ver ${organizar.length - 3} más',
+              titulo: tr('Ver {v1} más', {'v1': organizar.length - 3}),
               flecha: true,
               alTocar: () => setState(() => _verMasOrganizar = true),
             ),
@@ -683,14 +684,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
       avisoApkAbajo,
       // Con sanes, «Ver todos» lleva a la pestaña Sanes (ahí está «Nuevo san»: junto a «Ver todos» no cabe a 320 px con
       // letra 1.3×). Sin sanes, «Nuevo san» se queda aquí.
-      EtiquetaSeccion('Tus sanes', accion: _sanes.isEmpty ? _botonNuevoSan(context) : _botonVerTodos(context)),
+      EtiquetaSeccion(tr('Tus sanes'), accion: _sanes.isEmpty ? _botonNuevoSan(context) : _botonVerTodos(context)),
       if (_sanes.isEmpty)
         Tarjeta(hijos: <Widget>[
-          _filaVacia(IconoMiSan.ronda, 'Todavía no estás en ningún san.', 'Crea uno, pasa uno que ya empezó o entra con una invitación.'),
+          _filaVacia(IconoMiSan.ronda, tr('Todavía no estás en ningún san.'), tr('Crea uno, pasa uno que ya empezó o entra con una invitación.')),
         ])
       else if (_sanesVivos.isEmpty)
         Tarjeta(hijos: <Widget>[
-          _filaVacia(IconoMiSan.ronda, 'Ningún san en marcha', 'Los terminados están en Sanes.'),
+          _filaVacia(IconoMiSan.ronda, tr('Ningún san en marcha'), tr('Los terminados están en Sanes.')),
         ])
       else
         for (final San s in _sanesVivos) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
@@ -711,7 +712,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
   Widget _botonVerTodos(BuildContext context) => TextButton(
         style: estiloEnlace(context),
         onPressed: () => irAPestana(1),
-        child: const Text('Ver todos', semanticsLabel: 'Ver todos los sanes'),
+        child: Text(tr('Ver todos'), semanticsLabel: tr('Ver todos los sanes')),
       );
 
   /// «+ Nuevo san» junto a «Tus sanes»: abre la hoja de crear un san o unirme con un código.
@@ -719,7 +720,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         style: estiloEnlace(context),
         onPressed: () => _hojaNuevo(context),
         icon: const Icon(Icons.add_rounded, size: 20),
-        label: const Text('Nuevo san'),
+        label: Text(tr('Nuevo san')),
       );
 
   /// «Unirme con un código» y «Calculadora», uno al lado del otro (uno sobre otro si no caben).
@@ -727,12 +728,12 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     final Widget unirme = OutlinedButton(
       style: estiloContorno(context),
       onPressed: () => Navigator.of(context).pushNamed('/unirme'),
-      child: const Text('Unirme con un código', textAlign: TextAlign.center),
+      child: Text(tr('Unirme con un código'), textAlign: TextAlign.center),
     );
     final Widget calculadora = OutlinedButton(
       style: estiloContorno(context),
       onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
-      child: const Text('Calculadora', textAlign: TextAlign.center),
+      child: Text(tr('Calculadora'), textAlign: TextAlign.center),
     );
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints cs) {
@@ -767,8 +768,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
       if (n.isNotEmpty && !sanes.contains(n)) sanes.add(n);
     }
     final String linea = una != null
-        ? <String>['Cuota del ${diaYFecha(una.fecha)}', if (sanes.isNotEmpty) sanes.first].join(' · ')
-        : '${pagar.length} cuotas por pagar${sanes.isEmpty ? '' : ' · ${sanes.join(', ')}'}';
+        ? <String>[tr('Cuota del {diaYFecha}', {'diaYFecha': diaYFecha(una.fecha)}), if (sanes.isNotEmpty) sanes.first].join(' · ')
+        : tr('{pagar} cuotas por pagar{v1}', {'pagar': pagar.length, 'v1': sanes.isEmpty ? '' : ' · ${sanes.join(', ')}'});
     final TextStyle suave = TextStyle(fontFamily: familiaLetra, fontSize: 13.5, height: 1.35, color: k.sobreFichaSuave);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -788,10 +789,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
             children: <Widget>[
               Semantics(
                 header: true,
-                label: todasHoy ? 'Te toca hoy' : 'Te toca',
+                label: todasHoy ? tr('Te toca hoy') : tr('Te toca'),
                 excludeSemantics: true,
                 child: Text(
-                  todasHoy ? 'TE TOCA HOY' : 'TE TOCA',
+                  todasHoy ? tr('TE TOCA HOY') : tr('TE TOCA'),
                   style: TextStyle(
                     fontFamily: familiaLetra,
                     fontSize: 11.5,
@@ -848,7 +849,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                 onPressed: () => una != null
                     ? Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(una.sanId, una.fechaId))
                     : Navigator.of(context).pushNamed('/pagos'),
-                child: Text(una != null ? 'Pagar mi cuota' : 'Ver mis cuotas', textAlign: TextAlign.center),
+                child: Text(una != null ? tr('Pagar mi cuota') : tr('Ver mis cuotas'), textAlign: TextAlign.center),
               ),
             ],
           ),
@@ -869,15 +870,15 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
       if (porConfirmar > 0)
         Fila(
           inicio: CuadritoCifra(porConfirmar, destacado: true),
-          titulo: porConfirmar == 1 ? 'Pago por confirmar' : 'Pagos por confirmar',
-          subtitulo: 'Revisa si te llegó el dinero.',
+          titulo: porConfirmar == 1 ? tr('Pago por confirmar') : tr('Pagos por confirmar'),
+          subtitulo: tr('Revisa si te llegó el dinero.'),
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/validar'),
         ),
       if (invitaciones > 0)
         Fila(
           inicio: CuadritoCifra(invitaciones),
-          titulo: invitaciones == 1 ? 'Invitación sin responder' : 'Invitaciones sin responder',
+          titulo: invitaciones == 1 ? tr('Invitación sin responder') : tr('Invitaciones sin responder'),
           subtitulo: sanesInvitado.isEmpty ? null : sanesInvitado.join(', '),
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
@@ -891,7 +892,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
           if (f.forma == null)
             Fila(
               inicio: const CuadritoIcono(IconoMiSan.cuota),
-              titulo: 'Di cómo vas a cobrar en ${f.sanNombre}',
+              titulo: tr('Di cómo vas a cobrar en {sanNombre}', {'sanNombre': f.sanNombre}),
               flecha: true,
               alTocar: () => Navigator.of(context).pushNamed('/san/${f.sanId}'),
             ),
@@ -900,8 +901,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         if (b.sanId == null || !_sanes.any((San s) => s.id == b.sanId))
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.libreta),
-            titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,
-            subtitulo: <String>['Sin terminar', if (b.lineaSeBorra.isNotEmpty) b.lineaSeBorra].join(' · '),
+            titulo: b.nombre.isEmpty ? tr('San sin terminar') : b.nombre,
+            subtitulo: <String>[tr('Sin terminar'), if (b.lineaSeBorra.isNotEmpty) b.lineaSeBorra].join(' · '),
             flecha: true,
             alTocar: () => seguirBorradorReal(context, b),
           ),
@@ -913,9 +914,9 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     return Column(
       children: <Widget>[
         if (telefono)
-          CabeceraPestana(titulo: 'Sanes', linea: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes)
+          CabeceraPestana(titulo: tr('Sanes'), linea: _resumenSanes.isEmpty ? tr('Tus sanes') : _resumenSanes)
         else
-          BandaPestana(titulo: 'Sanes', subtitulo: _resumenSanes.isEmpty ? 'Tus sanes' : _resumenSanes),
+          BandaPestana(titulo: tr('Sanes'), subtitulo: _resumenSanes.isEmpty ? tr('Tus sanes') : _resumenSanes),
         Expanded(
           child: _cuerpo(() => <Widget>[
                 if (_sanes.isEmpty)
@@ -923,18 +924,18 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                       ? Padding(
                           padding: const EdgeInsets.only(top: 16),
                           child: Tarjeta(hijos: <Widget>[
-                            _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
+                            _filaVacia(IconoMiSan.ronda, tr('Aquí verás tus sanes'), tr('Todavía no estás en ninguno.')),
                           ]),
                         )
                       : Grupo(sangria: 72, hijos: <Widget>[
-                          _filaVacia(IconoMiSan.ronda, 'Aquí verás tus sanes', 'Todavía no estás en ninguno.'),
+                          _filaVacia(IconoMiSan.ronda, tr('Aquí verás tus sanes'), tr('Todavía no estás en ninguno.')),
                         ])
                 else if (telefono) ...<Widget>[
                   const SizedBox(height: 16),
                   // Todos: primero los vivos; los terminados y cancelados, aparte y al final.
                   for (final San s in _sanesVivos) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
                   if (_sanesTerminados.isNotEmpty) ...<Widget>[
-                    const EtiquetaSeccion('Terminados', margen: EdgeInsets.fromLTRB(20, 10, 16, 8)),
+                    EtiquetaSeccion(tr('Terminados'), margen: const EdgeInsets.fromLTRB(20, 10, 16, 8)),
                     for (final San s in _sanesTerminados) TarjetaSan(san: s, estado: sanesReales.estadoDe[s.id] ?? ''),
                   ],
                 ] else
@@ -946,7 +947,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     style: telefono ? estiloContorno(context) : null,
                     onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Nuevo san'),
+                    label: Text(tr('Nuevo san')),
                   ),
                 ),
                 Padding(
@@ -955,7 +956,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     style: telefono ? estiloContorno(context) : null,
                     onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
                     icon: const Icon(Icons.calculate_outlined),
-                    label: const Text('Calculadora'),
+                    label: Text(tr('Calculadora')),
                   ),
                 ),
                 Padding(
@@ -965,7 +966,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                           style: estiloContorno(context),
                           onPressed: () => Navigator.of(context).pushNamed('/unirme'),
                           icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.tinta),
-                          label: const Text('Unirme con un código'),
+                          label: Text(tr('Unirme con un código')),
                         )
                       : _botonUnirme(context),
                 ),
@@ -990,7 +991,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
           if (f.forma == null)
             Fila(
               inicio: const CuadritoIcono(IconoMiSan.cuota),
-              titulo: 'Di cómo vas a cobrar en ${f.sanNombre}',
+              titulo: tr('Di cómo vas a cobrar en {sanNombre}', {'sanNombre': f.sanNombre}),
               flecha: true,
               alTocar: () => Navigator.of(context).pushNamed('/san/${f.sanId}'),
             ),
@@ -998,8 +999,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.invitacion),
           titulo: sanesReales.misInvitaciones.length == 1
-              ? '1 invitación sin responder'
-              : '${sanesReales.misInvitaciones.length} invitaciones sin responder',
+              ? tr('1 invitación sin responder')
+              : tr('{misInvitaciones} invitaciones sin responder', {'misInvitaciones': sanesReales.misInvitaciones.length}),
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
         ),
@@ -1008,15 +1009,15 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         if (b.sanId == null || !_sanes.any((San s) => s.id == b.sanId))
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.libreta),
-          titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,
-          subtitulo: <String>['Sin terminar', if (b.lineaSeBorra.isNotEmpty) b.lineaSeBorra].join(' · '),
+          titulo: b.nombre.isEmpty ? tr('San sin terminar') : b.nombre,
+          subtitulo: <String>[tr('Sin terminar'), if (b.lineaSeBorra.isNotEmpty) b.lineaSeBorra].join(' · '),
           flecha: true,
           alTocar: () => seguirBorradorReal(context, b),
         ),
     ];
     if (filas.isNotEmpty || escritorio) return filas;
     return <Widget>[
-      _filaVacia(IconoMiSan.verificado, 'Nada por ahora', textoPagosLuego),
+      _filaVacia(IconoMiSan.verificado, tr('Nada por ahora'), textoPagosLuego),
     ];
   }
 
@@ -1030,7 +1031,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         FichaTeToca(
           icono: IconoMiSan.cuota,
           cifra: r.pagar.length,
-          que: r.pagar.length == 1 ? 'cuota por pagar' : 'cuotas por pagar',
+          que: r.pagar.length == 1 ? tr('cuota por pagar') : tr('cuotas por pagar'),
           linea: sumaDeMonedas(r.total),
           alerta: r.atrasadas,
           oscura: true,
@@ -1041,14 +1042,14 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
           icono: IconoMiSan.comprobante,
           cifra: r.confirmar.length,
           que: queDePagosPorConfirmar(r.confirmar.length),
-          linea: 'Revisa si te llegó el dinero.',
+          linea: tr('Revisa si te llegó el dinero.'),
           alTocar: () => Navigator.of(context).pushNamed('/validar'),
         ),
       if (invitaciones > 0)
         FichaTeToca(
           icono: IconoMiSan.invitacion,
           cifra: invitaciones,
-          que: invitaciones == 1 ? 'invitación sin responder' : 'invitaciones sin responder',
+          que: invitaciones == 1 ? tr('invitación sin responder') : tr('invitaciones sin responder'),
           alTocar: () => Navigator.of(context).pushNamed('/invitacion'),
         ),
     ];
@@ -1062,7 +1063,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
         if (c.puedoResponder || c.puedoAprobar)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.ronda),
-            titulo: 'Cambio de turno en ${c.sanNombre}: falta tu respuesta',
+            titulo: tr('Cambio de turno en {sanNombre}: falta tu respuesta', {'sanNombre': c.sanNombre}),
             flecha: true,
             alTocar: () => Navigator.of(context).pushNamed('/san/${c.sanId}'),
           ),
@@ -1072,7 +1073,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
             inicio: const CuadritoIcono(IconoMiSan.ronda),
             titulo: s.nombre,
             // F4: un san por pasar dice su paso pendiente.
-            subtitulo: s.porMigrar ? 'Falta decir hasta dónde va' : 'Se está armando: falta empezarlo',
+            subtitulo: s.porMigrar ? tr('Falta decir hasta dónde va') : tr('Se está armando: falta empezarlo'),
             flecha: true,
             alTocar: () => Navigator.of(context).pushNamed('/san/${s.id}'),
           ),
@@ -1083,11 +1084,11 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     final List<Widget> todas = _paraOrganizar(context);
     if (todas.isEmpty) return const SizedBox.shrink();
     final bool recortar = todas.length > 3 && !_verMasOrganizar;
-    return Grupo(titulo: 'Para organizar (${todas.length})', sangria: 72, margen: margen, borde: margen == EdgeInsets.zero, hijos: <Widget>[
+    return Grupo(titulo: tr('Para organizar ({todas})', {'todas': todas.length}), sangria: 72, margen: margen, borde: margen == EdgeInsets.zero, hijos: <Widget>[
       ...(recortar ? todas.take(3) : todas),
       if (recortar)
         Fila(
-          titulo: 'Ver ${todas.length - 3} más',
+          titulo: tr('Ver {v1} más', {'v1': todas.length - 3}),
           flecha: true,
           alTocar: () => setState(() => _verMasOrganizar = true),
         ),
@@ -1099,25 +1100,25 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     if (sanesReales.borradores.isEmpty) return const SizedBox.shrink();
     if (!esEscritorio(context)) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
-        const EtiquetaSeccion('Sin terminar'),
+        EtiquetaSeccion(tr('Sin terminar')),
         Tarjeta(hijos: _filasSinTerminar(context)),
       ]);
     }
-    return Grupo(titulo: 'Sin terminar', hijos: _filasSinTerminar(context));
+    return Grupo(titulo: tr('Sin terminar'), hijos: _filasSinTerminar(context));
   }
 
   List<Widget> _filasSinTerminar(BuildContext context) {
     return <Widget>[
       for (final BorradorReal b in sanesReales.borradores)
         Fila(
-          titulo: b.nombre.isEmpty ? 'San sin terminar' : b.nombre,
+          titulo: b.nombre.isEmpty ? tr('San sin terminar') : b.nombre,
           tituloFuerte: true,
           subtitulo: b.lineaSeBorra.isEmpty ? null : b.lineaSeBorra,
           pie: Wrap(
             spacing: 8,
             children: <Widget>[
-              FilledButton.tonal(onPressed: () => seguirBorradorReal(context, b), child: const Text('Seguir')),
-              TextButton(onPressed: () => borrarBorradorConAviso(context, b), child: const Text('Borrar')),
+              FilledButton.tonal(onPressed: () => seguirBorradorReal(context, b), child: Text(tr('Seguir'))),
+              TextButton(onPressed: () => borrarBorradorConAviso(context, b), child: Text(tr('Borrar'))),
             ],
           ),
         ),
@@ -1133,7 +1134,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     if (esEscritorio(context)) return _pagosEscritorio(context);
     return Column(
       children: <Widget>[
-        const CabeceraPestana(titulo: 'Pagos', linea: 'Tus cuotas y lo que falta confirmar'),
+        CabeceraPestana(titulo: tr('Pagos'), linea: tr('Tus cuotas y lo que falta confirmar')),
         Expanded(child: _cuerpo(() => hijosDePagosTelefono(context, textoVacio: textoPagosLuego))),
       ],
     );
@@ -1143,10 +1144,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('¿Cerrar sesión?'),
+        title: Text(tr('¿Cerrar sesión?')),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: const Text('Cerrar sesión')),
+          TextButton(onPressed: () => cerrarUnaVez(ctx, false), child: Text(tr('Cancelar'))),
+          FilledButton(onPressed: () => cerrarUnaVez(ctx, true), child: Text(tr('Cerrar sesión'))),
         ],
       ),
     );
@@ -1166,7 +1167,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     if (celularPropio.noDisponible) {
       return Fila(
         inicio: const CuadritoIcono(IconoMiSan.telefono),
-        titulo: 'Celular',
+        titulo: tr('Celular'),
         subtitulo: textoProximaEntrega,
         flecha: true,
         alTocar: () => hojaProximaEntrega(context),
@@ -1175,8 +1176,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     final String? tel = celularPropio.telefono;
     return Fila(
       inicio: const CuadritoIcono(IconoMiSan.telefono),
-      titulo: tel == null ? 'Agregar tu celular' : 'Celular',
-      subtitulo: tel == null ? null : (celularPropio.validado ? 'Validado por WhatsApp' : 'Sin validar todavía'),
+      titulo: tel == null ? tr('Agregar tu celular') : tr('Celular'),
+      subtitulo: tel == null ? null : (celularPropio.validado ? tr('Validado por WhatsApp') : tr('Sin validar todavía')),
       subtituloIcono: tel != null && celularPropio.validado ? Icons.check_rounded : null,
       subtituloColor: tel != null && celularPropio.validado ? context.col.exito : null,
       fin: tel == null ? null : _valor(t, celularBonito(tel)),
@@ -1193,9 +1194,9 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
     return Column(
       children: <Widget>[
         if (esEscritorio(context))
-          BandaPestana(titulo: 'Perfil', subtitulo: 'Tu cuenta')
+          BandaPestana(titulo: tr('Perfil'), subtitulo: tr('Tu cuenta'))
         else
-          CabeceraPestana(titulo: 'Perfil', linea: 'Tu cuenta'),
+          CabeceraPestana(titulo: tr('Perfil'), linea: tr('Tu cuenta')),
         Expanded(
           child: _cuerpo(() => <Widget>[
                 Padding(
@@ -1220,10 +1221,10 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     ],
                   ),
                 ),
-                Grupo(titulo: 'Sobre ti', sangria: 72, hijos: <Widget>[
+                Grupo(titulo: tr('Sobre ti'), sangria: 72, hijos: <Widget>[
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.persona),
-                    titulo: 'Nombre',
+                    titulo: tr('Nombre'),
                     fin: _valor(t, p?.nombreCompleto ?? ''),
                     flecha: true,
                     alTocar: () => _cambiarNombre(context),
@@ -1231,19 +1232,19 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                   _filaCelular(context, t),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.cuenta),
-                    titulo: 'Cuenta de cobro',
-                    subtitulo: 'Donde te pagan cuando cobras',
+                    titulo: tr('Cuenta de cobro'),
+                    subtitulo: tr('Donde te pagan cuando cobras'),
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/cuenta'),
                   ),
                 ]),
-                Grupo(titulo: 'Ajustes', sangria: 72, hijos: <Widget>[
+                Grupo(titulo: tr('Ajustes'), sangria: 72, hijos: <Widget>[
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.campana),
-                    titulo: 'Avisos por WhatsApp',
+                    titulo: tr('Avisos por WhatsApp'),
                     subtitulo: waPropio.vinculado
-                        ? 'Conectado · te avisamos por WhatsApp'
-                        : 'Recibe en WhatsApp los avisos de tu san',
+                        ? tr('Conectado · te avisamos por WhatsApp')
+                        : tr('Recibe en WhatsApp los avisos de tu san'),
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
                   ),
@@ -1251,7 +1252,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     listenable: apariencia,
                     builder: (BuildContext context, Widget? _) => Fila(
                       inicio: const CuadritoIcono(IconoMiSan.paleta),
-                      titulo: 'Apariencia',
+                      titulo: tr('Apariencia'),
                       subtitulo: apariencia.resumen,
                       flecha: true,
                       alTocar: () => Navigator.of(context).pushNamed('/apariencia'),
@@ -1259,61 +1260,61 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                   ),
                 ]),
                 if (adminReal.esAdmin == true)
-                  Grupo(titulo: 'Administración', sangria: 72, hijos: <Widget>[
+                  Grupo(titulo: tr('Administración'), sangria: 72, hijos: <Widget>[
                     // Abre el panel completo (en la web, en otra pestaña; en Android, dentro de la app).
                     Fila(
                       inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-                      titulo: 'Administración de MiSan',
+                      titulo: tr('Administración de MiSan'),
                       subtitulo: subtituloDelPanel(adminReal.resumen?.reportesPersonas ?? 0),
                       flecha: true,
                       alTocar: abrirPanelDeAdministracion,
                     ),
                   ]),
-                Grupo(titulo: 'Ayuda', sangria: 72, hijos: <Widget>[
+                Grupo(titulo: tr('Ayuda'), sangria: 72, hijos: <Widget>[
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.ronda),
-                    titulo: 'Calculadora de san',
-                    subtitulo: 'Prueba los números antes de crear',
+                    titulo: tr('Calculadora de san'),
+                    subtitulo: tr('Prueba los números antes de crear'),
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/calculadora'),
                   ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.documento),
-                    titulo: 'Términos de uso',
+                    titulo: tr('Términos de uso'),
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/terminos'),
                   ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.verificado),
-                    titulo: 'Aviso de privacidad',
+                    titulo: tr('Aviso de privacidad'),
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/privacidad'),
                   ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.libreta),
-                    titulo: 'Reportar un problema',
-                    subtitulo: 'Cuéntanos qué pasó',
+                    titulo: tr('Reportar un problema'),
+                    subtitulo: tr('Cuéntanos qué pasó'),
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/reportar', arguments: '/perfil'),
                   ),
                   // 0.42.0: el correo de soporte, junto a «Reportar un problema». Al tocarlo se copia.
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.invitacion),
-                    titulo: 'Escribir a soporte',
+                    titulo: tr('Escribir a soporte'),
                     subtitulo: correoDeSoporte,
                     alTocar: () async {
                       await Clipboard.setData(const ClipboardData(text: correoDeSoporte));
-                      if (context.mounted) avisar(context, 'Correo copiado: $correoDeSoporte');
+                      if (context.mounted) avisar(context, tr('Correo copiado: {correoDeSoporte}', {'correoDeSoporte': correoDeSoporte}));
                     },
                   ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.gente),
-                    titulo: 'Opinar sobre MiSan',
-                    subtitulo: 'Pon una nota del 1 al 5',
+                    titulo: tr('Opinar sobre MiSan'),
+                    subtitulo: tr('Pon una nota del 1 al 5'),
                     flecha: true,
                     alTocar: () async {
                       final bool mando = await mostrarHojaOpinion(context);
-                      if (mando && context.mounted) avisar(context, 'Gracias por tu opinión.');
+                      if (mando && context.mounted) avisar(context, tr('Gracias por tu opinión.'));
                     },
                   ),
                 ]),
@@ -1322,9 +1323,9 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                   builder: (BuildContext context, Widget? _) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Grupo(titulo: 'Sesión', hijos: <Widget>[
+                      Grupo(titulo: tr('Sesión'), hijos: <Widget>[
                         Fila(
-                          titulo: 'Cerrar sesión',
+                          titulo: tr('Cerrar sesión'),
                           alTocar: sesionReal.cargando ? null : () => _confirmarSalida(context),
                         ),
                       ]),
@@ -1339,7 +1340,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Text(
-                    esEntornoDePrueba ? '$textoVersion · versión conectada de prueba' : textoVersion,
+                    esEntornoDePrueba ? tr('{textoVersion} · versión conectada de prueba', {'textoVersion': textoVersion}) : textoVersion,
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
@@ -1350,7 +1351,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     child: TextButton(
                       style: TextButton.styleFrom(foregroundColor: t.colorScheme.error),
                       onPressed: () => Navigator.of(context).pushNamed('/perfil/borrar'),
-                      child: const Text('Borrar mi cuenta'),
+                      child: Text(tr('Borrar mi cuenta')),
                     ),
                   ),
                 ),
@@ -1453,7 +1454,7 @@ class _EstadoTarjetaInvitacionPendiente extends State<TarjetaInvitacionPendiente
     final InvitacionReal? inv = _inv;
     return Fila(
       inicio: const CuadritoIcono(IconoMiSan.invitacion),
-      titulo: 'Tienes una invitación pendiente',
+      titulo: tr('Tienes una invitación pendiente'),
       subtitulo: inv == null
           ? null
           : textoTeInvito(inv.organiza, inv.nombre),
@@ -1462,14 +1463,14 @@ class _EstadoTarjetaInvitacionPendiente extends State<TarjetaInvitacionPendiente
         children: <Widget>[
           FilledButton.tonal(
             onPressed: () => Navigator.of(context).pushNamed('/u/${widget.codigo}'),
-            child: const Text('Ver invitación'),
+            child: Text(tr('Ver invitación')),
           ),
           TextButton(
             onPressed: () {
               guardarInvitacion(null);
               setState(() => _descartada = true);
             },
-            child: const Text('Descartar'),
+            child: Text(tr('Descartar')),
           ),
         ],
       ),
@@ -1521,19 +1522,19 @@ class _EstadoHojaTerminos extends State<_HojaTerminos> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Semantics(header: true, child: Text('Antes de seguir', style: t.textTheme.titleLarge)),
+              Semantics(header: true, child: Text(tr('Antes de seguir'), style: t.textTheme.titleLarge)),
               const SizedBox(height: 8),
-              Text('MiSan anota tu san; no guarda ni mueve dinero. Lee los términos de uso y el aviso de privacidad.',
+              Text(tr('MiSan anota tu san; no guarda ni mueve dinero. Lee los términos de uso y el aviso de privacidad.'),
                   style: t.textTheme.bodyLarge),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 children: <Widget>[
                   TextButton(
-                      onPressed: () => Navigator.of(context).pushNamed('/terminos'), child: const Text('Términos de uso')),
+                      onPressed: () => Navigator.of(context).pushNamed('/terminos'), child: Text(tr('Términos de uso'))),
                   TextButton(
                       onPressed: () => Navigator.of(context).pushNamed('/privacidad'),
-                      child: const Text('Aviso de privacidad')),
+                      child: Text(tr('Aviso de privacidad'))),
                 ],
               ),
               if (_error != null) ErrorConIcono(_error!),
@@ -1541,8 +1542,8 @@ class _EstadoHojaTerminos extends State<_HojaTerminos> {
               FilledButton(
                 onPressed: _enviando ? null : _aceptar,
                 child: _enviando
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
-                    : const Text('Acepto y sigo'),
+                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando')))
+                    : Text(tr('Acepto y sigo')),
               ),
             ],
           ),

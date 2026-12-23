@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import 'iniciales.dart';
 
 /// Nombres de los ocho avatares, en el orden de sus índices.
-const List<String> nombresAvatar = <String>[
-  'control de videojuego',
-  'avión',
-  'casco de construcción',
+List<String> get nombresAvatar => <String>[
+  tr('control de videojuego'),
+  tr('avión'),
+  tr('casco de construcción'),
   tr('birrete'),
   tr('casita'),
-  'bate con pelota',
+  tr('bate con pelota'),
   tr('carro'),
-  'maletín',
+  tr('maletín'),
 ];
 
 /// Lo que se ve de una persona: su foto, si hubiera; si no, su avatar; si no, sus iniciales.

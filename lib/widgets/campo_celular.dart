@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../paises.dart';
 import '../tema.dart';
 import 'cerrar_hoja.dart';
@@ -30,7 +31,7 @@ class ControladorCelular extends TextEditingController {
   /// Cambia el país por lo que dice el código de área del +1 (no se recuerda como el de siempre).
   void _cambiarSolo(Pais p) {
     _pais = p;
-    aviso = 'Parece un número de ${p.nombre}. Cambiamos el país.';
+    aviso = tr('Parece un número de {nombre}. Cambiamos el país.', {'nombre': p.nombre});
     notifyListeners();
   }
 
@@ -216,12 +217,12 @@ class _EstadoHojaPaises extends State<_HojaPaises> {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Semantics(header: true, child: Text('Elige el país', style: t.textTheme.titleLarge)),
+            child: Semantics(header: true, child: Text(tr('Elige el país'), style: t.textTheme.titleLarge)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
-              decoration: campo('Busca un país o un código'),
+              decoration: campo(tr('Busca un país o un código')),
               textInputAction: TextInputAction.search,
               onChanged: (String v) => setState(() => _busca = v),
             ),
@@ -230,7 +231,7 @@ class _EstadoHojaPaises extends State<_HojaPaises> {
             child: lista.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text('No encontramos ese país.', style: t.textTheme.bodyMedium),
+                    child: Text(tr('No encontramos ese país.'), style: t.textTheme.bodyMedium),
                   )
                 : ListView.builder(
                     shrinkWrap: true,
@@ -240,7 +241,7 @@ class _EstadoHojaPaises extends State<_HojaPaises> {
                       return Semantics(
                         button: true,
                         selected: p == widget.actual,
-                        label: '${p.nombre}, más ${p.codigo}',
+                        label: tr('{nombre}, más {codigo}', {'nombre': p.nombre, 'codigo': p.codigo}),
                         child: ExcludeSemantics(
                           child: InkWell(
                             onTap: () => cerrarUnaVez(context, p),
@@ -343,7 +344,7 @@ class CampoCelular extends StatelessWidget {
           children: <Widget>[
             Semantics(
               button: true,
-              label: 'País: ${pais.nombre}, más ${pais.codigo}. Cambiar.',
+              label: tr('País: {nombre}, más {codigo}. Cambiar.', {'nombre': pais.nombre, 'codigo': pais.codigo}),
               onTap: () => _elegir(context),
               excludeSemantics: true,
               child: ExcludeSemantics(
@@ -385,7 +386,7 @@ class CampoCelular extends StatelessWidget {
                 autofillHints: const <String>[AutofillHints.telephoneNumberNational],
                 inputFormatters: <TextInputFormatter>[FormatoCelular(controlador)],
                 decoration: decoracion.copyWith(
-                  hintText: decoracion.hintText ?? 'Ej.: ${nacionalBonito(pais, pais.ejemplo)}',
+                  hintText: decoracion.hintText ?? tr('Ej.: {nacionalBonito}', {'nacionalBonito': nacionalBonito(pais, pais.ejemplo)}),
                   // El ejemplo va en tinta suave (se lee bien) y el «Ej.:» lo distingue de un valor escrito.
                   hintStyle: Theme.of(context)
                       .textTheme

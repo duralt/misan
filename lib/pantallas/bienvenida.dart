@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/marca.dart';
 
@@ -59,24 +60,24 @@ class PantallaBienvenida extends StatelessWidget {
                 FilledButton(
                   style: principal,
                   onPressed: () => Navigator.of(context).pushNamed('/registro'),
-                  child: const Text('Crear mi cuenta'),
+                  child: Text(tr('Crear mi cuenta')),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   style: secundario,
                   onPressed: () => Navigator.of(context).pushNamed('/entrar'),
-                  child: const Text('Ya tengo cuenta'),
+                  child: Text(tr('Ya tengo cuenta')),
                 ),
                 const SizedBox(height: 4),
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: k.sobreBanda),
                   onPressed: () => Navigator.of(context).pushNamed('/unirme'),
-                  child: const Text('Tengo una invitación'),
+                  child: Text(tr('Tengo una invitación')),
                 ),
                 const SizedBox(height: 4),
                 const SizedBox(height: 8),
                 Text(
-                  'Sin contraseñas: entras con Google, Apple o tu correo.',
+                  tr('Sin contraseñas: entras con Google, Apple o tu correo.'),
                   textAlign: TextAlign.center,
                   style: tt.labelMedium!.copyWith(color: k.sobreBandaSuave),
                 ),

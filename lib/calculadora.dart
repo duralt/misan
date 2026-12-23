@@ -1,4 +1,5 @@
 import 'datos.dart';
+import 'idioma.dart';
 
 /// Lo que se escribe en la calculadora del san (no se guarda ni se manda a ningún lado).
 class DatosCalculadora {
@@ -32,9 +33,9 @@ const int numerosMaximos = 100;
 /// Por qué no se puede calcular (nulo si se puede).
 String? errorDeCalculadora(int? numeros, int? cuota, {required Moneda moneda}) {
   if (numeros == null || numeros < numerosMinimos || numeros > numerosMaximos) {
-    return 'Pon entre $numerosMinimos y $numerosMaximos números.';
+    return tr('Pon entre {numerosMinimos} y {numerosMaximos} números.', {'numerosMinimos': numerosMinimos, 'numerosMaximos': numerosMaximos});
   }
-  if (cuota == null || cuota <= 0) return 'Pon la cuota por número, en ${moneda.palabra}.';
+  if (cuota == null || cuota <= 0) return tr('Pon la cuota por número, en {palabra}.', {'palabra': moneda.palabra});
   return null;
 }
 
@@ -57,7 +58,7 @@ Calendario calendarioDeCalculadora(Frecuencia f, DateTime primero) {
 class ResultadoCalculadora {
   ResultadoCalculadora(DatosCalculadora d)
       : san = SanNuevo(
-          nombre: 'Calculadora',
+          nombre: tr('Calculadora'),
           cuota: d.cuota,
           participantes: d.numeros,
           calendario: calendarioDeCalculadora(d.frecuencia, d.primerCobro),

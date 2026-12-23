@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../salidas.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
@@ -18,7 +19,7 @@ class PantallaDemostracion extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Demostración'),
+        title: Text(tr('Demostración')),
         leading: BotonVolver('/perfil'),
       ),
       body: ValueListenableBuilder<List<AccionDemo>>(
@@ -36,62 +37,62 @@ class PantallaDemostracion extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'Esto solo existe en la maqueta.',
+                  tr('Esto solo existe en la maqueta.'),
                   style: t.textTheme.bodyLarge,
                 ),
               ),
               Grupo(
-                titulo: 'En toda la app',
+                titulo: tr('En toda la app'),
                 hijos: <Widget>[
                   Fila(
-                    titulo: 'Pasar 23 días',
-                    subtitulo: 'Mueve la fecha de la app para ver los avisos de sanes sin terminar.',
+                    titulo: tr('Pasar 23 días'),
+                    subtitulo: tr('Mueve la fecha de la app para ver los avisos de sanes sin terminar.'),
                     alTocar: () => sinTerminar.pasarDias(23),
                   ),
                   Fila(
-                    titulo: 'Pasar 7 días más',
-                    subtitulo: 'Adelanta una semana más la fecha de la app.',
+                    titulo: tr('Pasar 7 días más'),
+                    subtitulo: tr('Adelanta una semana más la fecha de la app.'),
                     alTocar: () => sinTerminar.pasarDias(7),
                   ),
                   Fila(
-                    titulo: 'Ver la invitación que recibe la otra persona',
-                    subtitulo: 'Abre lo que ve quien recibe una solicitud de dividir un número.',
+                    titulo: tr('Ver la invitación que recibe la otra persona'),
+                    subtitulo: tr('Abre lo que ve quien recibe una solicitud de dividir un número.'),
                     alTocar: () => _verInvitacion(context, conElSanAndando: false),
                   ),
                   Fila(
-                    titulo: 'Ver una división que espera a quien organiza',
+                    titulo: tr('Ver una división que espera a quien organiza'),
                     subtitulo:
-                        'Deja la solicitud de otra persona en un san tuyo que no ha empezado y abre «Aceptar una división».',
+                        tr('Deja la solicitud de otra persona en un san tuyo que no ha empezado y abre «Aceptar una división».'),
                     alTocar: () => _verPorOrganizar(context),
                   ),
                   Fila(
-                    titulo: 'Recibir una invitación a llevar parte de un número',
-                    subtitulo: 'Rafael R. te invita: sale en Avisos y se abre desde ahí.',
+                    titulo: tr('Recibir una invitación a llevar parte de un número'),
+                    subtitulo: tr('Rafael R. te invita: sale en Avisos y se abre desde ahí.'),
                     alTocar: () {
                       estado.sembrarInvitacionParaTi();
-                      avisar(context, 'La invitación de Rafael R. ya está en Avisos.');
+                      avisar(context, tr('La invitación de Rafael R. ya está en Avisos.'));
                     },
                   ),
                   Fila(
-                    titulo: 'Pedir dividir con el san ya andando',
-                    subtitulo: 'Crea una solicitud en un san que ya empezó y abre su estado.',
+                    titulo: tr('Pedir dividir con el san ya andando'),
+                    subtitulo: tr('Crea una solicitud en un san que ya empezó y abre su estado.'),
                     alTocar: () => _verInvitacion(context, conElSanAndando: true),
                   ),
                   Fila(
-                    titulo: 'Rafael R. pide salir',
-                    subtitulo: 'Deja un pedido de salida en un san tuyo que ya anda y lo abre.',
+                    titulo: tr('Rafael R. pide salir'),
+                    subtitulo: tr('Deja un pedido de salida en un san tuyo que ya anda y lo abre.'),
                     alTocar: () {
                       final SalidaDeSan? s = estado.sembrarSalidaPorOrganizar();
                       if (s == null) {
-                        avisar(context, 'No hay un san tuyo, ya andando, donde se pueda mostrar esto.');
+                        avisar(context, tr('No hay un san tuyo, ya andando, donde se pueda mostrar esto.'));
                         return;
                       }
                       Navigator.of(context).pushNamed('/salida', arguments: s.id);
                     },
                   ),
                   Fila(
-                    titulo: 'Hacer que la persona nueva acepte y pague',
-                    subtitulo: 'Pasa la salida o la división en curso a «pagó, falta que lo confirmen».',
+                    titulo: tr('Hacer que la persona nueva acepte y pague'),
+                    subtitulo: tr('Pasa la salida o la división en curso a «pagó, falta que lo confirmen».'),
                     alTocar: () {
                       bool hecho = false;
                       for (final SalidaDeSan s in estado.salidasEnCurso) {
@@ -102,12 +103,12 @@ class PantallaDemostracion extends StatelessWidget {
                         estado.adjuntarComprobanteDivision(d.id, comoQuienPaga: true);
                         if (estado.divisionPagada(d.id, comoQuienPaga: true)) hecho = true;
                       }
-                      avisar(context, hecho ? 'La persona nueva ya pagó.' : 'No hay nada esperando un pago.');
+                      avisar(context, hecho ? tr('La persona nueva ya pagó.') : tr('No hay nada esperando un pago.'));
                     },
                   ),
                   Fila(
-                    titulo: 'Hacer que quien sale confirme',
-                    subtitulo: 'Quien sale (o divide) confirma que le llegó el pago.',
+                    titulo: tr('Hacer que quien sale confirme'),
+                    subtitulo: tr('Quien sale (o divide) confirma que le llegó el pago.'),
                     alTocar: () {
                       bool hecho = false;
                       for (final SalidaDeSan s in estado.salidas) {
@@ -118,25 +119,25 @@ class PantallaDemostracion extends StatelessWidget {
                           hecho = true;
                         }
                       }
-                      avisar(context, hecho ? 'Quien sale confirmó el pago.' : 'No hay ningún pago por confirmar.');
+                      avisar(context, hecho ? tr('Quien sale confirmó el pago.') : tr('No hay ningún pago por confirmar.'));
                     },
                   ),
                   Fila(
-                    titulo: 'Ver el cuadre de alguien que ya cobró y debe cuotas',
-                    subtitulo: 'Abre un san de ejemplo donde Ramón P. ya cobró y le faltan dos cuotas.',
+                    titulo: tr('Ver el cuadre de alguien que ya cobró y debe cuotas'),
+                    subtitulo: tr('Abre un san de ejemplo donde Ramón P. ya cobró y le faltan dos cuotas.'),
                     alTocar: () => Navigator.of(context).pushNamed('/cuadre', arguments: 'demo-deuda'),
                   ),
                   Fila(
-                    titulo: 'Quitar Plus',
-                    subtitulo: 'Apaga Plus en todos tus sanes.',
+                    titulo: tr('Quitar Plus'),
+                    subtitulo: tr('Apaga Plus en todos tus sanes.'),
                     alTocar: estado.desactivarPlus,
                   ),
                 ],
               ),
               Grupo(
-                titulo: 'En la pantalla que dejaste abierta',
+                titulo: tr('En la pantalla que dejaste abierta'),
                 hijos: deLaPantalla.isEmpty
-                    ? const <Widget>[Fila(titulo: 'Ninguna por ahora')]
+                    ? <Widget>[Fila(titulo: tr('Ninguna por ahora'))]
                     : <Widget>[
                         for (final AccionDemo a in deLaPantalla)
                           Fila(titulo: a.titulo, subtitulo: a.detalle, alTocar: a.alTocar),
@@ -154,7 +155,7 @@ class PantallaDemostracion extends StatelessWidget {
 void _verPorOrganizar(BuildContext context) {
   final DivisionDeNumero? d = estado.sembrarDivisionPorOrganizar();
   if (d == null) {
-    avisar(context, 'No hay un san tuyo, sin empezar, donde se pueda mostrar esto.');
+    avisar(context, tr('No hay un san tuyo, sin empezar, donde se pueda mostrar esto.'));
     return;
   }
   Navigator.of(context).pushNamed('/division', arguments: d.id);

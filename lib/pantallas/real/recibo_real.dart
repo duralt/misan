@@ -1,3 +1,4 @@
+import '../../idioma.dart';
 import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -33,7 +34,7 @@ class BotonVerRecibo extends StatelessWidget {
     if (id == null || reciboDe(id) == null) return const SizedBox.shrink();
     return Align(
       alignment: Alignment.centerLeft,
-      child: TextButton(onPressed: () => mostrarRecibo(context, id), child: const Text('Ver recibo')),
+      child: TextButton(onPressed: () => mostrarRecibo(context, id), child: Text(tr('Ver recibo'))),
     );
   }
 }
@@ -62,7 +63,7 @@ class _HojaRecibo extends StatelessWidget {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: <Widget>[
-          Semantics(header: true, child: Text('Recibo N.º ${r.numero}', style: t.textTheme.titleLarge)),
+          Semantics(header: true, child: Text(tr('Recibo N.º {numero}', {'numero': r.numero}), style: t.textTheme.titleLarge)),
           const SizedBox(height: 4),
           Text(r.san, style: t.textTheme.bodyLarge),
           const SizedBox(height: 16),
@@ -73,23 +74,23 @@ class _HojaRecibo extends StatelessWidget {
           Text(r.lineaDeQuien, style: t.textTheme.bodyMedium),
           const SizedBox(height: 16),
           Text(
-            'MiSan no mueve dinero. Este recibo deja constancia de que ${r.quienCobro} confirmó que le llegó.',
+            tr('MiSan no mueve dinero. Este recibo deja constancia de que {quienCobro} confirmó que le llegó.', {'quienCobro': r.quienCobro}),
             style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: () => _enviar(context),
             icon: const Icon(Icons.chat_rounded),
-            label: const Text('Enviar por WhatsApp'),
+            label: Text(tr('Enviar por WhatsApp')),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: r.texto));
-              avisar(avisarEn, 'Recibo copiado');
+              avisar(avisarEn, tr('Recibo copiado'));
             },
             icon: const Icon(Icons.copy_rounded),
-            label: const Text('Copiar'),
+            label: Text(tr('Copiar')),
           ),
         ],
       ),

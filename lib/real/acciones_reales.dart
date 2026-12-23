@@ -1,5 +1,6 @@
 import '../datos.dart';
 import '../excel.dart' show DatosExcel, FilaImportada, miembroImportado;
+import '../idioma.dart';
 import '../sin_terminar.dart' show armadoAJson, armadoDeJson;
 import '../servidor/servidor.dart';
 import '../servidor/modo.dart' show misanApp;
@@ -40,7 +41,7 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
   // El servidor guarda el cupo y los números por fecha en números enteros, y el tope en ½ o
   // enteros: si no cuadra, se dice antes de llamar (nunca se trunca).
   if (porNumeros && (porFecha % escala != 0 || cupo % escala != 0)) {
-    throw ErrorDeServidor('Los números por fecha y el cupo van en números enteros.');
+    throw ErrorDeServidor(tr('Los números por fecha y el cupo van en números enteros.'));
   }
   if (porNumeros && !n.sinTope && !cantidadValida(n.topeNumeros, escala)) {
     throw ErrorDeServidor(textoMediosOEnteros);
@@ -193,7 +194,7 @@ Future<String> sortearReal(String sanId) async {
   final Object? r = await _llamarYLeer('sortear_reparto', <String, Object?>{'p_san': sanId});
   final Map<String, Object?> m = r is Map ? Map<String, Object?>.from(r) : <String, Object?>{};
   if (m['ok'] != true) {
-    throw ErrorDeServidor('${m['mensaje'] ?? 'No se pudo sortear. Vuelve a intentarlo.'}');
+    throw ErrorDeServidor('${m['mensaje'] ?? tr('No se pudo sortear. Vuelve a intentarlo.')}');
   }
   return '${m['clave'] ?? ''}';
 }
@@ -240,7 +241,7 @@ Future<({String clave, int entraron, int fuera, RepeticionSorteo repeticion})> c
         if (n.isNotEmpty && !movidos.contains(n)) movidos.add(n);
       }
     }
-    if (movidos.isEmpty) movidos.add('la lista cambió');
+    if (movidos.isEmpty) movidos.add(tr('la lista cambió'));
   }
   final int total = entran.length;
   return (
@@ -743,7 +744,7 @@ PorInvitar porInvitarDeFila(String sanId, String fila, String nombre, String cod
     enlace: enlace,
     telefono: sanesReales.telefonoDeFila(fila),
     mensaje: san == null
-        ? 'Hola $nombre, te invitan a un san en MiSan. Entra aquí para aceptar: $enlace'
+        ? tr('Hola {nombre}, te invitan a un san en MiSan. Entra aquí para aceptar: {enlace}', {'nombre': nombre, 'enlace': enlace})
         : mensajeInvitacionDeLaPersona(san, miembro, nombre: nombre, enlace: enlace),
   );
 }
@@ -799,7 +800,7 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos, {bool aMa
     if (u == null || u <= 0) continue;
     if (a.escala == 1) {
       if (u.isOdd) {
-        avisos.add('${f.nombre}: el medio número no cabe en este san.');
+        avisos.add(tr('{nombre}: el medio número no cabe en este san.', {'nombre': f.nombre}));
         continue;
       }
       u ~/= 2;
@@ -811,9 +812,9 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos, {bool aMa
     if (df != null) {
       final int i = a.fechas.indexWhere((DateTime x) => x.year == df.year && x.month == df.month && x.day == df.day);
       if (i < 0) {
-        avisos.add('A ${f.nombre} no se le puso el ${fechaCorta(df)}: no es una fecha de este san.');
+        avisos.add(tr('A {nombre} no se le puso el {fechaCorta}: no es una fecha de este san.', {'nombre': f.nombre, 'fechaCorta': fechaCorta(df)}));
       } else if (a.faltanEn(i) < turno) {
-        avisos.add('A ${f.nombre} no se le puso el ${fechaCorta(df)}: esa fecha ya está llena.');
+        avisos.add(tr('A {nombre} no se le puso el {fechaCorta}: esa fecha ya está llena.', {'nombre': f.nombre, 'fechaCorta': fechaCorta(df)}));
       } else {
         fecha = i;
       }
@@ -832,7 +833,7 @@ Armado? armadoDeExcel(String sanId, DatosExcel d, List<String> avisos, {bool aMa
         a = b;
         id = nuevo;
       } catch (_) {
-        avisos.add('No pudimos poner a ${f.nombre}: agrégala desde aquí.');
+        avisos.add(tr('No pudimos poner a {nombre}: agrégala desde aquí.', {'nombre': f.nombre}));
         continue;
       }
     }
@@ -894,7 +895,7 @@ Future<EnlaceNuevo> agregarEnlaceReal(String sanId, num numeros, {String? para})
       'agregar_enlace', <String, Object?>{'p_san': sanId, 'p_numeros': numeros, if (p != null) 'p_para': p});
   final Object? fila = r is List && r.isNotEmpty ? r.first : r;
   if (fila is! Map || fila['miembro_id'] == null || fila['codigo'] == null) {
-    throw ErrorDeServidor('No pudimos crear el enlace. Prueba otra vez.');
+    throw ErrorDeServidor(tr('No pudimos crear el enlace. Prueba otra vez.'));
   }
   final String id = '${fila['miembro_id']}';
   final String codigo = '${fila['codigo']}';
@@ -904,7 +905,7 @@ Future<EnlaceNuevo> agregarEnlaceReal(String sanId, num numeros, {String? para})
       if (g.fila == id) nombre = g.nombre;
     }
   }
-  if (nombre.isEmpty) nombre = 'Invitación';
+  if (nombre.isEmpty) nombre = tr('Invitación');
   codigosPorFila[id] = codigo;
   (codigosConocidos[sanId] ??= <String, String>{})[nombre] = codigo;
   return EnlaceNuevo(id, codigo, nombre);

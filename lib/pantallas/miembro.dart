@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import 'salida.dart' show BotonSacarDelSan;
 import 'solo_organiza.dart';
 import '../tema.dart';
@@ -36,20 +37,20 @@ Miembro _quienRecibe(San san, String fecha) {
 List<String> movimientosSinTurno(San san, Miembro m) {
   final List<String> lineas = <String>[];
   for (final Participacion p in san.participaciones) {
-    if (p.miembro == m) lineas.add('Tiene ${cantidadTexto(p.numeros, san.escala)}');
+    if (p.miembro == m) lineas.add(tr('Tiene {cantidadTexto}', {'cantidadTexto': cantidadTexto(p.numeros, san.escala)}));
   }
   if (san.seRifa) {
     for (final Rifa r in estado.rifasDe(san)) {
       final int suyos = r.salieron.where((Boleto b) => b.miembro == m).length;
       if (suyos > 0) {
-        lineas.add('Cobró el ${fechaCorta(r.fecha)} · ${san.dinero(suyos * san.cobroPorNumero)}');
+        lineas.add(tr('Cobró el {fechaCorta} · {dinero}', {'fechaCorta': fechaCorta(r.fecha), 'dinero': san.dinero(suyos * san.cobroPorNumero)}));
       }
     }
   } else {
     final List<DateTime> fechas = san.fechasCobro;
     for (int i = 0; i < fechas.length && i < san.cobros.length; i++) {
       final int suyos = san.cobros[i].where((Cobro c) => c.miembro == m).fold(0, (int a, Cobro c) => a + c.numeros);
-      if (suyos > 0) lineas.add('Cobra el ${fechaCorta(fechas[i])} · ${cantidadTexto(suyos, san.escala)}');
+      if (suyos > 0) lineas.add(tr('Cobra el {fechaCorta} · {cantidadTexto}', {'fechaCorta': fechaCorta(fechas[i]), 'cantidadTexto': cantidadTexto(suyos, san.escala)}));
     }
   }
   return lineas;
@@ -108,8 +109,8 @@ class PantallaMiembro extends StatelessWidget {
                 Expanded(
                   child: Text(
                     q.confirmo == 'tú'
-                        ? 'Confirmaste tú · ${q.confirmadoEn}'
-                        : 'Confirmó ${q.confirmo} · ${q.confirmadoEn}',
+                        ? tr('Confirmaste tú · {confirmadoEn}', {'confirmadoEn': q.confirmadoEn})
+                        : tr('Confirmó {confirmo} · {confirmadoEn}', {'confirmo': q.confirmo, 'confirmadoEn': q.confirmadoEn}),
                     style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
                 ),
@@ -125,25 +126,25 @@ class PantallaMiembro extends StatelessWidget {
                   referencia: _referencia(i),
                   cuando: q.confirmadoEn ?? '',
                 ),
-                child: const Text('Ver comprobante'),
+                child: Text(tr('Ver comprobante')),
               ),
           ],
         );
         break;
       case EstadoCuota.propia:
-        subtitulo = soyYo ? 'Tu turno: cuenta como pagada' : 'Su turno: cuenta como pagada';
+        subtitulo = soyYo ? tr('Tu turno: cuenta como pagada') : tr('Su turno: cuenta como pagada');
         break;
       case EstadoCuota.atrasado:
-        subtitulo = 'Debe esta cuota';
+        subtitulo = tr('Debe esta cuota');
         break;
       case EstadoCuota.noLlego:
-        subtitulo = 'Marcaron que el pago no llegó';
+        subtitulo = tr('Marcaron que el pago no llegó');
         break;
       case EstadoCuota.porConfirmar:
-        subtitulo = 'Envió el comprobante; falta que la confirmen';
+        subtitulo = tr('Envió el comprobante; falta que la confirmen');
         break;
       case EstadoCuota.pendiente:
-        subtitulo = 'Vence el ${q.fecha}';
+        subtitulo = tr('Vence el {fecha}', {'fecha': q.fecha});
         break;
     }
     return Fila(
@@ -151,11 +152,11 @@ class PantallaMiembro extends StatelessWidget {
       subtitulo: subtitulo,
       pie: pie,
       fin: q.estado == EstadoCuota.propia
-          ? EstadoTexto.cuota(q.estado, texto: soyYo ? 'Tu turno' : 'Su turno')
+          ? EstadoTexto.cuota(q.estado, texto: soyYo ? tr('Tu turno') : tr('Su turno'))
           : EstadoTexto.cuota(q.estado,
               texto: q.estado == EstadoCuota.confirmado && q.deRevision
-                  ? 'Pago confirmado'
-                  : (q.estado == EstadoCuota.confirmado && q.conAtraso ? 'Con atraso' : null)),
+                  ? tr('Pago confirmado')
+                  : (q.estado == EstadoCuota.confirmado && q.conAtraso ? tr('Con atraso') : null)),
     );
   }
 
@@ -168,7 +169,7 @@ class PantallaMiembro extends StatelessWidget {
     final San san = existe;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Historial'),
+        title: Text(tr('Historial')),
         leading: BotonVolver('/sanes'),
       ),
       body: ListenableBuilder(
@@ -202,7 +203,7 @@ class PantallaMiembro extends StatelessWidget {
                             const SizedBox(height: 2),
                             if (turno != null)
                               Text(
-                                'Turno ${turno.numero} · cobra el ${turno.fecha}',
+                                tr('Turno {numero} · cobra el {fecha}', {'numero': turno.numero, 'fecha': turno.fecha}),
                                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                               ),
                           ],
@@ -220,7 +221,7 @@ class PantallaMiembro extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: Text(
-                      sinTurno.isEmpty ? 'Todavía no hay movimientos.' : sinTurno.join('\n'),
+                      sinTurno.isEmpty ? tr('Todavía no hay movimientos.') : sinTurno.join('\n'),
                       style: t.textTheme.bodyMedium,
                     ),
                   ),
@@ -254,11 +255,11 @@ class PantallaMiembro extends StatelessWidget {
                           const SizedBox(height: 2),
                           if (turno != null)
                             Text(
-                              'Turno ${turno.numero} · recibe el ${turno.fecha}',
+                              tr('Turno {numero} · recibe el {fecha}', {'numero': turno.numero, 'fecha': turno.fecha}),
                               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                             ),
                           Text(
-                            'Cobra en ${cuenta.banco} ${cuenta.enmascarada}',
+                            tr('Cobra en {banco} {enmascarada}', {'banco': cuenta.banco, 'enmascarada': cuenta.enmascarada}),
                             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                           ),
                         ],
@@ -277,9 +278,9 @@ class PantallaMiembro extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _cifra(context, '$confirmadas de $total', 'cuotas confirmadas'),
-                    _cifra(context, '$aTiempo', 'a tiempo'),
-                    _cifra(context, '$conAtraso', 'con atraso'),
+                    _cifra(context, tr('{confirmadas} de {total}', {'confirmadas': confirmadas, 'total': total}), tr('cuotas confirmadas')),
+                    _cifra(context, '$aTiempo', tr('a tiempo')),
+                    _cifra(context, '$conAtraso', tr('con atraso')),
                   ],
                 ),
               ),
@@ -288,14 +289,14 @@ class PantallaMiembro extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Text(
                     movimientosSinTurno(san, miembro).isEmpty
-                        ? 'Todavía no hay movimientos.'
+                        ? tr('Todavía no hay movimientos.')
                         : movimientosSinTurno(san, miembro).join('\n'),
                     style: t.textTheme.bodyMedium,
                   ),
                 )
               else
                 Grupo(
-                  titulo: 'Cuotas',
+                  titulo: tr('Cuotas'),
                   hijos: <Widget>[
                     for (int i = 0; i < filas.length; i++) _fila(context, san, filas[i], i),
                   ],
@@ -303,7 +304,7 @@ class PantallaMiembro extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Text(
-                  'Lo confirmado queda en la libreta y no se borra.',
+                  tr('Lo confirmado queda en la libreta y no se borra.'),
                   style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),

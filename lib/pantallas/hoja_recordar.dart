@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../acciones.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/burbuja_mensaje.dart';
@@ -10,7 +11,7 @@ import '../widgets/grupo.dart';
 /// Une nombres con comas y «y» al final: «A», «A y B», «A, B y C».
 String unirNombres(List<String> nombres) {
   if (nombres.length <= 1) return nombres.join();
-  return '${nombres.take(nombres.length - 1).join(', ')} y ${nombres.last}';
+  return tr('{nombres} y {nombres2}', {'nombres': nombres.take(nombres.length - 1).join(', '), 'nombres2': nombres.last});
 }
 
 /// «Recordar a los 3»: una hoja con quiénes deben y el mensaje; nada se envía hasta tocar el botón.
@@ -66,7 +67,7 @@ class _HojaRecordar extends StatelessWidget {
     void enviar() {
       final List<String> nombres = <String>[for (final CuotaMiembro q in conWa) q.miembro.corto];
       Navigator.of(context).pop();
-      avisar(contextoPadre, 'Enviamos el recordatorio a ${unirNombres(nombres)}');
+      avisar(contextoPadre, tr('Enviamos el recordatorio a {unirNombres}', {'unirNombres': unirNombres(nombres)}));
     }
 
     return SafeArea(
@@ -78,33 +79,33 @@ class _HojaRecordar extends StatelessWidget {
           children: <Widget>[
             Semantics(
               header: true,
-              child: Text('Recordar la cuota del ${san.fechaCuota}', style: t.textTheme.titleLarge),
+              child: Text(tr('Recordar la cuota del {fechaCuota}', {'fechaCuota': san.fechaCuota}), style: t.textTheme.titleLarge),
             ),
             const SizedBox(height: 8),
             for (final CuotaMiembro q in ordenados)
               Fila(
                 inicio: AvatarPersona(q.miembro, tam: 32),
                 titulo: q.miembro.nombre,
-                subtitulo: q.miembro.aceptoWhatsApp ? q.detalle : 'Sin WhatsApp',
+                subtitulo: q.miembro.aceptoWhatsApp ? q.detalle : tr('Sin WhatsApp'),
               ),
             if (ejemplo != null) ...<Widget>[
               const SizedBox(height: 12),
               BurbujaMensaje(
                 texto:
-                    'Hola, ${ejemplo.miembro.nombre.split(' ').first}. Te recordamos la cuota del ${san.nombre} (${san.dinero(san.cuota)}) del ${san.fechaCuota}. Este turno recibe $quienRecibe. — MiSan',
+                    tr('Hola, {nombre}. Te recordamos la cuota del {nombre2} ({dinero}) del {fechaCuota}. Este turno recibe {quienRecibe}. — MiSan', {'nombre': ejemplo.miembro.nombre.split(' ').first, 'nombre2': san.nombre, 'dinero': san.dinero(san.cuota), 'fechaCuota': san.fechaCuota, 'quienRecibe': quienRecibe}),
               ),
               const SizedBox(height: 8),
               Text(
                 atrasados.isEmpty
-                    ? 'Cada quien recibe su nombre.'
-                    : 'Cada quien recibe su nombre. A ${unirNombres(<String>[for (final CuotaMiembro q in atrasados) q.miembro.corto])} también le recordamos la del 30 nov.',
+                    ? tr('Cada quien recibe su nombre.')
+                    : tr('Cada quien recibe su nombre. A {unirNombres} también le recordamos la del 30 nov.', {'unirNombres': unirNombres(<String>[for (final CuotaMiembro q in atrasados) q.miembro.corto])}),
                 style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
               ),
             ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: conWa.isEmpty ? null : enviar,
-              child: Text('Enviar a ${conWa.length} por WhatsApp', textAlign: TextAlign.center),
+              child: Text(tr('Enviar a {conWa} por WhatsApp', {'conWa': conWa.length}), textAlign: TextAlign.center),
             ),
             if (sin.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
@@ -115,14 +116,14 @@ class _HojaRecordar extends StatelessWidget {
                   }
                 },
                 child: Text(
-                  'Invitar a ${unirNombres(<String>[for (final Miembro m in sin) m.corto.split(' ').first])} por WhatsApp',
+                  tr('Invitar a {unirNombres} por WhatsApp', {'unirNombres': unirNombres(<String>[for (final Miembro m in sin) m.corto.split(' ').first])}),
                   textAlign: TextAlign.center,
                 ),
               ),
             ],
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancelar'),
+              child: Text(tr('Cancelar')),
             ),
           ],
         ),

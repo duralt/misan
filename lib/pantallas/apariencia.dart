@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../servidor/modo.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
@@ -14,7 +15,7 @@ class PantallaApariencia extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Apariencia'),
+        title: Text(tr('Apariencia')),
         leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
@@ -32,7 +33,7 @@ class PantallaApariencia extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                 child: Semantics(
                   header: true,
-                  child: Text('Color de la app', style: t.textTheme.titleMedium),
+                  child: Text(tr('Color de la app'), style: t.textTheme.titleMedium),
                 ),
               ),
               Padding(
@@ -43,7 +44,7 @@ class PantallaApariencia extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                 child: Semantics(
                   header: true,
-                  child: Text('Modo', style: t.textTheme.titleMedium),
+                  child: Text(tr('Modo'), style: t.textTheme.titleMedium),
                 ),
               ),
               const Padding(
@@ -87,7 +88,7 @@ class _VistaPrevia extends StatelessWidget {
           final TextTheme tt = Theme.of(context).textTheme;
           return Semantics(
             container: true,
-            label: 'Vista previa del color ${paleta.nombre}',
+            label: tr('Vista previa del color {nombre}', {'nombre': paleta.nombre}),
             child: ExcludeSemantics(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -118,7 +119,7 @@ class _VistaPrevia extends StatelessWidget {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'Mis sanes',
+                                  tr('Mis sanes'),
                                   style: estiloTitulo(22, color: k.sobreBanda),
                                 ),
                               ),
@@ -140,7 +141,7 @@ class _VistaPrevia extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 // En la versión conectada la vista previa no usa datos de muestra.
-                                Text(modoReal ? 'Ejemplo · tú recibes' : 'Tú recibes', style: tt.labelMedium),
+                                Text(modoReal ? tr('Ejemplo · tú recibes') : tr('Tú recibes'), style: tt.labelMedium),
                                 const SizedBox(height: 2),
                                 Text(pesos(modoReal ? 10000 : 20000), style: tt.titleLarge),
                                 const SizedBox(height: 8),
@@ -153,7 +154,7 @@ class _VistaPrevia extends StatelessWidget {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 8, vertical: 4),
                                     child: Text(
-                                      modoReal ? 'Te toca en tu fecha' : 'Te toca el $_turnoYo',
+                                      modoReal ? tr('Te toca en tu fecha') : tr('Te toca el {turnoYo}', {'turnoYo': _turnoYo}),
                                       style: tt.labelMedium!
                                           .copyWith(color: k.sobrePrimarioClaro),
                                     ),
@@ -165,7 +166,7 @@ class _VistaPrevia extends StatelessWidget {
                                   child: FilledButton(
                                     key: const Key('vista-previa-boton'),
                                     onPressed: () {},
-                                    child: const Text('Ver mi turno'),
+                                    child: Text(tr('Ver mi turno')),
                                   ),
                                 ),
                               ],
@@ -226,11 +227,11 @@ class _Opcion extends StatelessWidget {
     final ColoresMiSan k = paleta.colores(brillo);
     final bool elegida = apariencia.paletaId == paleta.id;
     final String? etiqueta =
-        paleta.id == 'flamboyan' ? 'de MiSan' : (paleta.soloOscuro ? 'solo oscuro' : null);
+        paleta.id == 'flamboyan' ? tr('de MiSan') : (paleta.soloOscuro ? tr('solo oscuro') : null);
     return Semantics(
       button: true,
       selected: elegida,
-      label: 'Color ${paleta.nombre}, ${elegida ? 'elegido' : 'sin elegir'}',
+      label: tr('Color {nombre}, {v1}', {'nombre': paleta.nombre, 'v1': elegida ? tr('elegido') : tr('sin elegir')}),
       child: ExcludeSemantics(
         child: Material(
           color: yo.tarjeta,
@@ -307,10 +308,10 @@ class _Opcion extends StatelessWidget {
 class _Modo extends StatelessWidget {
   const _Modo();
 
-  static const List<(ThemeMode, String)> _opciones = <(ThemeMode, String)>[
-    (ThemeMode.light, 'Claro'),
-    (ThemeMode.dark, 'Oscuro'),
-    (ThemeMode.system, 'Como el teléfono'),
+  static List<(ThemeMode, String)> get _opciones => <(ThemeMode, String)>[
+    (ThemeMode.light, tr('Claro')),
+    (ThemeMode.dark, tr('Oscuro')),
+    (ThemeMode.system, tr('Como el teléfono')),
   ];
 
   @override
@@ -333,7 +334,7 @@ class _Modo extends StatelessWidget {
                     button: true,
                     selected: actual == _opciones[i].$1,
                     enabled: !apagado,
-                    label: 'Modo ${_opciones[i].$2}',
+                    label: tr('Modo {v1}', {'v1': _opciones[i].$2}),
                     child: ExcludeSemantics(
                       child: Material(
                         color: actual == _opciones[i].$1 ? k.primarioClaro : k.tarjeta,
@@ -378,7 +379,7 @@ class _Modo extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Este color es solo oscuro',
+              tr('Este color es solo oscuro'),
               style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),

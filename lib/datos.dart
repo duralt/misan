@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'almacen/almacen_base.dart';
 import 'excel.dart' show miembroImportado;
+import 'idioma.dart';
 import 'moneda.dart';
 import 'libro.dart'
     show
@@ -178,18 +179,18 @@ String diaDelMesLargo(DateTime d) => tr('{dia} de {mes}', {'dia': d.day, 'mes': 
 const String frecuenciaAMedida = 'a_medida';
 
 /// «En 10 fechas a la medida».
-String textoEnFechasAMedida(int n) => 'En $n fechas a la medida';
+String textoEnFechasAMedida(int n) => tr('En {n} fechas a la medida', {'n': n});
 
 /// «10 fechas a la medida».
-String textoFechasAMedida(int n) => '$n fechas a la medida';
+String textoFechasAMedida(int n) => tr('{n} fechas a la medida', {'n': n});
 
 /// «17 de diciembre».
 String diaDeMes(DateTime d) => tr('{dia} de {mes}', {'dia': d.day, 'mes': mesLargo(d.month)});
 
 /// «en cada una de las 10 fechas (la primera, el 17 de diciembre)»: lo que va tras «pagas RD$5,000».
 String cadaFechaAMedida(List<DateTime> fechas) => fechas.isEmpty
-    ? 'en cada fecha'
-    : 'en cada una de las ${fechas.length} fechas (la primera, el ${diaDeMes(fechas.first)})';
+    ? tr('en cada fecha')
+    : tr('en cada una de las {fechas} fechas (la primera, el {diaDeMes})', {'fechas': fechas.length, 'diaDeMes': diaDeMes(fechas.first)});
 
 /// Un pago extra: un día más de pago en un mes (por ejemplo, diciembre con la regalía).
 /// Cada extra es una cuota más del mismo monto y un turno más.
@@ -222,11 +223,11 @@ class Calendario {
     switch (frecuencia) {
       case Frecuencia.quincenal:
         final List<int> d = List<int>.of(dias)..sort();
-        return d.join(' y ');
+        return d.join(tr(' y '));
       case Frecuencia.semanal:
         return losDiasDeSemana(dias.first);
       case Frecuencia.mensual:
-        return 'el día ${dias.first}';
+        return tr('el día {dias}', {'dias': dias.first});
     }
   }
 
@@ -246,7 +247,7 @@ DateTime primeraFechaDelCalendario(Calendario c, DateTime desde) => fechasDePago
 /// «Se paga cada lunes · la primera cuota es el lun 4 ene 2027» (y su forma quincenal y mensual).
 String frasePagoDelCalendario(Calendario c, DateTime desde) {
   final (String cuando, DateTime primera) p = partesPagoDelCalendario(c, desde);
-  return 'Se paga ${p.$1} · la primera cuota es el ${fechaCorta(p.$2)} ${p.$2.year}';
+  return tr('Se paga {v1} · la primera cuota es el {fechaCorta} {year}', {'v1': p.$1, 'fechaCorta': fechaCorta(p.$2), 'year': p.$2.year});
 }
 
 /// Las dos partes de [frasePagoDelCalendario]: «cada mes, el día 17» y la primera fecha de pago.
@@ -255,11 +256,11 @@ String frasePagoDelCalendario(Calendario c, DateTime desde) {
   final String cuando;
   switch (c.frecuencia) {
     case Frecuencia.semanal:
-      cuando = 'cada ${nombreDiaSemana(primera.weekday)}';
+      cuando = tr('cada {nombreDiaSemana}', {'nombreDiaSemana': nombreDiaSemana(primera.weekday)});
     case Frecuencia.quincenal:
-      cuando = 'cada quincena, el ${c.dias[0]} y el ${c.dias[1]}';
+      cuando = tr('cada quincena, el {dias} y el {dias2}', {'dias': c.dias[0], 'dias2': c.dias[1]});
     case Frecuencia.mensual:
-      cuando = 'cada mes, el día ${c.dias.first}';
+      cuando = tr('cada mes, el día {dias}', {'dias': c.dias.first});
   }
   return (cuando, primera);
 }
@@ -320,7 +321,7 @@ String? etiquetaExtra(Calendario c, DateTime d) {
   if (c.frecuencia == Frecuencia.semanal) {
     for (final PagoExtra e in c.extras) {
       if (e.mes == d.month && d.day == _diaReal(d.year, e.mes, e.dia)) {
-        return e.nombre.isEmpty ? tr('extra') : 'extra · ${e.nombre}';
+        return e.nombre.isEmpty ? tr('extra') : tr('extra · {nombre}', {'nombre': e.nombre});
       }
     }
     return null;
@@ -331,7 +332,7 @@ String? etiquetaExtra(Calendario c, DateTime d) {
   }
   for (final PagoExtra e in c.extras) {
     if (e.mes == d.month && d.day == _diaReal(d.year, e.mes, e.dia)) {
-      return e.nombre.isEmpty ? tr('extra') : 'extra · ${e.nombre}';
+      return e.nombre.isEmpty ? tr('extra') : tr('extra · {nombre}', {'nombre': e.nombre});
     }
   }
   return null;
@@ -351,10 +352,10 @@ String? validarCalendario(Calendario c) {
     final int dia = _diaReal(2027, e.mes, e.dia);
     if (c.frecuencia != Frecuencia.semanal) {
       for (final int n in c.dias) {
-        if (_diaReal(2027, e.mes, n) == dia) return 'Ese día ya es de pago';
+        if (_diaReal(2027, e.mes, n) == dia) return tr('Ese día ya es de pago');
       }
     }
-    if (!vistos.add(e.mes * 100 + dia)) return 'Ese día ya es de pago';
+    if (!vistos.add(e.mes * 100 + dia)) return tr('Ese día ya es de pago');
   }
   return null;
 }
@@ -400,12 +401,12 @@ String duracionDe(Frecuencia f, int participantes) {
   switch (f) {
     case Frecuencia.quincenal:
       final int k = participantes ~/ 2;
-      if (participantes.isEven) return '$k meses';
-      return k == 1 ? '1 mes y medio' : '$k meses y medio';
+      if (participantes.isEven) return tr('{k} meses', {'k': k});
+      return k == 1 ? tr('1 mes y medio') : tr('{k} meses y medio', {'k': k});
     case Frecuencia.semanal:
-      return '$participantes semanas';
+      return tr('{participantes} semanas', {'participantes': participantes});
     case Frecuencia.mensual:
-      return '$participantes meses';
+      return tr('{participantes} meses', {'participantes': participantes});
   }
 }
 
@@ -509,13 +510,13 @@ class SanNuevo {
 
   /// «De cada entrega de RD$20,000 se descuentan RD$1,000. En todo el san ganas RD$9,000.»
   String get lineaCuentaGanancia =>
-      'De cada entrega de ${dinero(entregaDeFecha)} se descuentan ${dinero(gananciaDe(entregaDeFecha))}. '
-      'En todo el san, tu comisión es ${dinero(gananciaDe(entregaDeFecha) * (participantes - 1))}.';
+      tr('De cada entrega de {dinero} se descuentan {dinero2}. '
+      'En todo el san, tu comisión es {dinero3}.', {'dinero': dinero(entregaDeFecha), 'dinero2': dinero(gananciaDe(entregaDeFecha)), 'dinero3': dinero(gananciaDe(entregaDeFecha) * (participantes - 1))});
 
   /// «Quien organiza gana 5 % de cada entrega: RD$1,000 de la tuya.» Nulo sin ganancia.
   String? lineaGananciaDe(int n) => gananciaPct == 0
       ? null
-      : 'Quien organiza cobra una comisión de $gananciaPct % de cada entrega: ${dinero(gananciaDe(cobroDeU(n)))} de la tuya.';
+      : tr('Quien organiza cobra una comisión de {comisionPct} % de cada entrega: {dinero} de la tuya.', {'comisionPct': gananciaPct, 'dinero': dinero(gananciaDe(cobroDeU(n)))});
 
   /// Si quien organiza abrió el san para que cada quien elija su fecha por el enlace.
   final EleccionAbierta? eleccion;
@@ -583,27 +584,27 @@ class SanNuevo {
 
   /// «Ese día no pagas tu cuota: te llegan RD$18,000.»
   String lineaNeto(int n) => gananciaPct == 0
-      ? 'Ese día no pagas tu cuota: te llegan ${dinero(netoDeU(n))}.'
-      : 'Ese día no pagas tu cuota y se descuenta la comisión: te llegan ${dinero(netoDeU(n))}.';
+      ? tr('Ese día no pagas tu cuota: te llegan {dinero}.', {'dinero': dinero(netoDeU(n))})
+      : tr('Ese día no pagas tu cuota y se descuenta la comisión: te llegan {dinero}.', {'dinero': dinero(netoDeU(n))});
 
   /// «Pagas RD$4,000 cada 27 · cobras RD$40,000 en tu fecha».
   String lineaNumeros(int n) =>
-      'Pagas ${dinero(cuotaDeU(n))} $_cadaCorto · cobras ${dinero(cobroDeU(n))} en tu fecha';
+      tr('Pagas {dinero} {cadaCorto} · cobras {dinero2} en tu fecha', {'dinero': dinero(cuotaDeU(n)), 'cadaCorto': _cadaCorto, 'dinero2': dinero(cobroDeU(n))});
 
   String get _cadaCorto {
     switch (calendario.frecuencia) {
       case Frecuencia.quincenal:
-        return 'cada ${calendario.descripcion}';
+        return tr('cada {descripcion}', {'descripcion': calendario.descripcion});
       case Frecuencia.semanal:
-        return 'cada ${nombreDiaSemana(calendario.dias.first)}';
+        return tr('cada {nombreDiaSemana}', {'nombreDiaSemana': nombreDiaSemana(calendario.dias.first)});
       case Frecuencia.mensual:
-        return 'cada ${calendario.dias.first}';
+        return tr('cada {dias}', {'dias': calendario.dias.first});
     }
   }
 
   /// «Al entrar te comprometes a pagar RD$4,000 cada 27 durante 10 meses.»
   String compromisoCon(int n) =>
-      'Al entrar te comprometes a pagar ${dinero(cuotaDeU(n))} $_cadaCorto durante $duracion.';
+      tr('Al entrar te comprometes a pagar {dinero} {cadaCorto} durante {duracion}.', {'dinero': dinero(cuotaDeU(n)), 'cadaCorto': _cadaCorto, 'duracion': duracion});
 
   int get entrega => cuota * participantes;
 
@@ -625,13 +626,13 @@ class SanNuevo {
   String get ordenTexto {
     switch (orden) {
       case OrdenSan.sorteo:
-        return 'Se sortea cuando estén todos';
+        return tr('Se sortea cuando estén todos');
       case OrdenSan.papelitos:
-        return 'Se saca con papelitos, en persona';
+        return tr('Se saca con papelitos, en persona');
       case OrdenSan.acuerdo:
-        return 'Lo acuerdan entre todos';
+        return tr('Lo acuerdan entre todos');
       case OrdenSan.rifaCadaEntrega:
-        return 'Se rifa en cada entrega';
+        return tr('Se rifa en cada entrega');
     }
   }
 
@@ -640,11 +641,11 @@ class SanNuevo {
     if (aMedida) return textoEnFechasAMedida(fechasAMedida!.length);
     switch (calendario.frecuencia) {
       case Frecuencia.quincenal:
-        return 'Quincenal, los ${calendario.descripcion}';
+        return tr('Quincenal, los {descripcion}', {'descripcion': calendario.descripcion});
       case Frecuencia.semanal:
-        return 'Semanal, ${calendario.descripcion}';
+        return tr('Semanal, {descripcion}', {'descripcion': calendario.descripcion});
       case Frecuencia.mensual:
-        return 'Mensual, ${calendario.descripcion}';
+        return tr('Mensual, {descripcion}', {'descripcion': calendario.descripcion});
     }
   }
 
@@ -660,9 +661,9 @@ class SanNuevo {
       ];
       final String lista = items.length == 1
           ? items.first
-          : '${items.sublist(0, items.length - 1).join(', ')} y ${items.last}';
+          : tr('{items} y {items2}', {'items': items.sublist(0, items.length - 1).join(', '), 'items2': items.last});
       lineas.add(
-          'En ${mesLargo(m)} hay ${deMes.length} ${deMes.length == 1 ? 'pago extra' : 'pagos extra'}: $lista');
+          tr('En {mesLargo} hay {deMes} {v1}: {lista}', {'mesLargo': mesLargo(m), 'deMes': deMes.length, 'v1': deMes.length == 1 ? tr('pago extra') : tr('pagos extra'), 'lista': lista}));
     }
     return lineas;
   }
@@ -675,22 +676,22 @@ class SanNuevo {
   String get compromiso {
     if (calendario.extras.isNotEmpty) {
       final List<DateTime> f = fechas;
-      return 'Al entrar te comprometes a pagar $participantes cuotas de ${dinero(cuota)} '
-          'entre el ${_sinDia(f.first)} y el ${_sinDia(f.last)}.';
+      return tr('Al entrar te comprometes a pagar {participantes} cuotas de {dinero} '
+          'entre el {sinDia} y el {sinDia2}.', {'participantes': participantes, 'dinero': dinero(cuota), 'sinDia': _sinDia(f.first), 'sinDia2': _sinDia(f.last)});
     }
     final String cada;
     switch (calendario.frecuencia) {
       case Frecuencia.quincenal:
-        cada = 'cada ${calendario.descripcion}';
+        cada = tr('cada {descripcion}', {'descripcion': calendario.descripcion});
         break;
       case Frecuencia.semanal:
-        cada = 'cada ${nombreDiaSemana(calendario.dias.first)}';
+        cada = tr('cada {nombreDiaSemana}', {'nombreDiaSemana': nombreDiaSemana(calendario.dias.first)});
         break;
       case Frecuencia.mensual:
-        cada = 'el día ${calendario.dias.first} de cada mes';
+        cada = tr('el día {dias} de cada mes', {'dias': calendario.dias.first});
         break;
     }
-    return 'Al entrar te comprometes a pagar ${dinero(cuota)} $cada durante $duracion.';
+    return tr('Al entrar te comprometes a pagar {dinero} {cada} durante {duracion}.', {'dinero': dinero(cuota), 'cada': cada, 'duracion': duracion});
   }
 
   /// «RD$1,500 quincenal (12 y 27)».
@@ -791,12 +792,12 @@ String enMinuscula(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring
 String conPunto(String s) => s.endsWith('.') ? s : '$s.';
 
 /// «1 día» / «7 días» (singular con uno).
-String contarDias(int n) => n == 1 ? '1 día' : '$n días';
+String contarDias(int n) => n == 1 ? tr('1 día') : tr('{n} días', {'n': n});
 
 /// «Atrasada 7 días» (o «Atrasada 1 día»); vacío si la fecha no ha pasado.
 String textoAtraso(DateTime fecha, DateTime hoy) {
   final int d = DateTime(hoy.year, hoy.month, hoy.day).difference(DateTime(fecha.year, fecha.month, fecha.day)).inDays;
-  return d <= 0 ? '' : 'Atrasada ${contarDias(d)}';
+  return d <= 0 ? '' : tr('Atrasada {contarDias}', {'contarDias': contarDias(d)});
 }
 
 // idiomas: fuera
@@ -856,13 +857,13 @@ String textoMiTurno({required DateTime fecha, required DateTime hoy, String part
   final DateTime h = DateTime(hoy.year, hoy.month, hoy.day);
   final String p = parte.isEmpty ? '' : ' $parte';
   final String dia = fechaSinDia(d);
-  if (d.isAfter(h)) return 'Te toca cobrar el $dia$p';
-  if (d == h) return 'Hoy cobras$p';
-  return 'Te tocaba cobrar el $dia$p';
+  if (d.isAfter(h)) return tr('Te toca cobrar el {dia}{p}', {'dia': dia, 'p': p});
+  if (d == h) return tr('Hoy cobras{p}', {'p': p});
+  return tr('Te tocaba cobrar el {dia}{p}', {'dia': dia, 'p': p});
 }
 
 /// La aclaración tenue de MI cobro: una sola vez, al final.
-const String notaCuotaPropia = 'Tu propia cuota no te la pagas a ti.';
+String get notaCuotaPropia => tr('Tu propia cuota no te la pagas a ti.');
 
 /// Línea 2 de MI cobro: de dónde sale lo que te llega, en positivo. [neto] es lo que te llega y [ganancia]
 /// la de quien organiza (0 si no hay). Con [personasQuePagan] y [cuotaCadaUna] exactos: «4 personas te pagan
@@ -881,12 +882,12 @@ List<String> textosDeDondeSale({
       personasQuePagan * cuotaCadaUna == otros;
   final String uno = exacto
       ? (personasQuePagan == 1
-          ? '1 persona te paga ${dinero(cuotaCadaUna, moneda)}'
-          : '$personasQuePagan personas te pagan ${dinero(cuotaCadaUna, moneda)} cada una')
-      : 'Los demás te pagan ${dinero(otros, moneda)}';
+          ? tr('1 persona te paga {dinero}', {'dinero': dinero(cuotaCadaUna, moneda)})
+          : tr('{personasQuePagan} personas te pagan {dinero} cada una', {'personasQuePagan': personasQuePagan, 'dinero': dinero(cuotaCadaUna, moneda)}))
+      : tr('Los demás te pagan {dinero}', {'dinero': dinero(otros, moneda)});
   return <String>[
     montoPegado(uno),
-    if (ganancia > 0) montoPegado('De ahí, ${dinero(ganancia, moneda)} son la comisión de quien organiza'),
+    if (ganancia > 0) montoPegado(tr('De ahí, {dinero} son la comisión de quien organiza', {'dinero': dinero(ganancia, moneda)})),
   ];
 }
 
@@ -910,20 +911,20 @@ AvanceDeMiCobro textosAvanceMiCobro({
   final int pc = porConfirmar ?? 0;
   if (d.isAfter(h) && recibido == 0 && pc == 0) return nada;
   if (neto > 0 && recibido >= neto) {
-    return (principal: montoPegado('Ya te llegó todo: ${dinero(neto, moneda)}'), faltan: null, porConfirmar: null, barra: null);
+    return (principal: montoPegado(tr('Ya te llegó todo: {dinero}', {'dinero': dinero(neto, moneda)})), faltan: null, porConfirmar: null, barra: null);
   }
   String? f;
   if (faltan.isNotEmpty) {
     final List<String> n = <String>[for (final (String, int) x in faltan.take(3)) montoPegado('${x.$1} (${dinero(x.$2, moneda)})')];
     final int mas = faltan.length - n.length;
     f = mas > 0
-        ? 'Faltan: ${n.join(', ')} y $mas más'
-        : (n.length == 1 ? 'Falta: ${n.first}' : 'Faltan: ${n.sublist(0, n.length - 1).join(', ')} y ${n.last}');
+        ? tr('Faltan: {n} y {mas} más', {'n': n.join(', '), 'mas': mas})
+        : (n.length == 1 ? tr('Falta: {n}', {'n': n.first}) : tr('Faltan: {n} y {n2}', {'n': n.sublist(0, n.length - 1).join(', '), 'n2': n.last}));
   }
   return (
-    principal: montoPegado('Te han llegado ${dinero(recibido, moneda)} de ${dinero(neto, moneda)}'),
+    principal: montoPegado(tr('Te han llegado {dinero} de {dinero2}', {'dinero': dinero(recibido, moneda), 'dinero2': dinero(neto, moneda)})),
     faltan: f,
-    porConfirmar: pc > 0 ? montoPegado('${dinero(pc, moneda)} esperan que los confirmes') : null,
+    porConfirmar: pc > 0 ? montoPegado(tr('{dinero} esperan que los confirmes', {'dinero': dinero(pc, moneda)})) : null,
     barra: neto > 0 ? (recibido / neto).clamp(0.0, 1.0) : null,
   );
 }
@@ -1017,7 +1018,7 @@ class CuentaCobro {
     }
     final String fin =
         documento.length >= 4 ? documento.substring(documento.length - 4) : documento;
-    return 'Pasaporte •••• $fin';
+    return tr('Pasaporte •••• {fin}', {'fin': fin});
   }
 }
 
@@ -1366,7 +1367,7 @@ class San {
   String? get lineaTuGanancia {
     final ({int total, int llevas})? g = gananciaDeQuienOrganiza;
     if (g == null || organizadora != yo || !puedeOrganizar(this)) return null;
-    return 'Tu comisión: ${dinero(g.total)} en todo el san · llevas ${dinero(g.llevas)}';
+    return tr('Tu comisión: {dinero} en todo el san · llevas {dinero2}', {'dinero': dinero(g.total), 'dinero2': dinero(g.llevas)});
   }
 
   /// Posición de la próxima fecha de cobro (la primera que no pasó), o la última.
@@ -1390,17 +1391,17 @@ class San {
   Turno get tuTurno => turnos.firstWhere((Turno t) => t.numero == tuNumero);
 
   String get resumen {
-    final String g = gananciaPct == 0 ? 'sin comisión' : 'comisión $gananciaPct %';
-    return '${dinero(cuota)} ${tr(frecuencia)} · $numeros números · $g';
+    final String g = gananciaPct == 0 ? tr('sin comisión') : tr('comisión {comisionPct} %', {'comisionPct': gananciaPct});
+    return tr('{dinero} {tr} · {numeros} números · {g}', {'dinero': dinero(cuota), 'tr': tr(frecuencia), 'numeros': numeros, 'g': g});
   }
 
   /// «Próximo: tú recibes el 15 dic» o «Próximo: Carolina M. recibe el sáb 5 dic».
   String get proximoTexto {
     final Turno t = turnoProximo;
-    final String f = frecuencia == 'semanal' ? 'el ${fechaConDia(t.fecha)}' : 'el ${t.fecha}';
+    final String f = frecuencia == 'semanal' ? tr('el {fechaConDia}', {'fechaConDia': fechaConDia(t.fecha)}) : tr('el {fecha}', {'fecha': t.fecha});
     return proximo == tuNumero
-        ? 'Próximo: tú recibes $f'
-        : 'Próximo: ${t.miembro.corto} recibe $f';
+        ? tr('Próximo: tú recibes {f}', {'f': f})
+        : tr('Próximo: {corto} recibe {f}', {'corto': t.miembro.corto, 'f': f});
   }
 
   EstadoTurno estadoDe(Turno t) {
@@ -1452,22 +1453,22 @@ class DesgloseCobro {
   bool get cobraParte => cobraUnidades < totalUnidades;
 
   String get etiquetaTurno => cobraParte
-      ? 'Tu cobro (${cantidadSola(cobraUnidades, escala)} de tus ${cantidadSola(totalUnidades, escala)} números)'
-      : 'Tu cobro';
+      ? tr('Tu cobro ({cantidadSola} de tus {cantidadSola2} números)', {'cantidadSola': cantidadSola(cobraUnidades, escala), 'cantidadSola2': cantidadSola(totalUnidades, escala)})
+      : tr('Tu cobro');
 
   String? get notaVia =>
-      viaOrganizadora ? 'Te lo pasa $organiza${organiza.endsWith('.') ? '' : '.'}' : null;
+      viaOrganizadora ? tr('Te lo pasa {organiza}{v1}', {'organiza': organiza, 'v1': organiza.endsWith('.') ? '' : '.'}) : null;
 
   /// Una sola frase para el lector de pantalla.
   String get paraLector {
     final String g =
-        ganancia > 0 ? '; de ahí, ${_sinRD(ganancia)} son la comisión de quien organiza' : '';
-    return 'Te llegan ${_sinRD(neto)} ${moneda.palabra}. Los demás te pagan ${_sinRD(turno - cuotaPropia)}$g. '
-        '$notaCuotaPropia${ganancia > 0 ? ' $notaGanancia' : ''}';
+        ganancia > 0 ? tr('; de ahí, {sinRD} son la comisión de quien organiza', {'sinRD': _sinRD(ganancia)}) : '';
+    return tr('Te llegan {sinRD} {palabra}. Los demás te pagan {sinRD2}{g}. '
+        '{notaCuotaPropia}{v1}', {'sinRD': _sinRD(neto), 'palabra': moneda.palabra, 'sinRD2': _sinRD(turno - cuotaPropia), 'g': g, 'notaCuotaPropia': notaCuotaPropia, 'v1': ganancia > 0 ? ' $notaGanancia' : ''});
   }
 
   /// Cómo llega la ganancia a quien organiza (MiSan no mueve dinero).
-  static const String notaGanancia = 'Quien cobra le pasa la comisión a quien organiza.';
+  static String get notaGanancia => tr('Quien cobra le pasa la comisión a quien organiza.');
 
   static String _sinRD(int v) => miles(v);
 }
@@ -1673,7 +1674,7 @@ class AvanceDeCobro {
   bool get completo => faltan <= 0;
 
   /// «Confirmados RD$8,000 · Faltan RD$10,000».
-  String get texto => 'Confirmados ${moneda.escribe(confirmado)} · Faltan ${moneda.escribe(faltan < 0 ? 0 : faltan)}';
+  String get texto => tr('Confirmados {dinero} · Faltan {dinero2}', {'dinero': moneda.escribe(confirmado), 'dinero2': moneda.escribe(faltan < 0 ? 0 : faltan)});
 }
 
 /// Las cuentas de arriba de «Confirmar pagos»: cuántos y cuánto en cada grupo.
@@ -1755,8 +1756,8 @@ ResumenRevision resumenDeRevision(List<PagoRevisable> pagos, Map<String, MarcaPa
   final String h12 = '${hora > 12 ? hora - 12 : hora}';
   return (
     tiene: !sin,
-    cuando: '$dia dic, $h12:$minutos ${hora >= 12 ? 'p. m.' : 'a. m.'}',
-    referencia: 'Ref. ${4000 + h % 900}',
+    cuando: tr('{dia} dic, {h12}:{minutos} {v1}', {'dia': dia, 'h12': h12, 'minutos': minutos, 'v1': hora >= 12 ? tr('p. m.') : tr('a. m.')}),
+    referencia: tr('Ref. {v1}', {'v1': 4000 + h % 900}),
   );
 }
 
@@ -1771,7 +1772,7 @@ class Transferencia {
 /// Null si [total] números se reparten exacto en fechas de [porFecha]; si no, el motivo.
 String? errorDeCupo(int total, int porFecha) {
   if (porFecha <= 0 || total % porFecha != 0) {
-    return 'El cupo ($total) debe repartirse exacto entre $porFecha números por fecha';
+    return tr('El cupo ({total}) debe repartirse exacto entre {porFecha} números por fecha', {'total': total, 'porFecha': porFecha});
   }
   return null;
 }
@@ -1896,7 +1897,7 @@ class CuotaAtrasadaYo {
   final bool enviada;
 
   /// «Cuota del 15 nov · atrasada».
-  String get titulo => 'Cuota del ${fechaSinDia(fecha)} · atrasada';
+  String get titulo => tr('Cuota del {fechaSinDia} · atrasada', {'fechaSinDia': fechaSinDia(fecha)});
 }
 
 /// Un pago de Yokasta en un san: cuándo, cuánto, a quién y cómo va.
@@ -2494,23 +2495,23 @@ String textoSugerencia(List<(int, int)> grupos, [int escala = 1]) {
   String cant(int u) => escala == 2 && u == 1 ? tr('medio') : cantidadSola(u, escala);
   if (grupos.length == 1) {
     final (int personas, int numeros) = grupos.first;
-    return '$personas ${personas == 1 ? 'persona' : 'personas'} de ${cant(numeros)}';
+    return tr('{personas} {v1} de {cant}', {'personas': personas, 'v1': personas == 1 ? tr('persona') : tr('personas'), 'cant': cant(numeros)});
   }
-  return grupos.map(((int, int) g) => '${g.$1} de ${cant(g.$2)}').join(' y ');
+  return grupos.map(((int, int) g) => tr('{v1} de {cant}', {'v1': g.$1, 'cant': cant(g.$2)})).join(tr(' y '));
 }
 
 /// Cómo van las fechas con [asignados] números: «8 llenas · a la 9.ª le faltan 3 · 1 vacía».
 String resumenFilas(int asignados, int porFecha, int fechas) {
   if (porFecha <= 0 || fechas <= 0) return '';
-  if (asignados <= 0) return 'Las $fechas vacías';
-  if (asignados >= porFecha * fechas) return 'Las $fechas llenas';
+  if (asignados <= 0) return tr('Las {fechas} vacías', {'fechas': fechas});
+  if (asignados >= porFecha * fechas) return tr('Las {fechas} llenas', {'fechas': fechas});
   final int llenas = asignados ~/ porFecha;
   final int resto = asignados % porFecha;
   final int vacias = fechas - llenas - (resto > 0 ? 1 : 0);
   return <String>[
     if (llenas > 0) '$llenas ${llenas == 1 ? tr('llena') : tr('llenas')}',
-    if (resto > 0) 'a la ${llenas + 1}.ª le faltan ${porFecha - resto}',
-    if (vacias > 0) '$vacias ${vacias == 1 ? 'vacía' : 'vacías'}',
+    if (resto > 0) tr('a la {v1}.ª le faltan {v2}', {'v1': llenas + 1, 'v2': porFecha - resto}),
+    if (vacias > 0) '$vacias ${vacias == 1 ? tr('vacía') : tr('vacías')}',
   ].join(' · ');
 }
 
@@ -2536,13 +2537,13 @@ String contar(int n, String uno, String varios) => '$n ${n == 1 ? uno : varios}'
 
 String cantidadTexto(int unidades, [int escala = 1]) {
   final (int e, bool medio) = _partesDe(unidades, escala);
-  if (medio && e == 0) return 'medio número';
-  if (!medio && e == 1) return '1 número';
-  return '${cantidadSola(unidades, escala)} números';
+  if (medio && e == 0) return tr('medio número');
+  if (!medio && e == 1) return tr('1 número');
+  return tr('{cantidadSola} números', {'cantidadSola': cantidadSola(unidades, escala)});
 }
 
 /// Lo que dice el aviso cuando una cantidad no es medio ni entera.
-const String textoMediosOEnteros = 'Los números van de medio o enteros: ½, 1, 2, 3…';
+String get textoMediosOEnteros => tr('Los números van de medio o enteros: ½, 1, 2, 3…');
 
 /// Una persona lleva medio número o números enteros (½, 1, 2, 3…), nunca 1½ ni 2½. Con
 /// [escala] 2 (todo en mitades) eso es 1 unidad, o un número par de unidades.
@@ -2576,7 +2577,7 @@ String cantidadParaLector(int unidades, [int escala = 1]) {
   final (int e, bool medio) = _partesDe(unidades, escala);
   if (!medio) return '$e';
   if (e == 0) return tr('medio');
-  return e == 1 ? 'uno y medio' : '$e y medio';
+  return e == 1 ? tr('uno y medio') : tr('{e} y medio', {'e': e});
 }
 
 // ---------- Armar el san (0.10): números y fechas a mano ----------
@@ -2785,7 +2786,7 @@ class ContextoDivision {
   }
 
   /// «Dividir mi número», o «Dividir mis números» si lleva más de uno.
-  String get etiqueta => mitades > 2 ? 'Dividir mis números' : 'Dividir mi número';
+  String get etiqueta => mitades > 2 ? tr('Dividir mis números') : tr('Dividir mi número');
 }
 
 /// Una solicitud de división: quién la hace, con quién, cuánto y en qué paso va.
@@ -2910,68 +2911,68 @@ class DivisionDeNumero {
 
   /// «Tú: medio número · pagas RD$1,000 por fecha · te llegan RD$9,000».
   String get lineaTuya =>
-      'Tú: ${cantidadTexto(mitadesTuyas, 2)} · pagas ${contexto.dinero(cuotaDe(mitadesTuyas))} por fecha · '
-      'te llegan ${contexto.dinero(netoDe(mitadesTuyas))}';
+      tr('Tú: {cantidadTexto} · pagas {dinero} por fecha · '
+      'te llegan {dinero2}', {'cantidadTexto': cantidadTexto(mitadesTuyas, 2), 'dinero': contexto.dinero(cuotaDe(mitadesTuyas)), 'dinero2': contexto.dinero(netoDe(mitadesTuyas))});
 
   /// Lo mismo, con el nombre de quien divide (lo que ve quien organiza): «Franklin T.: 1 número
   /// · paga RD$1,000 por fecha · le llegan RD$9,000».
   String get lineaDeQuienDivide =>
-      '${contexto.de.corto}: ${cantidadTexto(mitadesTuyas, 2)} · paga ${contexto.dinero(cuotaDe(mitadesTuyas))} por fecha · '
-      'le llegan ${contexto.dinero(netoDe(mitadesTuyas))}';
+      tr('{corto}: {cantidadTexto} · paga {dinero} por fecha · '
+      'le llegan {dinero2}', {'corto': contexto.de.corto, 'cantidadTexto': cantidadTexto(mitadesTuyas, 2), 'dinero': contexto.dinero(cuotaDe(mitadesTuyas)), 'dinero2': contexto.dinero(netoDe(mitadesTuyas))});
 
   /// «Nena R.: medio número · paga RD$1,000 por fecha · le llegan RD$9,000».
   String get lineaDeLaOtra =>
-      '$nombre: ${cantidadTexto(mitadesPasa, 2)} · paga ${contexto.dinero(cuotaDe(mitadesPasa))} por fecha · '
-      'le llegan ${contexto.dinero(netoDe(mitadesPasa))}';
+      tr('{nombre}: {cantidadTexto} · paga {dinero} por fecha · '
+      'le llegan {dinero2}', {'nombre': nombre, 'cantidadTexto': cantidadTexto(mitadesPasa, 2), 'dinero': contexto.dinero(cuotaDe(mitadesPasa)), 'dinero2': contexto.dinero(netoDe(mitadesPasa))});
 
   /// «la mitad de su número», «medio número», «2 números».
   String get queLleva {
-    if (mitadesPasa == 1 && contexto.mitades == 2) return 'la mitad de su número';
+    if (mitadesPasa == 1 && contexto.mitades == 2) return tr('la mitad de su número');
     return cantidadTexto(mitadesPasa, 2);
   }
 
   /// Lo que ve en lo alto quien recibe la invitación: «Yokasta R. te invita a llevar la mitad de
   /// su número en «San familiar».».
   String get lineaInvitacion =>
-      '${contexto.de.corto} te invita a llevar $queLleva en «${contexto.sanNombre}».';
+      tr('{corto} te invita a llevar {queLleva} en «{sanNombre}».', {'corto': contexto.de.corto, 'queLleva': queLleva, 'sanNombre': contexto.sanNombre});
 
   /// Lo que ve quien organiza con el san ya andando: «Nena R. le paga a Rafael R. RD$3,000: la
   /// mitad de las 3 cuotas que Rafael R. ya pagó.»
   String get textoDelPago {
     final String parte = mitadesPasa * 2 == contexto.mitades
-        ? 'la mitad'
-        : '${cantidadTexto(mitadesPasa, 2)} de ${cantidadTexto(contexto.mitades, 2)}';
-    final String cuotas = pagoCuotas == 1 ? 'la cuota' : 'las $pagoCuotas cuotas';
-    return '$nombre le paga a ${contexto.de.corto} ${contexto.dinero(pagoMonto)}: $parte de $cuotas que '
-        '${contexto.de.corto} ya pagó.';
+        ? tr('la mitad')
+        : tr('{cantidadTexto} de {cantidadTexto2}', {'cantidadTexto': cantidadTexto(mitadesPasa, 2), 'cantidadTexto2': cantidadTexto(contexto.mitades, 2)});
+    final String cuotas = pagoCuotas == 1 ? tr('la cuota') : tr('las {pagoCuotas} cuotas', {'pagoCuotas': pagoCuotas});
+    return tr('{nombre} le paga a {corto} {dinero}: {parte} de {cuotas} que '
+        '{corto} ya pagó.', {'nombre': nombre, 'corto': contexto.de.corto, 'dinero': contexto.dinero(pagoMonto), 'parte': parte, 'cuotas': cuotas});
   }
 
   /// Para quien lee desde fuera: «Franklin T. con Nena R.».
-  String get quienes => '${contexto.de.corto} con $nombre';
+  String get quienes => tr('{corto} con {nombre}', {'corto': contexto.de.corto, 'nombre': nombre});
 
   /// Lo que ven los tres cuando la división no se pudo aplicar.
   String get textoNoAplicada =>
-      'No se pudo aplicar la división: ${contexto.de.corto} ya no lleva esos números.';
+      tr('No se pudo aplicar la división: {corto} ya no lleva esos números.', {'corto': contexto.de.corto});
 
   /// Lo que dice el estado a quien pidió la división.
   String get textoEstado {
     switch (fase) {
       case EstadoDivision.espera:
-        return 'Esperando a $nombre';
+        return tr('Esperando a {nombre}', {'nombre': nombre});
       case EstadoDivision.aceptoOtra:
-        return '$nombre aceptó. Falta quien organiza.';
+        return tr('{nombre} aceptó. Falta quien organiza.', {'nombre': nombre});
       case EstadoDivision.esperaPago:
         return pagoEstado == EstadoPagoDivision.enviado
-            ? '$nombre dice que te pagó ${contexto.dinero(pagoMonto)}. Confirma que te llegó.'
-            : '$nombre te paga ${contexto.dinero(pagoMonto)} por lo que ya pagaste. Falta que te llegue.';
+            ? tr('{nombre} dice que te pagó {dinero}. Confirma que te llegó.', {'nombre': nombre, 'dinero': contexto.dinero(pagoMonto)})
+            : tr('{nombre} te paga {dinero} por lo que ya pagaste. Falta que te llegue.', {'nombre': nombre, 'dinero': contexto.dinero(pagoMonto)});
       case EstadoDivision.aceptada:
-        return 'Listo: $nombre y tú llevan su parte en la misma fecha.';
+        return tr('Listo: {nombre} y tú llevan su parte en la misma fecha.', {'nombre': nombre});
       case EstadoDivision.orgNoAcepto:
-        return 'Quien organiza no aceptó la división. Tu número sigue completo.';
+        return tr('Quien organiza no aceptó la división. Tu número sigue completo.');
       case EstadoDivision.otraNoAcepto:
-        return '$nombre no aceptó. Tu número sigue completo.';
+        return tr('{nombre} no aceptó. Tu número sigue completo.', {'nombre': nombre});
       case EstadoDivision.cancelada:
-        return 'Cancelaste la división. Tu número sigue completo.';
+        return tr('Cancelaste la división. Tu número sigue completo.');
       case EstadoDivision.noAplicada:
         return textoNoAplicada;
     }
@@ -3185,7 +3186,7 @@ class ResultadoAcomodo {
 }
 
 /// Lo que dice el aviso cuando la misma persona sale en dos filas de la lista (0.33.0).
-const String textoUnaFila = 'Pon una sola fila con todos sus números.';
+String get textoUnaFila => tr('Pon una sola fila con todos sus números.');
 
 /// Lo que se dice antes de crear un san desde Excel donde alguien lleva más números de los que cobra una fecha:
 /// «Ana Pérez y Pedro Rosario llevan 2 números: cada uno cobra en 2 fechas. Respetamos la fecha del Excel y MiSan
@@ -3195,31 +3196,31 @@ String textoExcelVarios(List<String> nombres, List<int> numeros, List<int> turno
   final String quienes = nombres.length == 1
       ? nombres.first
       : nombres.length == 2
-          ? '${nombres[0]} y ${nombres[1]}'
+          ? tr('{nombres} y {nombres2}', {'nombres': nombres[0], 'nombres2': nombres[1]})
           : nombres.length == 3
-              ? '${nombres[0]}, ${nombres[1]} y ${nombres[2]}'
-              : '${nombres[0]}, ${nombres[1]} y ${nombres.length - 2} más';
+              ? tr('{nombres}, {nombres2} y {nombres3}', {'nombres': nombres[0], 'nombres2': nombres[1], 'nombres3': nombres[2]})
+              : tr('{nombres}, {nombres2} y {v1} más', {'nombres': nombres[0], 'nombres2': nombres[1], 'v1': nombres.length - 2});
   final bool iguales = numeros.every((int n) => n == numeros.first) && turnos.every((int t) => t == turnos.first);
   final String cuerpo = nombres.length == 1
-      ? 'lleva ${numeros.first} números: cobra en ${turnos.first} fechas.'
+      ? tr('lleva {numeros} números: cobra en {turnos} fechas.', {'numeros': numeros.first, 'turnos': turnos.first})
       : iguales
-          ? 'llevan ${numeros.first} números: cada uno cobra en ${turnos.first} fechas.'
-          : 'llevan varios números: cada uno cobra en varias fechas.';
-  return '$quienes $cuerpo Respetamos la fecha del Excel y MiSan pone la otra; puedes moverla en Armar.';
+          ? tr('llevan {numeros} números: cada uno cobra en {turnos} fechas.', {'numeros': numeros.first, 'turnos': turnos.first})
+          : tr('llevan varios números: cada uno cobra en varias fechas.');
+  return tr('{quienes} {cuerpo} Respetamos la fecha del Excel y MiSan pone la otra; puedes moverla en Armar.', {'quienes': quienes, 'cuerpo': cuerpo});
 }
 
 /// «el 17 dic», «el 17 dic y el 17 mar», «el 17 dic, el 17 ene y el 17 mar».
 String frasePuestos(List<DateTime> fechas) {
-  final List<String> p = <String>[for (final DateTime f in fechas) 'el ${diaMes(f)}'];
+  final List<String> p = <String>[for (final DateTime f in fechas) tr('el {diaMes}', {'diaMes': diaMes(f)})];
   if (p.isEmpty) return '';
   if (p.length == 1) return p.first;
-  return '${p.sublist(0, p.length - 1).join(', ')} y ${p.last}';
+  return tr('{p} y {p2}', {'p': p.sublist(0, p.length - 1).join(', '), 'p2': p.last});
 }
 
 /// «Una persona no puede llevar más números de los que se cobran en una fecha (10).»
 String textoTopePorFecha(int porFecha, int escala) => porFecha == 1 && escala == 1
-    ? 'En este san cada persona lleva 1 número.'
-    : 'Una persona no puede llevar más números de los que se cobran en una fecha (${cantidadSola(porFecha, escala)}).';
+    ? tr('En este san cada persona lleva 1 número.')
+    : tr('Una persona no puede llevar más números de los que se cobran en una fecha ({cantidadSola}).', {'cantidadSola': cantidadSola(porFecha, escala)});
 
 /// El cambio de una sola persona que abre sitio: [quien] pasa de la fecha [desde] a la fecha
 /// [hasta] y [paraQuien] cabe completa en [fechaParaQuien].
@@ -3496,15 +3497,15 @@ class Armado {
     ];
     if (con.isEmpty) return null;
     String uno(int f, bool primero) =>
-        '${cantidadSola(faltanEn(f), escala)} ${primero ? '${faltanEn(f) <= escala ? tr('puesto') : tr('puestos')} ' : ''}el ${fechaCorta(fechas[f])}';
+        tr('{cantidadSola} {v1}el {fechaCorta}', {'cantidadSola': cantidadSola(faltanEn(f), escala), 'v1': primero ? '${faltanEn(f) <= escala ? tr('puesto') : tr('puestos')} ' : '', 'fechaCorta': fechaCorta(fechas[f])});
     final List<String> partes = <String>[
       for (int k = 0; k < con.length; k++) uno(con[k], k == 0),
     ];
     final String lista = partes.length == 1
         ? partes.first
-        : '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
+        : tr('{partes} y {partes2}', {'partes': partes.sublist(0, partes.length - 1).join(', '), 'partes2': partes.last});
     final bool singular = con.length == 1 && faltanEn(con.first) <= escala;
-    return '${singular ? 'Queda' : 'Quedan'} $lista.';
+    return '${singular ? tr('Queda') : tr('Quedan')} $lista.';
   }
 
   /// Las cantidades (de mayor a menor, menos de lo que lleva hoy) con las que [personaId] cabe
@@ -3667,7 +3668,7 @@ class Armado {
   /// Lo que dice la fila de quien no tiene fecha: «No cabe completo» si no hay dónde ponerle lo suyo.
   /// (0.33.0: quien lleva varios turnos ya no se junta en uno: cobra en varias fechas.)
   String? notaSinFecha(String personaId) {
-    if (noCabeCompleto(personaId)) return 'No cabe completo';
+    if (noCabeCompleto(personaId)) return tr('No cabe completo');
     return null;
   }
 
@@ -3701,40 +3702,40 @@ class Armado {
   List<(TipoRazon, String)> get razonesConTipo {
     final List<(TipoRazon, String)> r = <(TipoRazon, String)>[];
     for (final PersonaArmada m in personasConCantidadMala) {
-      r.add((TipoRazon.cantidad, '${m.miembro.corto} lleva ${cantidadTexto(numerosDe(m.id), escala)}. $textoMediosOEnteros'));
+      r.add((TipoRazon.cantidad, tr('{corto} lleva {cantidadTexto}. {textoMediosOEnteros}', {'corto': m.miembro.corto, 'cantidadTexto': cantidadTexto(numerosDe(m.id), escala), 'textoMediosOEnteros': textoMediosOEnteros})));
     }
     for (final PersonaArmada m in personasPasadasDelTope) {
-      r.add((TipoRazon.tope, '${m.miembro.corto} lleva ${cantidadTexto(numerosDe(m.id), escala)} y el máximo por persona es '
-          '${cantidadTexto(tope, escala)}'));
+      r.add((TipoRazon.tope, tr('{corto} lleva {cantidadTexto} y el máximo por persona es '
+          '{cantidadTexto2}', {'corto': m.miembro.corto, 'cantidadTexto': cantidadTexto(numerosDe(m.id), escala), 'cantidadTexto2': cantidadTexto(tope, escala)})));
     }
     final int? pasada = fechaPasada;
     if (pasada != null) {
       final int sobra = ocupadosEn(pasada) - porFecha;
-      r.add((TipoRazon.fechaPasada, 'La fecha ${pasada + 1} tiene ${cantidadSola(ocupadosEn(pasada), escala)} de '
-          '${cantidadSola(porFecha, escala)}: quítale ${cantidadSola(sobra, escala)}'));
+      r.add((TipoRazon.fechaPasada, tr('La fecha {v1} tiene {cantidadSola} de '
+          '{cantidadSola2}: quítale {cantidadSola3}', {'v1': pasada + 1, 'cantidadSola': cantidadSola(ocupadosEn(pasada), escala), 'cantidadSola2': cantidadSola(porFecha, escala), 'cantidadSola3': cantidadSola(sobra, escala)})));
     }
     final int sd = sinDueno;
     if (sd > 0) {
       final bool uno = sd == escala || (escala == 2 && sd == 1);
-      r.add((TipoRazon.porRepartir, '${uno ? 'Falta' : 'Faltan'} ${cantidadTexto(sd, escala)} por repartir'));
+      r.add((TipoRazon.porRepartir, tr('{v1} {cantidadTexto} por repartir', {'v1': uno ? tr('Falta') : tr('Faltan'), 'cantidadTexto': cantidadTexto(sd, escala)})));
     }
     final int sin = personasSinFecha;
-    if (sin > 0) r.add((TipoRazon.sinFecha, sin == 1 ? 'Hay 1 persona sin fecha' : 'Hay $sin personas sin fecha'));
+    if (sin > 0) r.add((TipoRazon.sinFecha, sin == 1 ? tr('Hay 1 persona sin fecha') : tr('Hay {sin} personas sin fecha', {'sin': sin})));
     if (sd == 0 && sin == 0) {
       for (int i = 0; i < fechas.length; i++) {
         if (faltanEn(i) > 0) {
-          r.add((TipoRazon.fechaIncompleta, 'La fecha ${i + 1} tiene ${cantidadSola(ocupadosEn(i), escala)} de '
-              '${cantidadSola(porFecha, escala)}'));
+          r.add((TipoRazon.fechaIncompleta, tr('La fecha {v1} tiene {cantidadSola} de '
+              '{cantidadSola2}', {'v1': i + 1, 'cantidadSola': cantidadSola(ocupadosEn(i), escala), 'cantidadSola2': cantidadSola(porFecha, escala)})));
           break;
         }
       }
     }
     if (porAceptar.isNotEmpty) {
       final int n = porAceptar.length;
-      r.add((TipoRazon.porAceptar, n == 1 ? 'Hay 1 persona por aceptar' : 'Hay $n personas por aceptar'));
+      r.add((TipoRazon.porAceptar, n == 1 ? tr('Hay 1 persona por aceptar') : tr('Hay {n} personas por aceptar', {'n': n})));
     }
     final int tel = sinTelefono;
-    if (tel > 0) r.add((TipoRazon.telefonos, tel == 1 ? 'Falta 1 teléfono' : 'Faltan $tel teléfonos'));
+    if (tel > 0) r.add((TipoRazon.telefonos, tel == 1 ? tr('Falta 1 teléfono') : tr('Faltan {tel} teléfonos', {'tel': tel})));
     return r;
   }
 
@@ -3770,13 +3771,13 @@ class Armado {
     ]..sort((Puesto x, Puesto y) => x.fecha!.compareTo(y.fecha!));
     if (suyos.isEmpty) return null;
     if (suyos.length == 1) {
-      return 'Le llegan ${moneda.escribe(neto(suyos.first.numeros))} (menos su cuota${gananciaPct > 0 && personaId != organizaId ? ' y la comisión' : ''} de esa fecha).';
+      return tr('Le llegan {dinero} (menos su cuota{v1} de esa fecha).', {'dinero': moneda.escribe(neto(suyos.first.numeros)), 'v1': gananciaPct > 0 && personaId != organizaId ? tr(' y la comisión') : ''});
     }
     final List<String> partes = <String>[
       for (final Puesto p in suyos)
-        'el ${diaMes(fechas[p.fecha!])} ${moneda.escribe(neto(p.numeros))}',
+        tr('el {diaMes} {dinero}', {'diaMes': diaMes(fechas[p.fecha!]), 'dinero': moneda.escribe(neto(p.numeros))}),
     ];
-    return 'Le llegan ${partes.join(', ')} (menos su cuota de cada fecha).';
+    return tr('Le llegan {partes} (menos su cuota de cada fecha).', {'partes': partes.join(', ')});
   }
 
   /// Quién cobra en una fecha, cada persona una sola vez.
@@ -3943,10 +3944,10 @@ class Armado {
     final bool mal = (antes != null && !n.isAfter(antes)) || (despues != null && !n.isBefore(despues));
     if (!mal) return null;
     if (antes != null && despues != null) {
-      return 'Esa fecha tiene que quedar entre el ${diaMes(antes)} y el ${diaMes(despues)}.';
+      return tr('Esa fecha tiene que quedar entre el {diaMes} y el {diaMes2}.', {'diaMes': diaMes(antes), 'diaMes2': diaMes(despues)});
     }
-    if (antes != null) return 'Esa fecha tiene que quedar después del ${diaMes(antes)}.';
-    return 'Esa fecha tiene que quedar antes del ${diaMes(despues!)}.';
+    if (antes != null) return tr('Esa fecha tiene que quedar después del {diaMes}.', {'diaMes': diaMes(antes)});
+    return tr('Esa fecha tiene que quedar antes del {diaMes}.', {'diaMes': diaMes(despues!)});
   }
 
   /// Acomoda a quienes no tienen fecha buscando con vuelta atrás la combinación en que todos caben.
@@ -4308,15 +4309,15 @@ CuentasPorNumeros cuentasPorNumeros(int cuota, int reparte, int fechas,
   }
   if (medios && cuota.isOdd) {
     return CuentasPorNumeros._(
-        0, 0, 0, 'Con medio número, lo que paga cada número tiene que ser par.', moneda: moneda);
+        0, 0, 0, tr('Con medio número, lo que paga cada número tiene que ser par.'), moneda: moneda);
   }
   if (medios && (cuota * fechas).isOdd) {
     return CuentasPorNumeros._(
-        0, 0, 0, 'Con medio número, lo que cobra cada número tiene que ser par.', moneda: moneda);
+        0, 0, 0, tr('Con medio número, lo que cobra cada número tiene que ser par.'), moneda: moneda);
   }
   if (reparte % cuota != 0) {
     return CuentasPorNumeros._(
-        0, 0, 0, '${moneda.escribe(reparte)} no da números enteros de ${moneda.escribe(cuota)}.', moneda: moneda);
+        0, 0, 0, tr('{dinero} no da números enteros de {dinero2}.', {'dinero': moneda.escribe(reparte), 'dinero2': moneda.escribe(cuota)}), moneda: moneda);
   }
   final int numeros = reparte ~/ cuota;
   if (numeros % fechas != 0) {
@@ -4337,9 +4338,9 @@ CuentasPorNumeros cuentasPorNumeros(int cuota, int reparte, int fechas,
     final List<int> prueba = <int>[if (abajo != null) abajo, if (arriba != null) arriba];
     final String sugerencia = prueba.isEmpty
         ? ''
-        : ' Prueba con ${prueba.map((int d) => '$d').join(' o con ')}.';
+        : tr(' Prueba con {prueba}.', {'prueba': prueba.map((int d) => '$d').join(tr(' o con '))});
     return CuentasPorNumeros._(numeros, 0, 0,
-        '$numeros ${numeros == 1 ? 'número no se reparte' : 'números no se reparten'} parejo en $fechas fechas.$sugerencia', moneda: moneda);
+        tr('{numeros} {v1} parejo en {fechas} fechas.{sugerencia}', {'numeros': numeros, 'v1': numeros == 1 ? tr('número no se reparte') : tr('números no se reparten'), 'fechas': fechas, 'sugerencia': sugerencia}), moneda: moneda);
   }
   return CuentasPorNumeros._(numeros, numeros ~/ fechas, cuota * fechas, null,
       medios: medios, cuota: cuota, moneda: moneda);
@@ -4347,11 +4348,11 @@ CuentasPorNumeros cuentasPorNumeros(int cuota, int reparte, int fechas,
 
 /// «Son 100 números. Cada número cobra RD$10,000. En cada fecha cobran 10 números.»
 String fraseDeCuentas(CuentasPorNumeros c) {
-  final String son = '${c.numeros} ${c.numeros == 1 ? 'número' : 'números'}';
-  final String cobran = c.porFecha == 1 ? 'cobra 1 número' : 'cobran ${c.porFecha} números';
-  final String base = 'Son $son. Cada número cobra ${c.moneda.escribe(c.cadaNumeroCobra)}. En cada fecha $cobran.';
+  final String son = '${c.numeros} ${c.numeros == 1 ? tr('número') : tr('números')}';
+  final String cobran = c.porFecha == 1 ? tr('cobra 1 número') : tr('cobran {porFecha} números', {'porFecha': c.porFecha});
+  final String base = tr('Son {son}. Cada número cobra {dinero}. En cada fecha {cobran}.', {'son': son, 'dinero': c.moneda.escribe(c.cadaNumeroCobra), 'cobran': cobran});
   if (!c.medios) return base;
-  return '$base Medio número paga ${c.moneda.escribe(c.pagaMedio)} por fecha y cobra ${c.moneda.escribe(c.cobraMedio)}.';
+  return tr('{base} Medio número paga {dinero} por fecha y cobra {dinero2}.', {'base': base, 'dinero': c.moneda.escribe(c.pagaMedio), 'dinero2': c.moneda.escribe(c.cobraMedio)});
 }
 
 /// Una fila de la tabla del demo: quién, cuántos medios (2 = un número), en qué fecha (posición, o
@@ -4526,7 +4527,7 @@ List<String> avisosDePedidos(San san) {
   return <String>[
     for (final PersonaArmada p in a.personas)
       if (piden.containsKey(p.id) && a.puestos.any((Puesto s) => s.personaId == p.id && s.fecha == null))
-        'A ${p.nombre} no le cabe en la fecha que pidió.',
+        tr('A {nombre} no le cabe en la fecha que pidió.', {'nombre': p.nombre}),
   ];
 }
 
@@ -5032,7 +5033,7 @@ List<String> get idsSanesAdministrados =>
     sanesQueAdministras.map((San s) => s.id).toList();
 
 /// «4 sanes · administras 3»: la línea de la banda de Sanes y de Perfil.
-String get resumenSanes => '${sanesTodos.length} sanes · administras ${sanesQueAdministras.length}';
+String get resumenSanes => tr('{sanesTodos} sanes · administras {sanesQueAdministras}', {'sanesTodos': sanesTodos.length, 'sanesQueAdministras': sanesQueAdministras.length});
 
 /// Cómo se nombran los cuatro canales en una frase: «notificación y correo».
 String textoCanales(List<bool> marcados) {
@@ -5043,18 +5044,18 @@ String textoCanales(List<bool> marcados) {
   ];
   if (activos.isEmpty) return '';
   if (activos.length == 1) return activos.first;
-  return '${activos.sublist(0, activos.length - 1).join(', ')} y ${activos.last}';
+  return tr('{activos} y {activos2}', {'activos': activos.sublist(0, activos.length - 1).join(', '), 'activos2': activos.last});
 }
 
 /// Vista previa del recordatorio de cada san que administras.
 String vistaPreviaRecordatorio(String id) {
   switch (id) {
     case 'contabilidad':
-      return 'Hola, Eddy. Te recordamos que tus 4 números del San de Contabilidad (${contabilidad.dinero(4000)}) vencen el dom 27 dic. Esa fecha cobran Junior M. y Ana Lucía F. — MiSan';
+      return tr('Hola, Eddy. Te recordamos que tus 4 números del San de Contabilidad ({dinero}) vencen el dom 27 dic. Esa fecha cobran Junior M. y Ana Lucía F. — MiSan', {'dinero': contabilidad.dinero(4000)});
     case 'barrio':
-      return 'Hola, Ramón. Te recordamos que la cuota del San del barrio (${barrio.dinero(1000)}) vence el sáb 5 dic. Ese día se rifa quién recibe los ${barrio.dinero(8000)}. — MiSan';
+      return tr('Hola, Ramón. Te recordamos que la cuota del San del barrio ({dinero}) vence el sáb 5 dic. Ese día se rifa quién recibe los {dinero2}. — MiSan', {'dinero': barrio.dinero(1000), 'dinero2': barrio.dinero(8000)});
     default:
-      return 'Hola, Darío. Te recordamos que la cuota del San de la oficina (${oficina.dinero(2000)}) vence el 15 dic. Este turno recibe Yokasta Rodríguez. — MiSan';
+      return tr('Hola, Darío. Te recordamos que la cuota del San de la oficina ({dinero}) vence el 15 dic. Este turno recibe Yokasta Rodríguez. — MiSan', {'dinero': oficina.dinero(2000)});
   }
 }
 
@@ -5146,11 +5147,11 @@ class RepeticionSorteo {
   bool get saleIgual => total > 0 && movidos.isEmpty;
 
   String get texto => total == 0
-      ? 'No había a quién sortear: no hay nada que comparar.'
+      ? tr('No había a quién sortear: no hay nada que comparar.')
       : saleIgual
-      ? 'Sale igual: $igual de $total personas en la misma fecha.'
-      : 'Ya no sale igual: después del sorteo se movió a ${movidos.length} '
-          '${movidos.length == 1 ? 'persona' : 'personas'} a mano.';
+      ? tr('Sale igual: {igual} de {total} personas en la misma fecha.', {'igual': igual, 'total': total})
+      : tr('Ya no sale igual: después del sorteo se movió a {movidos} '
+          '{v1} a mano.', {'movidos': movidos.length, 'v1': movidos.length == 1 ? tr('persona') : tr('personas')});
 }
 
 /// Repite el sorteo sobre la lista guardada [antes] con la [clave] y lo compara con [actual]
@@ -5265,7 +5266,7 @@ class CuotaHistorial {
 const String claveRevisiones = 'misan.revisiones';
 const int versionRevisiones = 1;
 
-const String _horaConfirmacion = 'hoy, 10:05 a. m.';
+String get _horaConfirmacion => tr('hoy, 10:05 a. m.');
 
 /// Lo que la persona va escribiendo en el registro (solo en memoria).
 /// «+1 (809) •••-0123», «+34 ••• •• 56 78»: el número nacional tapado y el país a la vista.
@@ -5435,18 +5436,18 @@ class PlantillaSan {
   String get cuando {
     switch (calendario.frecuencia) {
       case Frecuencia.quincenal:
-        return 'quincenal, los ${calendario.descripcion}';
+        return tr('quincenal, los {descripcion}', {'descripcion': calendario.descripcion});
       case Frecuencia.semanal:
-        return 'semanal, ${calendario.descripcion}';
+        return tr('semanal, {descripcion}', {'descripcion': calendario.descripcion});
       case Frecuencia.mensual:
-        return 'mensual, ${calendario.descripcion}';
+        return tr('mensual, {descripcion}', {'descripcion': calendario.descripcion});
     }
   }
 
   /// «28 personas · 100 números · mensual, el día 27 · RD$1,000 el número».
   String get detalle => porNumeros
-      ? '${contar(integrantes.length, 'persona', 'personas')} · ${cantidadSola(totalNumeros, escala)} números · $cuando · ${dinero(valor)} el número'
-      : '${contar(integrantes.length, 'persona', 'personas')} · $cuando · ${dinero(valor)} la cuota';
+      ? tr('{contar} · {cantidadSola} números · {cuando} · {dinero} el número', {'contar': contar(integrantes.length, tr('persona'), tr('personas')), 'cantidadSola': cantidadSola(totalNumeros, escala), 'cuando': cuando, 'dinero': dinero(valor)})
+      : tr('{contar} · {cuando} · {dinero} la cuota', {'contar': contar(integrantes.length, tr('persona'), tr('personas')), 'cuando': cuando, 'dinero': dinero(valor)});
 
   /// «San de Contabilidad · 28 personas · 100 números · mensual, el día 27 · RD$1,000 el número».
   String get resumen => '$nombre · $detalle';
@@ -6253,8 +6254,8 @@ class EstadoApp extends ChangeNotifier {
         id: 'rifa-${x.fecha.month}-${x.fecha.day}',
         tipo: TipoAviso.turno,
         grupo: GrupoAviso.hoy,
-        texto: 'Salió ${x.salieron.map((Boleto b) => b.miembro.corto).join(' y ')} '
-            'en la rifa del ${fechaCorta(x.fecha)}',
+        texto: tr('Salió {salieron} '
+            'en la rifa del {fechaCorta}', {'salieron': x.salieron.map((Boleto b) => b.miembro.corto).join(tr(' y ')), 'fechaCorta': fechaCorta(x.fecha)}),
         hora: tr('ahora'),
         cuando: DateTime(2026, 12, 3, 23, 59),
         ruta: '/san/barrio',
@@ -6304,52 +6305,52 @@ class EstadoApp extends ChangeNotifier {
           m,
           EstadoCuota.propia,
           m == yo
-              ? 'Tu propia cuota · cuenta como pagada'
-              : 'Cobra en esta fecha · su cuota se descuenta de lo que cobra');
+              ? tr('Tu propia cuota · cuenta como pagada')
+              : tr('Cobra en esta fecha · su cuota se descuenta de lo que cobra'));
     }
     // Cubierta en esta entrega: a quien cobra ya le llegó; la persona le debe a quien la cubrió.
     final RegistroPago? cubierta = _cubiertaEn(san, k, m);
     if (cubierta != null) {
       final Miembro? quien = miembroDelLibro(san, cubierta.cubrio);
-      return CuotaMiembro(m, EstadoCuota.confirmado, 'La cubrió ${quien?.corto ?? 'quien organiza'}');
+      return CuotaMiembro(m, EstadoCuota.confirmado, tr('La cubrió {v1}', {'v1': quien?.corto ?? tr('quien organiza')}));
     }
     final RegistroPago? p = pagoEn(san, k, m, recibe, fecha: e.fecha);
     if (p != null && !p.cubierta) {
       switch (p.estado) {
         case EstadoMovimiento.confirmado:
           return CuotaMiembro(
-              m, EstadoCuota.confirmado, p.nota.isNotEmpty ? p.nota : 'Confirmado $_horaConfirmacion');
+              m, EstadoCuota.confirmado, p.nota.isNotEmpty ? p.nota : tr('Confirmado {horaConfirmacion}', {'horaConfirmacion': _horaConfirmacion}));
         case EstadoMovimiento.enviado:
           return CuotaMiembro(
             m,
             EstadoCuota.porConfirmar,
-            p.nota.isNotEmpty ? p.nota : 'Envió el ${fechaSinDia(p.cuando)}',
+            p.nota.isNotEmpty ? p.nota : tr('Envió el {fechaSinDia}', {'fechaSinDia': fechaSinDia(p.cuando)}),
             capturaRepetida: p.repetido,
           );
         case EstadoMovimiento.noLlego:
-          return CuotaMiembro(m, EstadoCuota.noLlego, 'Marcado $_horaConfirmacion');
+          return CuotaMiembro(m, EstadoCuota.noLlego, tr('Marcado {horaConfirmacion}', {'horaConfirmacion': _horaConfirmacion}));
         case EstadoMovimiento.pideOtro:
-          return CuotaMiembro(m, EstadoCuota.pendiente, 'Le pediste otro comprobante');
+          return CuotaMiembro(m, EstadoCuota.pendiente, tr('Le pediste otro comprobante'));
       }
     }
     final List<DeudaDeCuota> deudas = deudasDe(san, m);
     if (p != null && p.cubierta && p.devuelta && deudas.isEmpty) {
-      return CuotaMiembro(m, EstadoCuota.confirmado, 'Le pagó a quien cubrió su cuota');
+      return CuotaMiembro(m, EstadoCuota.confirmado, tr('Le pagó a quien cubrió su cuota'));
     }
-    final String esta = 'la del ${fechaSinDia(e.fecha)}';
-    if (deudas.isEmpty) return CuotaMiembro(m, EstadoCuota.pendiente, 'Vence el ${fechaSinDia(e.fecha)}');
+    final String esta = tr('la del {fechaSinDia}', {'fechaSinDia': fechaSinDia(e.fecha)});
+    if (deudas.isEmpty) return CuotaMiembro(m, EstadoCuota.pendiente, tr('Vence el {fechaSinDia}', {'fechaSinDia': fechaSinDia(e.fecha)}));
     final List<String> partes = <String>[
       for (final DeudaDeCuota d in deudas)
         if (d.cubiertaPor == null)
-          'la del ${fechaSinDia(d.fecha)}'
+          tr('la del {fechaSinDia}', {'fechaSinDia': fechaSinDia(d.fecha)})
         else
-          'la del ${fechaSinDia(d.fecha)} (la cubrió ${d.cubiertaPor!.corto})',
+          tr('la del {fechaSinDia} (la cubrió {corto})', {'fechaSinDia': fechaSinDia(d.fecha), 'corto': d.cubiertaPor!.corto}),
       if (!deudas.any((DeudaDeCuota d) => d.entrega == k)) esta,
     ];
     final String lista = partes.length == 1
         ? partes.first
-        : '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
-    return CuotaMiembro(m, EstadoCuota.atrasado, 'Debe $lista');
+        : tr('{partes} y {partes2}', {'partes': partes.sublist(0, partes.length - 1).join(', '), 'partes2': partes.last});
+    return CuotaMiembro(m, EstadoCuota.atrasado, tr('Debe {lista}', {'lista': lista}));
   }
 
   /// El San de la oficina como está hoy (con las salidas ya hechas).
@@ -6525,7 +6526,7 @@ class EstadoApp extends ChangeNotifier {
           referencia: x.referencia,
           pidioOtro: x.pidioOtro,
           entrega: e.indice,
-          etiqueta: 'Cuota del ${fechaSinDia(e.fecha)} · atrasada',
+          etiqueta: tr('Cuota del {fechaSinDia} · atrasada', {'fechaSinDia': fechaSinDia(e.fecha)}),
         ));
       }
     }
@@ -6627,17 +6628,17 @@ class EstadoApp extends ChangeNotifier {
         final Miembro? m = miembroDelLibro(san, x.de);
         if (m == null) continue;
         final String quien = m.corto;
-        final String pago = 'su pago de ${san.dinero(_montoDe(san, m))} en «${san.nombre}»';
+        final String pago = tr('su pago de {dinero} en «{nombre}»', {'dinero': san.dinero(_montoDe(san, m)), 'nombre': san.nombre});
         final String texto;
         final TipoAviso tipo;
         if (x.estado == EstadoMovimiento.confirmado) {
-          texto = 'Le avisamos a $quien: $pago fue confirmado.';
+          texto = tr('Le avisamos a {quien}: {pago} fue confirmado.', {'quien': quien, 'pago': pago});
           tipo = TipoAviso.confirmado;
         } else if (x.estado == EstadoMovimiento.noLlego) {
-          texto = 'Le avisamos a $quien: $pago no llegó. Puede volver a mandar el comprobante.';
+          texto = tr('Le avisamos a {quien}: {pago} no llegó. Puede volver a mandar el comprobante.', {'quien': quien, 'pago': pago});
           tipo = TipoAviso.captura;
         } else if (x.estado == EstadoMovimiento.pideOtro) {
-          texto = 'Le avisamos a $quien: falta otro comprobante de $pago.';
+          texto = tr('Le avisamos a {quien}: falta otro comprobante de {pago}.', {'quien': quien, 'pago': pago});
           tipo = TipoAviso.captura;
         } else {
           continue;
@@ -8045,8 +8046,8 @@ class EstadoApp extends ChangeNotifier {
 
   /// «Apagados» o «Activos · por notificación».
   String resumenRecordatorios(String id) => _recordatoriosActivos(id)
-      ? 'Activos · por ${textoCanales(_canalesRec[id]!)}'
-      : 'Apagados';
+      ? tr('Activos · por {textoCanales}', {'textoCanales': textoCanales(_canalesRec[id]!)})
+      : tr('Apagados');
 
   /// Cuántos de los sanes que administras tienen recordatorios activos.
   int get recordatoriosActivos =>
@@ -8100,7 +8101,7 @@ class EstadoApp extends ChangeNotifier {
 
   /// «Por notificación y correo».
   String get resumenCanales =>
-      _canales.contains(true) ? 'Por ${textoCanales(_canales)}' : 'Sin avisos';
+      _canales.contains(true) ? tr('Por {textoCanales}', {'textoCanales': textoCanales(_canales)}) : tr('Sin avisos');
 
   // ---------- Sesión e invitaciones ----------
 
@@ -8191,7 +8192,7 @@ class EstadoApp extends ChangeNotifier {
         monto: deConta.fold(0, (int a, Transferencia x) => a + x.monto),
         para: deConta.length == 1
             ? deConta.first.para.corto
-            : deConta.map((Transferencia x) => '${x.para.corto} ${contabilidad.dinero(x.monto)}').join(' y a '),
+            : deConta.map((Transferencia x) => '${x.para.corto} ${contabilidad.dinero(x.monto)}').join(tr(' y a ')),
         // Cómo va tu pago: lo que diga el libro.
         estado: switch (pagoEn(contabilidad, contabilidad.proximaFecha, yo, deConta.first.para)
             ?.estado) {
@@ -8247,7 +8248,7 @@ class EstadoApp extends ChangeNotifier {
         san: contabilidad,
         fecha: contabilidad.fechasCobro[0],
         monto: primera.fold(0, (int a, Transferencia x) => a + x.monto),
-        para: primera.map((Transferencia x) => x.para.corto).join(' y '),
+        para: primera.map((Transferencia x) => x.para.corto).join(tr(' y ')),
         estado: EstadoPagoYo.confirmado,
         pagoEl: '27 nov',
       ));
@@ -8329,7 +8330,7 @@ class EstadoApp extends ChangeNotifier {
           id: 'wanda-captura',
           tipo: TipoAviso.captura,
           grupo: GrupoAviso.hoy,
-          texto: 'Wanda E. te envió la cuota del ${oficina.fechaCuota}. Falta que la confirmes.',
+          texto: tr('Wanda E. te envió la cuota del {fechaCuota}. Falta que la confirmes.', {'fechaCuota': oficina.fechaCuota}),
           hora: '9:40 a. m.',
           cuando: DateTime(2026, 12, 3, 9, 40),
           ruta: '/validar',
@@ -8339,7 +8340,7 @@ class EstadoApp extends ChangeNotifier {
           id: 'wanda-captura',
           tipo: TipoAviso.confirmado,
           grupo: GrupoAviso.hoy,
-          texto: 'Confirmaste la cuota del ${oficina.fechaCuota} de Wanda E.',
+          texto: tr('Confirmaste la cuota del {fechaCuota} de Wanda E.', {'fechaCuota': oficina.fechaCuota}),
           hora: '9:40 a. m.',
           cuando: DateTime(2026, 12, 3, 9, 40),
           ruta: '/cuotas',
@@ -8349,7 +8350,7 @@ class EstadoApp extends ChangeNotifier {
           id: 'familiar-enviado',
           tipo: TipoAviso.confirmado,
           grupo: GrupoAviso.hoy,
-          texto: 'Enviaste tu cuota a $quien · falta que confirme',
+          texto: tr('Enviaste tu cuota a {quien} · falta que confirme', {'quien': quien}),
           hora: '10:02 a. m.',
           cuando: DateTime(2026, 12, 3, 10, 2),
           ruta: '/pagos',
@@ -8359,7 +8360,7 @@ class EstadoApp extends ChangeNotifier {
           id: 'familiar-confirmado',
           tipo: TipoAviso.confirmado,
           grupo: GrupoAviso.hoy,
-          texto: '$quien confirmó tu cuota',
+          texto: tr('{quien} confirmó tu cuota', {'quien': quien}),
           hora: '10:20 a. m.',
           cuando: DateTime(2026, 12, 3, 10, 20),
           ruta: '/pagos',
@@ -8368,7 +8369,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'familiar-recordatorio',
         tipo: TipoAviso.recordatorio,
         grupo: GrupoAviso.semana,
-        texto: 'Tu cuota de ${familiar.dinero(familiar.cuota)} del San familiar vence el ${fechaConDia(familiar.fechaCuota)}',
+        texto: tr('Tu cuota de {dinero} del San familiar vence el {fechaConDia}', {'dinero': familiar.dinero(familiar.cuota), 'fechaConDia': fechaConDia(familiar.fechaCuota)}),
         hora: fechaCorta(DateTime(2026, 12, 1)),
           cuando: DateTime(2026, 12, 1, 9, 0),
         ruta: '/pagar',
@@ -8377,7 +8378,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'almacen-invitacion',
         tipo: TipoAviso.invitacion,
         grupo: GrupoAviso.hoy,
-        texto: '${sanAlmacen.organiza.corto} te invitó a «${sanAlmacen.nombre}»',
+        texto: tr('{corto} te invitó a «{nombre}»', {'corto': sanAlmacen.organiza.corto, 'nombre': sanAlmacen.nombre}),
         hora: '7:50 a. m.',
         cuando: DateTime(2026, 12, 3, 7, 50),
         ruta: '/u/R9T4ALMC',
@@ -8386,7 +8387,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'primas-invitacion',
         tipo: TipoAviso.invitacion,
         grupo: GrupoAviso.hoy,
-        texto: '${sanPrimas.organiza.corto} te invitó a «${sanPrimas.nombre}»',
+        texto: tr('{corto} te invitó a «{nombre}»', {'corto': sanPrimas.organiza.corto, 'nombre': sanPrimas.nombre}),
         hora: '8:15 a. m.',
           cuando: DateTime(2026, 12, 3, 8, 15),
         ruta: '/invitacion',
@@ -8395,7 +8396,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'primas-acepto',
         tipo: TipoAviso.confirmado,
         grupo: GrupoAviso.semana,
-        texto: 'Massiel U. aceptó entrar a San del equipo (2 de 8)',
+        texto: tr('Massiel U. aceptó entrar a San del equipo (2 de 8)'),
         hora: 'mar 1 dic', // idiomas: no
           cuando: DateTime(2026, 12, 1, 12, 0),
         ruta: '/invitar',
@@ -8404,7 +8405,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'primas-no-quiso',
         tipo: TipoAviso.cancelado,
         grupo: GrupoAviso.semana,
-        texto: 'Pedro A. no quiso entrar a San del equipo',
+        texto: tr('Pedro A. no quiso entrar a San del equipo'),
         hora: 'lun 30 nov', // idiomas: no
           cuando: DateTime(2026, 11, 30, 12, 0),
         ruta: '/invitar',
@@ -8413,7 +8414,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'cambio-turno',
         tipo: TipoAviso.cambio,
         grupo: GrupoAviso.semana,
-        texto: 'Franklin T. pidió cambiar su turno con Yudelka B.',
+        texto: tr('Franklin T. pidió cambiar su turno con Yudelka B.'),
         hora: tr('ayer'),
           cuando: DateTime(2026, 12, 2, 17, 0),
         ruta: '/cambio',
@@ -8422,7 +8423,7 @@ class EstadoApp extends ChangeNotifier {
         id: 'turno-15dic',
         tipo: TipoAviso.turno,
         grupo: GrupoAviso.antes,
-        texto: 'Te toca cobrar el 15 dic: te llegan ${oficina.dinero(18000)} (tu turno de ${oficina.dinero(20000)} menos tu cuota).',
+        texto: tr('Te toca cobrar el 15 dic: te llegan {dinero} (tu turno de {dinero2} menos tu cuota).', {'dinero': oficina.dinero(18000), 'dinero2': oficina.dinero(20000)}),
         hora: 'sáb 28 nov', // idiomas: no
           cuando: DateTime(2026, 11, 28, 9, 0),
         ruta: '/san/oficina',
@@ -8432,7 +8433,7 @@ class EstadoApp extends ChangeNotifier {
         tipo: TipoAviso.confirmado,
         grupo: GrupoAviso.antes,
         alguienRecibio: true,
-        texto: 'Rafael R. recibió ${familiar.dinero(4000)} del San familiar',
+        texto: tr('Rafael R. recibió {dinero} del San familiar', {'dinero': familiar.dinero(4000)}),
         hora: 'sáb 28 nov', // idiomas: no
           cuando: DateTime(2026, 11, 28, 15, 0),
         ruta: '/familiar',
@@ -8529,7 +8530,7 @@ class EstadoApp extends ChangeNotifier {
       fecha: fecha,
       estado: EstadoCuota.confirmado,
       confirmo: recibe == yo ? 'tú' : recibe.corto, // idiomas: no
-      confirmadoEn: '${fechaSinDia(dia)} 10:05 a. m.',
+      confirmadoEn: tr('{fechaSinDia} 10:05 a. m.', {'fechaSinDia': fechaSinDia(dia)}),
       conCaptura: true,
     );
   }

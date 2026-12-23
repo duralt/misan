@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/cambios_reales.dart';
 import '../../real/sanes_reales.dart';
@@ -95,7 +96,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
   String get _organiza {
     final String? fila = sanesReales.libro.filaOrganiza(widget.sanId);
     final String n = fila == null ? '' : sanesReales.libro.nombreDe(fila).trim();
-    return n.isEmpty ? 'quien organiza' : n;
+    return n.isEmpty ? tr('quien organiza') : n;
   }
 
   Future<void> _pedir(San san, int indice, TurnoParaCambiar b) async {
@@ -114,7 +115,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
       ),
     );
     if (enviado == null || !mounted) return;
-    avisar(context, conPunto('Listo: le avisamos a $enviado'));
+    avisar(context, conPunto(tr('Listo: le avisamos a {enviado}', {'enviado': enviado})));
     await _leer();
   }
 
@@ -123,13 +124,13 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     final ColoresMiSan k = context.col;
     final List<DateTime> fechas = <DateTime>[for (final int i in mios) san.fechasCobro[i]];
     final int unidades = mios.fold(0, (int a, int i) => a + _misUnidadesEn(san, i));
-    final List<String> textos = <String>[for (final DateTime f in fechas) 'el ${diaDelMesLargo(f)}'];
+    final List<String> textos = <String>[for (final DateTime f in fechas) tr('el {diaDelMesLargo}', {'diaDelMesLargo': diaDelMesLargo(f)})];
     final String cuando =
-        textos.length == 1 ? textos.first : '${textos.sublist(0, textos.length - 1).join(', ')} y ${textos.last}';
+        textos.length == 1 ? textos.first : tr('{textos} y {textos2}', {'textos': textos.sublist(0, textos.length - 1).join(', '), 'textos2': textos.last});
     final String por = unidades == san.escala
-        ? 'tu número'
-        : (unidades < san.escala ? 'tu medio número' : 'tus ${_cuantos(unidades, san.escala)}');
-    final String dia = fechas.length == 1 ? 'Ese día' : 'Esos días';
+        ? tr('tu número')
+        : (unidades < san.escala ? tr('tu medio número') : tr('tus {cuantos}', {'cuantos': _cuantos(unidades, san.escala)}));
+    final String dia = fechas.length == 1 ? tr('Ese día') : tr('Esos días');
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.all(20),
@@ -137,11 +138,11 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('Ya se hizo la rifa', style: t.textTheme.bodyMedium!.copyWith(color: k.sobreBandaSuave)),
+            Text(tr('Ya se hizo la rifa'), style: t.textTheme.bodyMedium!.copyWith(color: k.sobreBandaSuave)),
             const SizedBox(height: 6),
-            Text('Te toca $cuando', style: estiloTitulo(30, altura: 1.15, color: k.sobreBanda)),
+            Text(tr('Te toca {cuando}', {'cuando': cuando}), style: estiloTitulo(30, altura: 1.15, color: k.sobreBanda)),
             const SizedBox(height: 8),
-            Text('$dia cobras ${san.dinero(san.cobroDeUnidades(unidades))} por $por.',
+            Text(tr('{dia} cobras {dinero} por {por}.', {'dia': dia, 'dinero': san.dinero(san.cobroDeUnidades(unidades)), 'por': por}),
                 style: t.textTheme.bodyLarge!.copyWith(color: k.sobreBandaSuave)),
           ],
         ),
@@ -156,18 +157,18 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     if (s == null || d == null) return null;
     final ThemeData t = Theme.of(context);
     final ColoresMiSan k = context.col;
-    final String la = s.pidieron == 1 ? 'la pidió 1 persona' : 'la pidieron ${s.pidieron} personas';
+    final String la = s.pidieron == 1 ? tr('la pidió 1 persona') : tr('la pidieron {pidieron} personas', {'pidieron': s.pidieron});
     // Tras un cambio de turno esa fecha ya no es la mía: se dice qué pedí, sin decir que me tocó.
     final bool sigueMia = _misCobros(san).any((int i) => DateUtils.isSameDay(san.fechasCobro[i], d));
-    final String cabian = s.cabian == 1 ? 'cabía 1' : 'cabían ${s.cabian}';
-    final String cuantas = 'L${la.substring(1)} y $cabian';
+    final String cabian = s.cabian == 1 ? tr('cabía 1') : tr('cabían {cabian}', {'cabian': s.cabian});
+    final String cuantas = tr('L{la} y {cabian}', {'la': la.substring(1), 'cabian': cabian});
     final String resto = !s.salio
-        ? '. $cuantas: se sorteó y no saliste.'
+        ? tr('. {cuantas}: se sorteó y no saliste.', {'cuantas': cuantas})
         : !sigueMia
             ? (s.pidieron > s.cabian ? '. $cuantas.' : '.')
             : s.pidieron > s.cabian
-                ? ' y saliste: $la y $cabian.'
-                : ' y te tocó.';
+                ? tr(' y saliste: {la} y {cabian}.', {'la': la, 'cabian': cabian})
+                : tr(' y te tocó.');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -177,7 +178,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
       ),
       child: Text.rich(
         TextSpan(children: <InlineSpan>[
-          const TextSpan(text: 'Pediste el '),
+          TextSpan(text: tr('Pediste el ')),
           TextSpan(text: diaDelMesLargo(d), style: const TextStyle(fontWeight: FontWeight.w700)),
           TextSpan(text: resto),
         ]),
@@ -200,17 +201,17 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     final bool letraGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return <Widget>[
       const SizedBox(height: 24),
-      Semantics(header: true, child: Text('¿Prefieres otra fecha?', style: t.textTheme.titleLarge)),
+      Semantics(header: true, child: Text(tr('¿Prefieres otra fecha?'), style: t.textTheme.titleLarge)),
       const SizedBox(height: 6),
       if (_turnos.isEmpty)
         Text(
           pendiente == null
-              ? 'Nadie más lleva $cuantos: no hay con quién cambiar.'
-              : 'Ya pediste cambiar con ${pendiente.conNombre}. Míralo en «Cambios de turno», en el san.',
+              ? tr('Nadie más lleva {cuantos}: no hay con quién cambiar.', {'cuantos': cuantos})
+              : tr('Ya pediste cambiar con {conNombre}. Míralo en «Cambios de turno», en el san.', {'conNombre': pendiente.conNombre}),
           style: suave,
         )
       else ...<Widget>[
-        Text('Puedes cambiar con quienes llevan $cuantos, igual que tú.', style: suave),
+        Text(tr('Puedes cambiar con quienes llevan {cuantos}, igual que tú.', {'cuantos': cuantos}), style: suave),
         const SizedBox(height: 12),
         Grupo(
           margen: EdgeInsets.zero,
@@ -232,7 +233,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
                           if (x.fecha != null)
                             Text.rich(
                               TextSpan(children: <InlineSpan>[
-                                const TextSpan(text: 'Cobra el '),
+                                TextSpan(text: tr('Cobra el ')),
                                 TextSpan(
                                     text: diaDelMesLargo(x.fecha!),
                                     style: TextStyle(fontWeight: FontWeight.w700, color: k.tinta)),
@@ -253,8 +254,8 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
         const SizedBox(height: 12),
         // Mientras el san se arma no hay «Cambiar mi turno»: se vuelve a esta pantalla desde el san.
         Text(
-          'La otra persona tiene que aceptar y después lo aprueba quien organiza. '
-          '${sanesReales.estadoDe[san.id] == 'formando' ? 'Puedes pedirlo más tarde: entra al san y toca «Tu fecha de cobro».' : 'Puedes pedirlo más tarde en «Cambiar mi turno».'}',
+          tr('La otra persona tiene que aceptar y después lo aprueba quien organiza. '
+          '{v1}', {'v1': sanesReales.estadoDe[san.id] == 'formando' ? tr('Puedes pedirlo más tarde: entra al san y toca «Tu fecha de cobro».') : tr('Puedes pedirlo más tarde en «Cambiar mi turno».')}),
           style: suave,
         ),
       ],
@@ -269,7 +270,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
           textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14),
         ),
         onPressed: () => _pedir(san, indice, x),
-        child: const Text('Pedir cambio'),
+        child: Text(tr('Pedir cambio')),
       );
 
   @override
@@ -280,22 +281,22 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     final List<int> porVenir = san == null ? const <int>[] : misTurnosPorVenir(san);
     final List<Widget> hijos;
     if (_cargando) {
-      hijos = const <Widget>[
+      hijos = <Widget>[
         Padding(
-          padding: EdgeInsets.only(top: 48),
-          child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+          padding: const EdgeInsets.only(top: 48),
+          child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
         ),
       ];
     } else if (_error != null) {
       hijos = <Widget>[
         ErrorConIcono(_error!),
         const SizedBox(height: 16),
-        Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _leer, child: const Text('Reintentar'))),
+        Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _leer, child: Text(tr('Reintentar')))),
       ];
     } else if (san == null) {
-      hijos = <Widget>[Text('No encontramos este san.', style: t.textTheme.bodyLarge)];
+      hijos = <Widget>[Text(tr('No encontramos este san.'), style: t.textTheme.bodyLarge)];
     } else if (mios.isEmpty) {
-      hijos = <Widget>[Text('Todavía no tienes fecha en este san.', style: t.textTheme.bodyLarge)];
+      hijos = <Widget>[Text(tr('Todavía no tienes fecha en este san.'), style: t.textTheme.bodyLarge)];
     } else {
       final Widget? pedido = _loPedido(context, san);
       hijos = <Widget>[
@@ -312,7 +313,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Text('Tu fecha de cobro'),
+            Text(tr('Tu fecha de cobro')),
             if (san != null)
               Text(san.nombre,
                   maxLines: 1,
@@ -327,7 +328,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
               Expanded(
                 child: FilledButton(
                   onPressed: () => volver(context, '/san/${widget.sanId}'),
-                  child: Text('Me quedo con el ${diaDelMesLargo(san.fechasCobro[mios.first])}',
+                  child: Text(tr('Me quedo con el {diaDelMesLargo}', {'diaDelMesLargo': diaDelMesLargo(san.fechasCobro[mios.first])}),
                       textAlign: TextAlign.center),
                 ),
               ),
@@ -412,15 +413,15 @@ class _EstadoHojaPedir extends State<_HojaPedir> {
     final String corto = widget.nombre.trim().split(' ').first;
     final bool letraGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final TextStyle suave = t.textTheme.bodyMedium!.copyWith(color: k.tintaSuave);
-    final Widget yoCobraria = _caja(context, 'Tú cobrarías el', mia, suya);
-    final Widget otroCobraria = _caja(context, '$corto cobraría el', suya, mia);
+    final Widget yoCobraria = _caja(context, tr('Tú cobrarías el'), mia, suya);
+    final Widget otroCobraria = _caja(context, tr('{corto} cobraría el', {'corto': corto}), suya, mia);
     return SafeArea(
       child: ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: <Widget>[
           Semantics(
-              header: true, child: Text('¿Pedirle el cambio a ${widget.nombre}?', style: t.textTheme.titleLarge)),
+              header: true, child: Text(tr('¿Pedirle el cambio a {nombre}?', {'nombre': widget.nombre}), style: t.textTheme.titleLarge)),
           const SizedBox(height: 16),
           if (letraGrande) ...<Widget>[
             yoCobraria,
@@ -437,8 +438,8 @@ class _EstadoHojaPedir extends State<_HojaPedir> {
             ),
           const SizedBox(height: 12),
           Text(
-            'Los dos llevan ${_cuantos(widget.unidades, san.escala)} y cobran '
-            '${san.dinero(san.cobroDeUnidades(widget.unidades))}: las dos fechas siguen cuadradas.',
+            tr('Los dos llevan {cuantos} y cobran '
+            '{dinero}: las dos fechas siguen cuadradas.', {'cuantos': _cuantos(widget.unidades, san.escala), 'dinero': san.dinero(san.cobroDeUnidades(widget.unidades))}),
             style: suave,
           ),
           const SizedBox(height: 8),
@@ -451,10 +452,10 @@ class _EstadoHojaPedir extends State<_HojaPedir> {
           MientrasUnaVez(
             clave: _clave,
             builder: (BuildContext _, bool ocupado) =>
-                FilledButton(onPressed: ocupado ? null : _pedir, child: const Text('Pedir el cambio')),
+                FilledButton(onPressed: ocupado ? null : _pedir, child: Text(tr('Pedir el cambio'))),
           ),
           const SizedBox(height: 4),
-          TextButton(onPressed: () => cerrarUnaVez(context), child: const Text('Ahora no')),
+          TextButton(onPressed: () => cerrarUnaVez(context), child: Text(tr('Ahora no'))),
         ],
       ),
     );

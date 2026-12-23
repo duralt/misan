@@ -1,3 +1,5 @@
+import '../idioma.dart';
+
 /// La versión compilada de MiSan, en un solo sitio. Tiene que ser igual a `version:` de
 /// pubspec.yaml (una prueba lo comprueba). La publicación deja esa misma versión en
 /// `ahora.json`, al lado de index.html; si la publicada es otra, la app avisa (ver aviso_version.dart).
@@ -7,7 +9,7 @@ const String versionCompilada = '0.44.0+157';
 String get versionCorta => versionCompilada.split('+').first;
 
 /// El texto de Perfil: «MiSan 0.23.2».
-String get textoVersion => 'MiSan $versionCorta';
+String get textoVersion => tr('MiSan {versionCorta}', {'versionCorta': versionCorta});
 
 /// El número de compilación («142») de [versionCompilada]: lo que la APK instalada compara con la publicada.
 /// Es 0 si la versión no trae número.

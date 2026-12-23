@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import 'avatar.dart';
 import 'cerrar_hoja.dart';
@@ -42,13 +43,13 @@ class _EstadoHojaFoto extends State<_HojaFoto> {
             children: <Widget>[
               Semantics(
                 header: true,
-                child: Text(_cuadricula ? 'Elige un avatar' : 'Tu foto', style: t.textTheme.titleLarge),
+                child: Text(_cuadricula ? tr('Elige un avatar') : tr('Tu foto'), style: t.textTheme.titleLarge),
               ),
               const SizedBox(height: 12),
               if (_cuadricula) _rejilla(context) else _opciones(context),
               const SizedBox(height: 16),
               Text(
-                'Tu foto solo la ven las personas de tus sanes.',
+                tr('Tu foto solo la ven las personas de tus sanes.'),
                 style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
               ),
             ],
@@ -62,19 +63,19 @@ class _EstadoHojaFoto extends State<_HojaFoto> {
     final bool hayAvatar = estado.avatarYo != null;
     return Column(
       children: <Widget>[
-        _opcion(context, 'Tomar foto', Icons.photo_camera_outlined, () {
+        _opcion(context, tr('Tomar foto'), Icons.photo_camera_outlined, () {
           if (!cerrarUnaVez(context)) return;
-          avisar(context, 'En la app real se abre la cámara');
+          avisar(context, tr('En la app real se abre la cámara'));
         }),
-        _opcion(context, 'Elegir de la galería', Icons.photo_library_outlined, () {
+        _opcion(context, tr('Elegir de la galería'), Icons.photo_library_outlined, () {
           if (!cerrarUnaVez(context)) return;
-          avisar(context, 'En la app real se abre la galería');
+          avisar(context, tr('En la app real se abre la galería'));
         }),
-        _opcion(context, 'Usar un avatar', Icons.account_circle_outlined, () {
+        _opcion(context, tr('Usar un avatar'), Icons.account_circle_outlined, () {
           setState(() => _cuadricula = true);
         }),
         if (hayAvatar)
-          _opcion(context, 'Quitar foto', Icons.delete_outline, () {
+          _opcion(context, tr('Quitar foto'), Icons.delete_outline, () {
             estado.ponerAvatar(null);
             if (!cerrarUnaVez(context)) return;
           }),
@@ -111,7 +112,7 @@ class _EstadoHojaFoto extends State<_HojaFoto> {
           Semantics(
             button: true,
             selected: estado.avatarYo == i,
-            label: 'Avatar ${nombresAvatar[i]}',
+            label: tr('Avatar {nombresAvatar}', {'nombresAvatar': nombresAvatar[i]}),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: () {
@@ -153,7 +154,7 @@ class AgregarFotoRegistro extends StatelessWidget {
         return Center(
           child: Semantics(
             button: true,
-            label: a == null ? 'Agregar foto, opcional' : 'Cambiar foto',
+            label: a == null ? tr('Agregar foto, opcional') : tr('Cambiar foto'),
             child: InkWell(
               onTap: () => mostrarHojaFoto(context),
               borderRadius: BorderRadius.circular(12),
@@ -188,7 +189,7 @@ class AgregarFotoRegistro extends StatelessWidget {
                       const SizedBox(height: 8),
                       ExcludeSemantics(
                         child: Text(
-                          a == null ? 'Agregar foto' : 'Cambiar foto',
+                          a == null ? tr('Agregar foto') : tr('Cambiar foto'),
                           style: t.textTheme.labelLarge!.copyWith(color: c.primary),
                         ),
                       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import 'cerrar_hoja.dart';
 
@@ -27,19 +28,19 @@ class OpcionesEntrada extends StatelessWidget {
         OutlinedButton(
           style: estilo,
           onPressed: () => _proveedor(context, 'Google'), // idiomas: no
-          child: const Text('Seguir con Google'),
+          child: Text(tr('Seguir con Google')),
         ),
         const SizedBox(height: 12),
         OutlinedButton(
           style: estilo,
           onPressed: () => _proveedor(context, 'Apple'),
-          child: const Text('Seguir con Apple'),
+          child: Text(tr('Seguir con Apple')),
         ),
         const SizedBox(height: 12),
         OutlinedButton(
           style: estilo,
           onPressed: () => alElegir('Correo'), // idiomas: no
-          child: const Text('Seguir con mi correo'),
+          child: Text(tr('Seguir con mi correo')),
         ),
       ],
     );
@@ -72,19 +73,19 @@ Future<bool?> mostrarHojaProveedor(BuildContext context, String via) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('Demostración',
+              Text(tr('Demostración'),
                   style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 8),
-              Text('Aquí se abre la ventana de $via para elegir tu cuenta.',
+              Text(tr('Aquí se abre la ventana de {via} para elegir tu cuenta.', {'via': via}),
                   style: t.textTheme.bodyLarge),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () => cerrarUnaVez(ctx, true),
-                child: const Text('Seguir como Yokasta Rodríguez'),
+                child: Text(tr('Seguir como Yokasta Rodríguez')),
               ),
               TextButton(
                 onPressed: () => cerrarUnaVez(ctx, false),
-                child: const Text('Cancelar'),
+                child: Text(tr('Cancelar')),
               ),
             ],
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart' show miembroImportado;
+import '../idioma.dart';
 import '../libro.dart';
 import '../paises.dart';
 import '../salidas.dart';
@@ -45,9 +46,9 @@ class _HojaPedirSalir extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('Pedir salir del san', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('Pedir salir del san'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 8),
-            Text('Quien organiza decide. Te decimos cómo quedan las cuentas.',
+            Text(tr('Quien organiza decide. Te decimos cómo quedan las cuentas.'),
                 style: t.textTheme.bodyLarge),
             const SizedBox(height: 12),
             Text(abierta != null ? abierta.textoEstado(moneda: san.moneda) : c.textoDelCaso, style: t.textTheme.bodyLarge),
@@ -57,14 +58,14 @@ class _HojaPedirSalir extends StatelessWidget {
                 onPressed: () {
                   estado.pedirSalir(san, yo);
                   Navigator.of(context).pop();
-                  avisar(context, 'Pediste salir. Falta quien organiza.');
+                  avisar(context, tr('Pediste salir. Falta quien organiza.'));
                 },
-                child: const Text('Pedir salir'),
+                child: Text(tr('Pedir salir')),
               )
             else
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Entendido'),
+                child: Text(tr('Entendido')),
               ),
           ],
         ),
@@ -92,7 +93,7 @@ class BandaSalida extends StatelessWidget {
           if (s.sanId != san.id || !s.abierta) continue;
           if (admin) {
             filas.add(Fila(
-              titulo: 'Pedido de salida',
+              titulo: tr('Pedido de salida'),
               subtitulo: '${s.sanNombre} · ${s.quien.corto}',
               flecha: true,
               alTocar: () => Navigator.of(context).pushNamed('/salida', arguments: s.id),
@@ -105,22 +106,22 @@ class BandaSalida extends StatelessWidget {
                 children: <Widget>[
                   Semantics(liveRegion: true, child: Text(s.textoEstado(moneda: san.moneda), style: t.textTheme.bodyLarge)),
                   if (s.estado == EstadoSalida.pagoEnviado && s.comprobante)
-                    Fila(inicio: const MiniaturaCaptura(), titulo: 'Comprobante de ${s.tomador!.corto}'),
+                    Fila(inicio: const MiniaturaCaptura(), titulo: tr('Comprobante de {corto}', {'corto': s.tomador!.corto})),
                   Wrap(
                     children: <Widget>[
                       if (s.estado == EstadoSalida.pagoEnviado) ...<Widget>[
                         TextButton(
                           onPressed: () => estado.confirmarSalida(s.id),
-                          child: const Text('Me llegó'),
+                          child: Text(tr('Me llegó')),
                         ),
                         TextButton(
                           onPressed: () => estado.noLlegoSalida(s.id),
-                          child: const Text('No me llegó'),
+                          child: Text(tr('No me llegó')),
                         ),
                       ] else if (s.inicia == yo)
                         TextButton(
                           onPressed: () => estado.cancelarSalida(s.id),
-                          child: const Text('Cancelar'),
+                          child: Text(tr('Cancelar')),
                         ),
                     ],
                   ),
@@ -154,13 +155,13 @@ class BotonSacarDelSan extends StatelessWidget {
       showDialog<void>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: const Text('Sacar del san'),
+          title: Text(tr('Sacar del san')),
           content: Text(c.yaCobro
               ? c.textoParaQuienOrganiza
-              : '${miembro.corto} tiene cuotas atrasadas (${san.dinero(c.deudaAtrasada)}). '
-                  'No se puede sacar hasta que las pague o las cubras.'),
+              : tr('{corto} tiene cuotas atrasadas ({dinero}). '
+                  'No se puede sacar hasta que las pague o las cubras.', {'corto': miembro.corto, 'dinero': san.dinero(c.deudaAtrasada)})),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('Entendido')),
+            TextButton(onPressed: () => Navigator.of(d).pop(), child: Text(tr('Entendido'))),
           ],
         ),
       );
@@ -181,7 +182,7 @@ class BotonSacarDelSan extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         child: OutlinedButton(
           onPressed: () => _sacar(context),
-          child: const Text('Sacar del san'),
+          child: Text(tr('Sacar del san')),
         ),
       ),
     );
@@ -203,8 +204,8 @@ class PantallaSalida extends StatelessWidget {
         builder: (BuildContext d) => AlertDialog(
           content: Text(aviso),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Sí, lo tomo yo')),
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(tr('Cancelar'))),
+            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: Text(tr('Sí, lo tomo yo'))),
           ],
         ),
       );
@@ -231,7 +232,7 @@ class PantallaSalida extends StatelessWidget {
     if (!puedeOrganizar(sanInicial)) return const PantallaSoloOrganiza();
     final ThemeData t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Pedido de salida'), leading: BotonVolver('/inicio')),
+      appBar: AppBar(title: Text(tr('Pedido de salida')), leading: BotonVolver('/inicio')),
       body: ListenableBuilder(
         listenable: estado,
         builder: (BuildContext context, Widget? _) {
@@ -247,7 +248,7 @@ class PantallaSalida extends StatelessWidget {
                 if (c.puedeSalir) ...<Widget>[
                   FilledButton(
                     onPressed: () => _otraPersona(context, s, san),
-                    child: const Text('Lo toma otra persona'),
+                    child: Text(tr('Lo toma otra persona')),
                   ),
                   const SizedBox(height: 8),
                   if (noPuedeTomarElNumero(san, yo, s.quien) case final String razon)
@@ -255,7 +256,7 @@ class PantallaSalida extends StatelessWidget {
                   else
                     OutlinedButton(
                       onPressed: () => _tomarYo(context, s, san),
-                      child: const Text('Lo tomo yo'),
+                      child: Text(tr('Lo tomo yo')),
                     ),
                   const SizedBox(height: 8),
                 ],
@@ -267,45 +268,45 @@ class PantallaSalida extends StatelessWidget {
                       estado.cancelarSalida(s.id);
                     }
                   },
-                  child: Text(s.inicia == s.quien ? 'No aceptar' : 'Cancelar'),
+                  child: Text(s.inicia == s.quien ? tr('No aceptar') : tr('Cancelar')),
                 ),
               ]);
             case EstadoSalida.aceptada:
               final bool pagoYo = s.tomador == yo;
               cuerpo.addAll(<Widget>[
                 Text(
-                  '${s.tomador!.corto} toma el número de ${s.quien.corto} y le paga ${san.dinero(s.monto)} '
-                  'por lo que ya puso (${s.cuotas == 1 ? '1 cuota' : '${s.cuotas} cuotas'}).',
+                  tr('{corto} toma el número de {corto2} y le paga {dinero} '
+                  'por lo que ya puso ({v1}).', {'corto': s.tomador!.corto, 'corto2': s.quien.corto, 'dinero': san.dinero(s.monto), 'v1': s.cuotas == 1 ? tr('1 cuota') : tr('{cuotas} cuotas', {'cuotas': s.cuotas})}),
                   style: t.textTheme.bodyLarge,
                 ),
                 const SizedBox(height: 8),
-                Text('Hasta que ${s.quien.corto} confirme que le llegó, sigue en el san.',
+                Text(tr('Hasta que {corto} confirme que le llegó, sigue en el san.', {'corto': s.quien.corto}),
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 16),
                 if (pagoYo) ...<Widget>[
                   if (!s.comprobante)
                     OutlinedButton(
                       onPressed: () => estado.adjuntarComprobanteSalida(s.id),
-                      child: const Text('Subir comprobante'),
+                      child: Text(tr('Subir comprobante')),
                     )
                   else
                     Fila(inicio: const MiniaturaCaptura(), titulo: 'comprobante_${s.id}.jpg'),
                   const SizedBox(height: 8),
                   if (!s.comprobante)
-                    Text('Sube el comprobante para enviar.', style: t.textTheme.labelMedium),
+                    Text(tr('Sube el comprobante para enviar.'), style: t.textTheme.labelMedium),
                   FilledButton(
                     onPressed: s.comprobante ? () => estado.salidaPagada(s.id) : null,
-                    child: Text('Ya pagué ${san.dinero(s.monto)}'),
+                    child: Text(tr('Ya pagué {dinero}', {'dinero': san.dinero(s.monto)})),
                   ),
                 ] else
-                  Text('Esperando que ${s.tomador!.corto} pague.', style: t.textTheme.bodyLarge),
+                  Text(tr('Esperando que {corto} pague.', {'corto': s.tomador!.corto}), style: t.textTheme.bodyLarge),
                 if (!pagoYo && s.tomador!.telefono.isNotEmpty)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(
                       onPressed: () => abrirEnlace(urlWhatsApp(s.tomador!.telefono,
                           texto: invitacionDeSalida(san, s, _enlaceDe(san)))),
-                      child: const Text('Enviar invitación'),
+                      child: Text(tr('Enviar invitación')),
                     ),
                   ),
                 if (s.inicia == yo)
@@ -313,15 +314,15 @@ class PantallaSalida extends StatelessWidget {
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(
                       onPressed: () => estado.cancelarSalida(s.id),
-                      child: const Text('Cancelar'),
+                      child: Text(tr('Cancelar')),
                     ),
                   ),
               ]);
             case EstadoSalida.pagoEnviado:
               cuerpo.addAll(<Widget>[
                 Text(
-                  '${s.tomador!.corto} dice que pagó ${san.dinero(s.monto)}. '
-                  'Falta que ${s.quien.corto} confirme que le llegó.',
+                  tr('{corto} dice que pagó {dinero}. '
+                  'Falta que {corto2} confirme que le llegó.', {'corto': s.tomador!.corto, 'dinero': san.dinero(s.monto), 'corto2': s.quien.corto}),
                   style: t.textTheme.bodyLarge,
                 ),
               ]);
@@ -331,18 +332,18 @@ class PantallaSalida extends StatelessWidget {
                 const SizedBox(height: 16),
                 OutlinedButton(
                   onPressed: () => Navigator.of(context).pushNamed('/cuadre', arguments: san.id),
-                  child: const Text('Ver el cuadre'),
+                  child: Text(tr('Ver el cuadre')),
                 ),
               ]);
             case EstadoSalida.rechazada:
-              cuerpo.add(Text(conPunto('No aceptaste la salida de ${s.quien.corto}'), style: t.textTheme.bodyLarge));
+              cuerpo.add(Text(conPunto(tr('No aceptaste la salida de {corto}', {'corto': s.quien.corto})), style: t.textTheme.bodyLarge));
             case EstadoSalida.cancelada:
-              cuerpo.add(Text('Esta salida se canceló.', style: t.textTheme.bodyLarge));
+              cuerpo.add(Text(tr('Esta salida se canceló.'), style: t.textTheme.bodyLarge));
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: <Widget>[
-              Semantics(header: true, child: Text('Pedido de salida', style: t.textTheme.titleLarge)),
+              Semantics(header: true, child: Text(tr('Pedido de salida'), style: t.textTheme.titleLarge)),
               const SizedBox(height: 4),
               Text('${s.sanNombre} · ${s.quien.corto}',
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
@@ -408,24 +409,24 @@ class _EstadoHojaOtraPersona extends State<_HojaOtraPersona> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('¿Quién toma el número?', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('¿Quién toma el número?'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 12),
             TextField(
               controller: _nombre,
               textCapitalization: TextCapitalization.words,
-              decoration: campo('Nombre'),
+              decoration: campo(tr('Nombre')),
               onChanged: (String _) => setState(() {}),
             ),
             const SizedBox(height: 12),
             CampoCelular(
               controlador: _celular,
-              decoracion: campo('Celular', errorText: _celular.error ? _celular.textoDeError : null),
+              decoracion: campo(tr('Celular'), errorText: _celular.error ? _celular.textoDeError : null),
               alCambiar: (String _) => setState(() {}),
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _listo ? _enviar : null,
-              child: const Text('Mandar invitación'),
+              child: Text(tr('Mandar invitación')),
             ),
           ],
         ),

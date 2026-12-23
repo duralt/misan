@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../idioma.dart';
 import '../../tema.dart';
 import '../../widgets/boton_volver.dart';
 
@@ -142,7 +143,7 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
                                       child: ConstrainedBox(
                                         constraints: const BoxConstraints(maxWidth: 300),
                                         child: Text(
-                                          'Tú y tu grupo ponen el dinero; MiSan lleva las anotaciones.',
+                                          tr('Tú y tu grupo ponen el dinero; MiSan lleva las anotaciones.'),
                                           key: _claveFrase,
                                           textAlign: TextAlign.center,
                                           style: t.textTheme.bodyMedium!
@@ -158,7 +159,7 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
                           Padding(
                             padding: EdgeInsets.fromLTRB(24, 32, 24, 30 + mq.padding.bottom),
                             child: Text(
-                              '© $anio MiSan · misan.do',
+                              tr('© {anio} MiSan · misan.do', {'anio': anio}),
                               key: _clavePie,
                               textAlign: TextAlign.center,
                               style: t.textTheme.bodySmall!.copyWith(fontSize: 12, height: 1.5, color: entrarPie),
@@ -249,10 +250,10 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
             onPressed: widget.ocupado ? null : widget.alBoton,
             child: widget.ocupado
                 ? Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                    const SizedBox(
+                    SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando')),
+                        child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando'))),
                     const SizedBox(width: 12),
                     Flexible(child: Text(widget.boton, textAlign: TextAlign.center)),
                   ])

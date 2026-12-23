@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import '../tema.dart';
 
 /// Barra de abajo de las cuatro pestañas raíz: Inicio, Sanes, Pagos y Perfil.
@@ -23,25 +24,25 @@ class BarraPestanas extends StatelessWidget {
         selectedIndex: seleccionada,
         onDestinationSelected: alElegir,
         destinations: <NavigationDestination>[
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Inicio',
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: tr('Inicio'),
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.groups_outlined),
-            selectedIcon: Icon(Icons.groups_rounded),
-            label: 'Sanes',
+          NavigationDestination(
+            icon: const Icon(Icons.groups_outlined),
+            selectedIcon: const Icon(Icons.groups_rounded),
+            label: tr('Sanes'),
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Pagos',
+          NavigationDestination(
+            icon: const Icon(Icons.receipt_long_outlined),
+            selectedIcon: const Icon(Icons.receipt_long_rounded),
+            label: tr('Pagos'),
           ),
           NavigationDestination(
             icon: _conPunto(context, const Icon(Icons.person_outline_rounded)),
             selectedIcon: _conPunto(context, const Icon(Icons.person_rounded)),
-            label: 'Perfil',
+            label: tr('Perfil'),
           ),
         ],
       ),
@@ -51,7 +52,7 @@ class BarraPestanas extends StatelessWidget {
   Widget _conPunto(BuildContext context, Widget icono) {
     if (!puntoEnPerfil) return icono;
     return Semantics(
-      label: 'Hay algo pendiente en Administración',
+      label: tr('Hay algo pendiente en Administración'),
       child: Stack(clipBehavior: Clip.none, children: <Widget>[
         icono,
         Positioned(

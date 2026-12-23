@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 
 /// Copia la [clave] del sorteo y lo avisa.
 void copiarClaveDeSorteo(BuildContext context, String clave) {
   Clipboard.setData(ClipboardData(text: clave));
-  avisar(context, 'Clave copiada');
+  avisar(context, tr('Clave copiada'));
 }
 
 /// Hoja «Cómo se comprueba»: la clave, la frase, las cifras y «Repetir el sorteo». Quien solo mira
@@ -55,9 +56,9 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('¿Cómo se comprueba?', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('¿Cómo se comprueba?'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 16),
-            Text('Clave del sorteo',
+            Text(tr('Clave del sorteo'),
                 style: t.textTheme.labelLarge!.copyWith(color: c.onSurfaceVariant)),
             Row(
               children: <Widget>[
@@ -70,16 +71,16 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
                     Clipboard.setData(ClipboardData(text: widget.clave));
                     setState(() => _copiada = true);
                   },
-                  child: const Text('Copiar'),
+                  child: Text(tr('Copiar')),
                 ),
               ],
             ),
             if (_copiada)
-              Text('Clave copiada',
+              Text(tr('Clave copiada'),
                   style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
             const SizedBox(height: 12),
             Text(
-              'Con esta clave y la misma lista, el sorteo siempre sale igual. Nadie puede cambiarlo sin que se note.',
+              tr('Con esta clave y la misma lista, el sorteo siempre sale igual. Nadie puede cambiarlo sin que se note.'),
               style: t.textTheme.bodyLarge,
             ),
             const SizedBox(height: 12),
@@ -91,7 +92,7 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
             else
               OutlinedButton(
                 onPressed: () => setState(() => _resultado = widget.repetir!()),
-                child: const Text('Repetir el sorteo'),
+                child: Text(tr('Repetir el sorteo')),
               ),
             if (r != null) ...<Widget>[
               const SizedBox(height: 12),
@@ -114,7 +115,7 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
             const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Entendido'),
+              child: Text(tr('Entendido')),
             ),
           ],
         ),
@@ -124,14 +125,14 @@ class _EstadoHojaComprobar extends State<_HojaComprobar> {
 }
 
 /// Lo que dice la hoja cuando no se guardó la lista con la que se sorteó.
-const String textoSorteoNoSeRepite =
-    'Este sorteo no se puede repetir aquí: no se guardó la lista con la que se hizo.';
+String get textoSorteoNoSeRepite =>
+    tr('Este sorteo no se puede repetir aquí: no se guardó la lista con la que se hizo.');
 
 /// Las cifras de la hoja: «Se sortearon 12 personas · 15 pidieron su turno y no entraron al sorteo.»
 String cifrasDelSorteo(int sorteadas, int pidieron) {
-  final String a = 'Se sortearon $sorteadas ${sorteadas == 1 ? 'persona' : 'personas'}';
+  final String a = tr('Se sortearon {sorteadas} {v1}', {'sorteadas': sorteadas, 'v1': sorteadas == 1 ? tr('persona') : tr('personas')});
   if (pidieron == 0) return '$a.';
-  return '$a · $pidieron ${pidieron == 1 ? 'pidió su turno y no entró' : 'pidieron su turno y no entraron'} al sorteo.';
+  return tr('{a} · {pidieron} {v1} al sorteo.', {'a': a, 'pidieron': pidieron, 'v1': pidieron == 1 ? tr('pidió su turno y no entró') : tr('pidieron su turno y no entraron')});
 }
 
 /// «Repetir el sorteo» de un san por turnos: el orden que da la clave con los mismos nombres

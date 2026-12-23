@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart' show Moneda;
+import '../idioma.dart';
 
 /// Lo que se dice al elegir dólares.
-const String textoTodoEnDolares = 'Todos pagan y cobran en dólares. MiSan no convierte monedas.';
+String get textoTodoEnDolares => tr('Todos pagan y cobran en dólares. MiSan no convierte monedas.');
 
 /// Los montos que se sugieren para la cuota en cada moneda.
 List<int> montosSugeridos(Moneda m) => m == Moneda.usd ? const <int>[50, 100, 200, 500] : const <int>[500, 1000, 2000, 5000];
@@ -86,7 +87,7 @@ class PastillaDolares extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(color: c.onSurface, borderRadius: BorderRadius.circular(999)),
-        child: Text('En dólares · ${Moneda.usd.simbolo}',
+        child: Text(tr('En dólares · {simbolo}', {'simbolo': Moneda.usd.simbolo}),
             style: t.textTheme.labelLarge!.copyWith(color: c.surface, fontWeight: FontWeight.w700)),
       ),
     );

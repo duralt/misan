@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import 'sin_app.dart' show cobraPorTexto, etiquetaSinApp;
 
 import '../widgets/boton_volver.dart';
@@ -74,7 +75,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
 
   void _recordar(Miembro m) {
     if (m.aceptoWhatsApp) {
-      avisar(context, 'Le recordamos a ${m.corto} por WhatsApp');
+      avisar(context, tr('Le recordamos a {corto} por WhatsApp', {'corto': m.corto}));
     } else {
       invitar(context, m);
     }
@@ -92,7 +93,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
           child: FilledButton(
             onPressed: n == 0 ? null : () => mostrarHojaRecordar(context, san),
             child: Text(
-              n == 0 ? 'Nadie debe' : (n == 1 ? 'Recordar a 1 persona' : 'Recordar a los $n'),
+              n == 0 ? tr('Nadie debe') : (n == 1 ? tr('Recordar a 1 persona') : tr('Recordar a los {n}', {'n': n})),
               textAlign: TextAlign.center,
             ),
           ),
@@ -105,8 +106,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final String quien = familiar.turnoProximo.miembro.corto;
     if (estado.pagoFamiliar != PagoFamiliar.pendiente) {
       final String texto = estado.pagoFamiliar == PagoFamiliar.enviado
-          ? 'Tu cuota está enviada; falta que $quien confirme'
-          : 'Tu cuota de esta semana está confirmada';
+          ? tr('Tu cuota está enviada; falta que {quien} confirme', {'quien': quien})
+          : tr('Tu cuota de esta semana está confirmada');
       return BarraInferior(hijos: <Widget>[
         Expanded(
           child: Padding(
@@ -124,7 +125,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       Expanded(
         child: FilledButton(
           onPressed: () => irAPagar(context),
-          child: const Text('Ya pagué mi cuota', textAlign: TextAlign.center),
+          child: Text(tr('Ya pagué mi cuota'), textAlign: TextAlign.center),
         ),
       ),
     ]);
@@ -140,7 +141,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final bool soyYo = t.numero == san.tuNumero;
     Widget? fin;
     if (pasado) {
-      fin = Text('Recibió', style: tt.bodyMedium!.copyWith(color: c.onSurfaceVariant));
+      fin = Text(tr('Recibió'), style: tt.bodyMedium!.copyWith(color: c.onSurfaceVariant));
     } else if (proximo) {
       fin = const EstadoTexto.proximo();
     }
@@ -167,11 +168,11 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         ],
       ),
       titulo: t.miembro.nombre,
-      marca: soyYo ? 'Tú' : null,
+      marca: soyYo ? tr('Tú') : null,
       subtitulo: proximo
           ? (soyYo && desgloseTuyo(san) != null
-              ? 'te llegan ${san.dinero(desgloseTuyo(san)!.neto)}'
-              : 'recibe ${san.dinero(san.entrega)}')
+              ? tr('te llegan {dinero}', {'dinero': san.dinero(desgloseTuyo(san)!.neto)})
+              : tr('recibe {dinero}', {'dinero': san.dinero(san.entrega)}))
           : null,
       fin: fin,
     );
@@ -186,7 +187,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       child: Row(
         children: <Widget>[
           Text(
-            'Hoy, ${fechaCorta(hoy)}',
+            tr('Hoy, {fechaCorta}', {'fechaCorta': fechaCorta(hoy)}),
             style: Theme.of(context)
                 .textTheme
                 .labelMedium!
@@ -220,17 +221,17 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               Flexible(
                 child: Text(
                   quienes.length == 1
-                      ? '${quienes.first.corto} está atrasado'
-                      : '${quienes.first.corto} y ${quienes.length - 1} más están atrasados',
+                      ? tr('{corto} está atrasado', {'corto': quienes.first.corto})
+                      : tr('{corto} y {v1} más están atrasados', {'corto': quienes.first.corto, 'v1': quienes.length - 1}),
                   style: t.textTheme.bodyMedium!.copyWith(color: k.error),
                 ),
               ),
             ],
           );
     return Fila(
-      titulo: 'Al día',
+      titulo: tr('Al día'),
       fin: Text(
-        '${san.numeros - atrasados} de ${san.numeros}',
+        tr('{v1} de {numeros}', {'v1': san.numeros - atrasados, 'numeros': san.numeros}),
         style: t.textTheme.bodyLarge,
       ),
       pie: pie,
@@ -256,7 +257,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Fila(
-            titulo: 'Turnos 1 a ${pasados.length} · ya recibieron',
+            titulo: tr('Turnos 1 a {pasados} · ya recibieron', {'pasados': pasados.length}),
             fin: Icon(
               _abierto ? Icons.expand_less_rounded : Icons.expand_more_rounded,
               color: c.onSurfaceVariant,
@@ -285,7 +286,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         ),
         Grupo(
           hijos: <Widget>[
-            Fila(titulo: 'Cada turno recibe', fin: MontoRD(san.entrega, moneda: san.moneda, tam: 17)),
+            Fila(titulo: tr('Cada turno recibe'), fin: MontoRD(san.entrega, moneda: san.moneda, tam: 17)),
             _filaAlDia(san, atrasados),
           ],
         ),
@@ -296,7 +297,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'De ahí, quien cobra no paga su propia cuota: le llegan ${san.dinero(desgloseTuyo(san)!.neto)}.',
+                  tr('De ahí, quien cobra no paga su propia cuota: le llegan {dinero}.', {'dinero': san.dinero(desgloseTuyo(san)!.neto)}),
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall!
@@ -308,12 +309,12 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             ),
           ),
         Grupo(
-          titulo: 'Orden de cobro',
+          titulo: tr('Orden de cobro'),
           accion: TextButton(
             onPressed: puedeOrganizar(san)
                 ? () => mostrarCambio(context, san: san)
                 : () => pedirCambioDeTurno(context),
-            child: Text(puedeOrganizar(san) ? 'Cambiar turnos' : 'Pedir cambio'),
+            child: Text(puedeOrganizar(san) ? tr('Cambiar turnos') : tr('Pedir cambio')),
           ),
           hijos: <Widget>[
             ...orden,
@@ -325,11 +326,11 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.sorteo),
                     titulo: san.orden == OrdenSan.sorteo
-                        ? 'Orden por sorteo en la app'
-                        : 'Orden por papelitos',
+                        ? tr('Orden por sorteo en la app')
+                        : tr('Orden por papelitos'),
                     subtitulo: san.orden == OrdenSan.sorteo
-                        ? '${san.ordenFecha} · cualquiera puede comprobarlo'
-                        : '${san.ordenFecha} · los sacó ${san.ordenPor}',
+                        ? tr('{ordenFecha} · cualquiera puede comprobarlo', {'ordenFecha': san.ordenFecha})
+                        : tr('{ordenFecha} · los sacó {ordenPor}', {'ordenFecha': san.ordenFecha, 'ordenPor': san.ordenPor}),
                     flecha: true,
                     alTocar: () => mostrarOrden(context, san),
                   ),
@@ -368,7 +369,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
           fin: estado.puedeConfirmar(_san)
               ? TextButton(
                   onPressed: () => Navigator.of(context).pushNamed('/validar'),
-                  child: const Text('Revisar'),
+                  child: Text(tr('Revisar')),
                 )
               : null,
         ),
@@ -389,11 +390,11 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         Fila(
           inicio: AvatarPersona(m),
           titulo: m.nombre,
-          subtitulo: '${q.detalle} · Sin WhatsApp',
+          subtitulo: tr('{detalle} · Sin WhatsApp', {'detalle': q.detalle}),
           pie: EstadoTexto.cuota(e),
           fin: TextButton(
             onPressed: () => invitar(context, m),
-            child: const Text('Invitar'),
+            child: Text(tr('Invitar')),
           ),
         ),
       ];
@@ -413,11 +414,11 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 minimumSize: const Size(48, 48),
               ),
-              child: const Text('Recordar'),
+              child: Text(tr('Recordar')),
             ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded),
-              tooltip: 'Más acciones',
+              tooltip: tr('Más acciones'),
               onSelected: (String v) {
                 if (v == 'historial') {
                   _verHistorial(m);
@@ -425,9 +426,9 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                   _recordar(m);
                 }
               },
-              itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
-                PopupMenuItem<String>(value: 'historial', child: Text('Ver historial')),
-                PopupMenuItem<String>(value: 'whatsapp', child: Text('Recordar por WhatsApp')),
+              itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(value: 'historial', child: Text(tr('Ver historial'))),
+                PopupMenuItem<String>(value: 'whatsapp', child: Text(tr('Recordar por WhatsApp'))),
               ],
             ),
           ],
@@ -536,26 +537,26 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     final Widget lista;
     if (visibles.isEmpty && _filtro == 0) {
       lista = _vacio(
-        'Nadie debe la cuota del ${san.fechaCuota}.',
+        tr('Nadie debe la cuota del {fechaCuota}.', {'fechaCuota': san.fechaCuota}),
         yoRecibo && desgloseTuyo(san) != null
-            ? 'Te llegan ${san.dinero(desgloseTuyo(san)!.neto)} el ${san.turnoProximo.fecha} (tu turno de ${san.dinero(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la ganancia de quien organiza' : ''}).'
-            : '${san.turnoProximo.miembro.corto} recibe ${san.dinero(san.entrega)} el ${san.turnoProximo.fecha}.',
+            ? tr('Te llegan {dinero} el {fecha} (tu turno de {dinero2} menos tu cuota{v1}).', {'dinero': san.dinero(desgloseTuyo(san)!.neto), 'fecha': san.turnoProximo.fecha, 'dinero2': san.dinero(san.entrega), 'v1': san.gananciaPct > 0 ? tr(' y la ganancia de quien organiza') : ''})
+            : tr('{corto} recibe {dinero} el {fecha}.', {'corto': san.turnoProximo.miembro.corto, 'dinero': san.dinero(san.entrega), 'fecha': san.turnoProximo.fecha}),
       );
     } else if (visibles.isEmpty && _filtro == 1) {
-      lista = _vacio('No hay pagos por confirmar.', 'Cuando alguien envíe su cuota, aparece aquí.');
+      lista = _vacio(tr('No hay pagos por confirmar.'), tr('Cuando alguien envíe su cuota, aparece aquí.'));
     } else if (visibles.isEmpty) {
-      lista = _vacio('Todavía no hay pagos confirmados de la cuota del ${san.fechaCuota}.');
+      lista = _vacio(tr('Todavía no hay pagos confirmados de la cuota del {fechaCuota}.', {'fechaCuota': san.fechaCuota}));
     } else {
       lista = Grupo(hijos: filas);
     }
 
     final String quienRecibe =
-        yoRecibo ? 'la recibes tú' : 'la recibe ${san.turnoProximo.miembro.corto}';
-    final String encabezado = 'Cuota del ${san.fechaCuota} · $quienRecibe';
-    final StringBuffer linea = StringBuffer('$nConfirmados de $nOtros confirmados');
-    if (nPorConfirmar > 0) linea.write(' · $nPorConfirmar por confirmar');
+        yoRecibo ? tr('la recibes tú') : tr('la recibe {corto}', {'corto': san.turnoProximo.miembro.corto});
+    final String encabezado = tr('Cuota del {fechaCuota} · {quienRecibe}', {'fechaCuota': san.fechaCuota, 'quienRecibe': quienRecibe});
+    final StringBuffer linea = StringBuffer(tr('{nConfirmados} de {nOtros} confirmados', {'nConfirmados': nConfirmados, 'nOtros': nOtros}));
+    if (nPorConfirmar > 0) linea.write(tr(' · {nPorConfirmar} por confirmar', {'nPorConfirmar': nPorConfirmar}));
     if (falta > 0) {
-      linea.write(' · faltan $falta');
+      linea.write(tr(' · faltan {falta}', {'falta': falta}));
       if (atrasadas.isNotEmpty) {
         linea.write(
             ' (${atrasadas.length} ${atrasadas.length == 1 ? tr('atrasada') : tr('atrasadas')})');
@@ -580,7 +581,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                   ),
                   TextButton(
                     onPressed: () => Navigator.of(context).pushNamed('/recordatorios/${san.id}'),
-                    child: const Text('Recordatorios'),
+                    child: Text(tr('Recordatorios')),
                   ),
                 ],
               ),
@@ -592,7 +593,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                   MontoRD(cobrado, moneda: san.moneda, tam: 28),
                   Flexible(
                     child: Text(
-                      ' confirmados de ${san.dinero(total)}',
+                      tr(' confirmados de {dinero}', {'dinero': san.dinero(total)}),
                       style: t.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant),
                     ),
                   ),
@@ -617,28 +618,28 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 child: Row(
                 children: <Widget>[
                   FilterChip(
-                    label: Text('Deben $deben'),
+                    label: Text(tr('Deben {deben}', {'deben': deben})),
                     selected: _filtro == 0,
                     showCheckmark: false,
                     onSelected: (bool _) => setState(() => _filtro = 0),
                   ),
                   const SizedBox(width: 8),
                   FilterChip(
-                    label: Text('Por confirmar $nPorConfirmar'),
+                    label: Text(tr('Por confirmar {nPorConfirmar}', {'nPorConfirmar': nPorConfirmar})),
                     selected: _filtro == 1,
                     showCheckmark: false,
                     onSelected: (bool _) => setState(() => _filtro = 1),
                   ),
                   const SizedBox(width: 8),
                   FilterChip(
-                    label: Text('Confirmados $nConfirmados'),
+                    label: Text(tr('Confirmados {nConfirmados}', {'nConfirmados': nConfirmados})),
                     selected: _filtro == 2,
                     showCheckmark: false,
                     onSelected: (bool _) => setState(() => _filtro = 2),
                   ),
                   const SizedBox(width: 8),
                   FilterChip(
-                    label: Text('Todos $nOtros'),
+                    label: Text(tr('Todos {nOtros}', {'nOtros': nOtros})),
                     selected: _filtro == 3,
                     showCheckmark: false,
                     onSelected: (bool _) => setState(() => _filtro = 3),
@@ -658,7 +659,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
-        Grupo(titulo: 'Tus cuotas', hijos: filasCuotasFamiliar(conSan: false)),
+        Grupo(titulo: tr('Tus cuotas'), hijos: filasCuotasFamiliar(conSan: false)),
       ],
     );
   }
@@ -682,11 +683,11 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               for (final Miembro m in sinWhatsApp)
                 Fila(
                   inicio: const CuadritoIcono(IconoMiSan.recordatorio),
-                  titulo: '${m.corto} no ha aceptado WhatsApp',
-                  subtitulo: 'No le llegan los recordatorios',
+                  titulo: tr('{corto} no ha aceptado WhatsApp', {'corto': m.corto}),
+                  subtitulo: tr('No le llegan los recordatorios'),
                   fin: TextButton(
                     onPressed: () => invitar(context, m),
-                    child: const Text('Invitar'),
+                    child: Text(tr('Invitar')),
                   ),
                 ),
             ],
@@ -697,8 +698,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               FilaMiembro(
                 miembro: t.miembro,
                 subtitulo: (admin
-                        ? 'Turno ${t.numero} · ${t.fecha} · cobra en ${t.miembro.cuenta.banco}'
-                        : 'Turno ${t.numero} · cobra el ${t.fecha}') +
+                        ? tr('Turno {numero} · {fecha} · cobra en {banco}', {'numero': t.numero, 'fecha': t.fecha, 'banco': t.miembro.cuenta.banco})
+                        : tr('Turno {numero} · cobra el {fecha}', {'numero': t.numero, 'fecha': t.fecha})) +
                     (esSinApp(san, t.miembro)
                         ? ' · ${etiquetaSinApp(san, t.miembro)} · ${cobraPorTexto(san)}'
                         : ''),
@@ -739,7 +740,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
             actions: <Widget>[
               BotonAyuda(
                 Ayudas.comoFunciona,
-                etiqueta: '¿Cómo funciona este san?',
+                etiqueta: tr('¿Cómo funciona este san?'),
                 alTocar: () => mostrarReglas(context, san),
               ),
               MenuSan(san: san),
@@ -758,7 +759,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                       style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                     ),
                     Text(
-                      admin ? 'Lo administras tú' : 'Lo administra ${san.administradora}',
+                      admin ? tr('Lo administras tú') : tr('Lo administra {administradora}', {'administradora': san.administradora}),
                       style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                     ),
                   ],
@@ -766,7 +767,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               ),
               BandaSalida(san: san),
               SelectorSecciones(
-                etiquetas: const <String>['Turnos', 'Cuotas', 'Miembros'],
+                etiquetas: <String>[tr('Turnos'), tr('Cuotas'), tr('Miembros')],
                 actual: _vista,
                 alElegir: (int v) {
                   ocultarAviso();

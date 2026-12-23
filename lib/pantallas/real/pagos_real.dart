@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
@@ -39,10 +40,10 @@ class ArgumentosPagarReal {
 
 /// «Confirmado por Ana R. · 6 dic» (sin fecha si la lectura no la trae).
 String textoConfirmadoPor(String nombre, DateTime? cuando) =>
-    'Confirmado por $nombre${cuando == null ? '' : ' · ${fechaSinDia(cuando)}'}';
+    tr('Confirmado por {nombre}{v1}', {'nombre': nombre, 'v1': cuando == null ? '' : ' · ${fechaSinDia(cuando)}'});
 
 /// «Ana R. dice que no le llegó: revisa y vuelve a enviarlo».
-String textoNoLlego(String nombre) => '$nombre dice que no le llegó: revisa y vuelve a enviarlo';
+String textoNoLlego(String nombre) => tr('{nombre} dice que no le llegó: revisa y vuelve a enviarlo', {'nombre': nombre});
 
 /// F47 (0.41.0): una sola regla para las fechas de Pagos: sin año, salvo que la fecha quede a más de diez meses de hoy
 /// (entonces «viernes 7 ene 2028»).
@@ -63,7 +64,7 @@ String fechaDePago(DateTime d) {
 String diaYFecha(DateTime d) => '${nombreDiaSemana(d.weekday)} ${fechaSinDia(d)}';
 
 /// F72 (0.41.0): el botón de pagar una cuota dice de qué fecha es: «Pagar la del 24 dic».
-String textoPagarLaDe(DateTime d) => 'Pagar la del ${fechaSinDia(d)}';
+String textoPagarLaDe(DateTime d) => tr('Pagar la del {fechaSinDia}', {'fechaSinDia': fechaSinDia(d)});
 
 /// F17 (0.41.0): la última fecha (n, desde 1) que ya se había entregado fuera de MiSan cuando se pasó el san
 /// (`migrado_hasta`); 0 si el san no se pasó a MiSan. El servidor marca entregadas justo las fechas 1…migrado_hasta.
@@ -90,9 +91,9 @@ bool esDeudaDeAntes(CuotaReal c) {
 /// F17: «De antes de MiSan · la anotó Ana M. al pasar el san» (sin contar días); «la anotaste» si organizo yo.
 String textoDeudaDeAntes(String sanId) {
   final San? s = sanPorId(sanId);
-  if (s != null && puedeOrganizar(s)) return 'De antes de MiSan · la anotaste al pasar el san';
+  if (s != null && puedeOrganizar(s)) return tr('De antes de MiSan · la anotaste al pasar el san');
   final String quien = s?.quienOrganiza?.corto ?? '';
-  return 'De antes de MiSan · la anotó ${quien.isEmpty ? 'quien organiza' : quien} al pasar el san';
+  return tr('De antes de MiSan · la anotó {v1} al pasar el san', {'v1': quien.isEmpty ? tr('quien organiza') : quien});
 }
 
 /// Cuánto lleva de atraso una cuota mía o, si es de antes de MiSan, de dónde viene (F17: sin contador de días).
@@ -125,7 +126,7 @@ String quienCobraReal(String sanId, String fechaId) {
   final San? san = sanPorId(sanId);
   final int i = _indiceDeFecha(sanId, fechaId);
   if (san == null || i < 0 || i >= san.cobros.length) return '';
-  return san.cobros[i].map((Cobro x) => x.miembro.corto).join(' y ');
+  return san.cobros[i].map((Cobro x) => x.miembro.corto).join(tr(' y '));
 }
 
 /// La captura que mandé con mi cuota [c] mientras espera confirmación (o nula).
@@ -157,9 +158,9 @@ String? comprobanteEnviadoReal(CuotaReal c) {
   }
   final bool variosSanes = <String>{for (final CuotaReal c in pagar) c.sanId}.length > 1;
   final String cuantas = <String>[
-    if (nuevas > 0) nuevas == 1 ? '1 atrasada' : '$nuevas atrasadas',
-    if (deAntes > 0) deAntes == 1 ? '1 de antes de MiSan' : '$deAntes de antes de MiSan',
-  ].join(' y ');
+    if (nuevas > 0) nuevas == 1 ? tr('1 atrasada') : tr('{nuevas} atrasadas', {'nuevas': nuevas}),
+    if (deAntes > 0) deAntes == 1 ? tr('1 de antes de MiSan') : tr('{deAntes} de antes de MiSan', {'deAntes': deAntes}),
+  ].join(tr(' y '));
   // Cada moneda por su lado: nunca se suman entre sí.
   final Map<Moneda?, int> total = <Moneda?, int>{};
   for (final CuotaReal c in pagar) {
@@ -196,7 +197,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     final DateTime? dia = l.diaDeFecha(u.fechaId);
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.cuota),
-      titulo: '$quien cubrió tu cuota del ${dia == null ? '' : fechaSinDia(dia)}. ${conPunto('Págale a $quien')}',
+      titulo: tr('{quien} cubrió tu cuota del {v1}. {conPunto}', {'quien': quien, 'v1': dia == null ? '' : fechaSinDia(dia), 'conPunto': conPunto(tr('Págale a {quien}', {'quien': quien}))}),
       subtitulo: ya == null ? '${sanPorId(u.sanId)?.nombre ?? ''} · ${dineroDe(u.sanId, u.monto)}' : textoEstadoPago(ya.estado),
       pie: resumen || (ya != null && ya.estado == 'enviado') ? null : _BotonDevolver(cubierta: u),
       flecha: resumen,
@@ -208,7 +209,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     if (pagar.isNotEmpty && !sinCuotas) {
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: '${pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar'} · ${sumaDeMonedas(r.total)}',
+        titulo: '${pagar.length == 1 ? tr('1 cuota por pagar') : tr('{pagar} cuotas por pagar', {'pagar': pagar.length})} · ${sumaDeMonedas(r.total)}',
         pie: r.atrasadas == null ? null : ErrorConIcono(r.atrasadas!),
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/pagos'),
@@ -231,7 +232,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.comprobante),
       titulo: textoPagosPorConfirmar(confirmar.length),
-      subtitulo: 'Revisa si te llegó el dinero.',
+      subtitulo: tr('Revisa si te llegó el dinero.'),
       flecha: true,
       alTocar: () => Navigator.of(context).pushNamed('/validar'),
     ));
@@ -249,10 +250,10 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     final int indice = _indiceDeFecha(c.sanId, c.fechaId);
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.cuenta),
-      titulo: 'Le debes ${dineroDe(c.sanId, c.ganancia)} de comisión a $quien',
+      titulo: tr('Le debes {dineroDe} de comisión a {quien}', {'dineroDe': dineroDe(c.sanId, c.ganancia), 'quien': quien}),
       subtitulo: ya == null
-          ? '${san?.nombre ?? ''} · tu cobro del ${_fecha(c.fecha)}'
-          : (ya.estado == 'enviado' ? 'Enviada · falta que $quien confirme' : textoEstadoPago(ya.estado)),
+          ? tr('{v1} · tu cobro del {fecha}', {'v1': san?.nombre ?? '', 'fecha': _fecha(c.fecha)})
+          : (ya.estado == 'enviado' ? tr('Enviada · falta que {quien} confirme', {'quien': quien}) : textoEstadoPago(ya.estado)),
       // Tocar la fila abre la hoja de ese cobro (ahí está la comisión explicada).
       alTocar: san == null || indice < 0
           ? null
@@ -268,7 +269,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
 
 /// «A», «A y B», «A, B y C».
 String _listaY(List<String> n) =>
-    n.length <= 1 ? n.join() : '${n.sublist(0, n.length - 1).join(', ')} y ${n.last}';
+    n.length <= 1 ? n.join() : tr('{n} y {n2}', {'n': n.sublist(0, n.length - 1).join(', '), 'n2': n.last});
 
 /// «falta que confirme Berta» (o «falta que confirmen» si no se sabe quién cobra).
 String _faltaQueConfirme(CuotaReal c) {
@@ -276,10 +277,10 @@ String _faltaQueConfirme(CuotaReal c) {
   for (final PagoReal p in l.pagos) {
     if (p.fechaId == c.fechaId && p.de == c.miembroId && p.tipo == 'cuota' && p.estado == 'enviado') {
       final String n = l.nombreDe(p.para);
-      if (n.isNotEmpty) return 'falta que confirme $n';
+      if (n.isNotEmpty) return tr('falta que confirme {n}', {'n': n});
     }
   }
-  return 'falta que confirmen';
+  return tr('falta que confirmen');
 }
 
 /// F23 (0.41.0): la única forma de fila de Pagos en el teléfono, como la maqueta `pagos-claro.png`: la fecha arriba
@@ -323,11 +324,11 @@ Widget filaDePago(
 Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
   final ({bool atrasada, bool soloFaltaConfirmar}) e = estadoDeMiCuota(c, h);
   final String estado = e.soloFaltaConfirmar
-      ? 'Enviado · ${_faltaQueConfirme(c)}'
+      ? tr('Enviado · {faltaQueConfirme}', {'faltaQueConfirme': _faltaQueConfirme(c)})
       : <String>[
-          if (e.atrasada) esDeudaDeAntes(c) ? 'De antes de MiSan' : 'Atrasada',
-          if (c.enviado > 0) 'enviado ${dineroDe(c.sanId, c.enviado)}',
-          if (c.confirmado > 0) 'confirmado ${dineroDe(c.sanId, c.confirmado)}',
+          if (e.atrasada) esDeudaDeAntes(c) ? tr('De antes de MiSan') : tr('Atrasada'),
+          if (c.enviado > 0) tr('enviado {dineroDe}', {'dineroDe': dineroDe(c.sanId, c.enviado)}),
+          if (c.confirmado > 0) tr('confirmado {dineroDe}', {'dineroDe': dineroDe(c.sanId, c.confirmado)}),
         ].join(' · ');
   return filaDePago(
     context,
@@ -357,19 +358,19 @@ List<Widget> hijosDePagosTelefono(BuildContext context, {required String textoVa
   final bool varias = paraAhora.where((CuotaReal c) => c.porMandar > 0).length > 1;
   return <Widget>[
     if (r.pagar.isNotEmpty || r.confirmar.isNotEmpty) _resumenPagosTelefono(context, r.pagar.length, r.total, r.confirmar.length),
-    const EtiquetaSeccion('Para ahora'),
+    EtiquetaSeccion(tr('Para ahora')),
     for (final CuotaReal c in paraAhora) tarjetaCuotaParaAhora(context, c, h, conFechaEnElBoton: varias),
     if (otras.isNotEmpty) Tarjeta(hijos: otras),
     if (paraAhora.isEmpty && otras.isEmpty)
       Tarjeta(hijos: <Widget>[
-        Fila(inicio: const CuadritoIcono(IconoMiSan.cuota), titulo: 'Nada por ahora', subtitulo: textoVacio),
+        Fila(inicio: const CuadritoIcono(IconoMiSan.cuota), titulo: tr('Nada por ahora'), subtitulo: textoVacio),
       ]),
     if (r.confirmar.isNotEmpty) ...<Widget>[
-      const EtiquetaSeccion('Te enviaron'),
+      EtiquetaSeccion(tr('Te enviaron')),
       Tarjeta(hijos: <Widget>[for (final PagoReal p in r.confirmar) FilaTeEnviaron(pago: p)]),
     ],
     if (masAdelante.isNotEmpty) ...<Widget>[
-      const EtiquetaSeccion('Más adelante'),
+      EtiquetaSeccion(tr('Más adelante')),
       if (lineaMas != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
@@ -428,10 +429,10 @@ Widget _resumenPagosTelefono(BuildContext context, int cuotas, Map<Moneda?, int>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (cuotas > 0) caja('Por pagar ahora', sumaDeMonedas(total), cuotas == 1 ? '1 cuota' : '$cuotas cuotas', 23),
+          if (cuotas > 0) caja(tr('Por pagar ahora'), sumaDeMonedas(total), cuotas == 1 ? tr('1 cuota') : tr('{cuotas} cuotas', {'cuotas': cuotas}), 23),
           if (cuotas > 0 && confirmar > 0) const SizedBox(width: 8),
           if (confirmar > 0)
-            caja('Por confirmar', '$confirmar', confirmar == 1 ? 'pago que te enviaron' : 'pagos que te enviaron', 20),
+            caja(tr('Por confirmar'), '$confirmar', confirmar == 1 ? tr('pago que te enviaron') : tr('pagos que te enviaron'), 20),
         ],
       ),
     ),
@@ -446,16 +447,16 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h, {boo
   final ColoresMiSan k = context.col;
   final String san = sanPorId(c.sanId)?.nombre ?? '';
   final ({bool atrasada, bool soloFaltaConfirmar}) e = estadoDeMiCuota(c, h);
-  final String atraso = esDeudaDeAntes(c) ? 'De antes de MiSan' : 'Atrasada';
+  final String atraso = esDeudaDeAntes(c) ? tr('De antes de MiSan') : tr('Atrasada');
   final List<String> estado = e.soloFaltaConfirmar
-      ? <String>['Enviado · ${_faltaQueConfirme(c)}']
+      ? <String>[tr('Enviado · {faltaQueConfirme}', {'faltaQueConfirme': _faltaQueConfirme(c)})]
       : <String>[
-          if (c.enviado > 0) 'enviado ${dineroDe(c.sanId, c.enviado)}',
-          if (c.confirmado > 0) 'confirmado ${dineroDe(c.sanId, c.confirmado)}',
+          if (c.enviado > 0) tr('enviado {dineroDe}', {'dineroDe': dineroDe(c.sanId, c.enviado)}),
+          if (c.confirmado > 0) tr('confirmado {dineroDe}', {'dineroDe': dineroDe(c.sanId, c.confirmado)}),
         ];
   final String lector = <String>[
     san,
-    <String>['Cuota del ${_fecha(c.fecha)}${e.atrasada ? '' : ': ${dineroDe(c.sanId, c.debe)}'}', ...estado].join(' · '),
+    <String>[tr('Cuota del {fecha}{v1}', {'fecha': _fecha(c.fecha), 'v1': e.atrasada ? '' : ': ${dineroDe(c.sanId, c.debe)}'}), ...estado].join(' · '),
     if (e.atrasada) '$atraso · ${dineroDe(c.sanId, c.montoAPagar)}',
   ].join('. ');
   final bool porMandar = c.porMandar > 0;
@@ -486,7 +487,7 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h, {boo
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Cuota del ${_fecha(c.fecha)}',
+                        tr('Cuota del {fecha}', {'fecha': _fecha(c.fecha)}),
                         style: TextStyle(
                           fontFamily: familiaLetra,
                           fontSize: 15,
@@ -547,7 +548,7 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h, {boo
                     child: FilledButton(
                       style: estiloRelleno(context, alto: 44),
                       onPressed: abrir,
-                      child: Text(conFechaEnElBoton ? textoPagarLaDe(c.fecha) : 'Pagar', textAlign: TextAlign.center),
+                      child: Text(conFechaEnElBoton ? textoPagarLaDe(c.fecha) : tr('Pagar'), textAlign: TextAlign.center),
                     ),
                   )
                 else
@@ -576,9 +577,9 @@ class FilaTeEnviaron extends StatelessWidget {
     final String quien = l.nombreDe(pago.de);
     final DateTime? dia = l.diaDeFecha(pago.fechaId);
     final String san = sanPorId(l.sanDeFecha(pago.fechaId) ?? '')?.nombre ?? '';
-    final String que = pago.tipo == 'cuota' ? 'Cuota' : (pago.tipo == 'ganancia' ? 'Comisión' : 'Pago');
+    final String que = pago.tipo == 'cuota' ? tr('Cuota') : (pago.tipo == 'ganancia' ? tr('Comisión') : tr('Pago'));
     final String linea = <String>[
-      if (dia != null) '$que del ${fechaSinDia(dia)}' else que,
+      if (dia != null) tr('{que} del {fechaSinDia}', {'que': que, 'fechaSinDia': fechaSinDia(dia)}) else que,
       if (san.isNotEmpty) san,
     ].join(' · ');
     return Padding(
@@ -609,7 +610,7 @@ class FilaTeEnviaron extends StatelessWidget {
           OutlinedButton(
             style: estiloContorno(context, alto: 44),
             onPressed: () => Navigator.of(context).pushNamed('/validar'),
-            child: Text('Revisar', semanticsLabel: quien.isEmpty ? 'Revisar' : 'Revisar el pago de $quien'),
+            child: Text(tr('Revisar'), semanticsLabel: quien.isEmpty ? tr('Revisar') : tr('Revisar el pago de {quien}', {'quien': quien})),
           ),
         ],
       ),
@@ -634,22 +635,22 @@ Widget _filaCobro(BuildContext context, CuotaReal c) => filaDePago(
       key: ValueKey<String>('cobro-${c.fechaId}'),
       fecha: c.fecha,
       san: sanPorId(c.sanId)?.nombre ?? '',
-      estado: 'en tu fecha de cobro no pagas',
+      estado: tr('en tu fecha de cobro no pagas'),
       monto: montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId)) == null
-          ? 'Cobras'
-          : 'Cobras ${montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId))}',
+          ? tr('Cobras')
+          : tr('Cobras {montoQueTeLlega}', {'montoQueTeLlega': montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId))}),
     );
 
 String textoFilaCobro(String san, DateTime fecha, int neto, {required Moneda? moneda}) {
   final String? llega = montoQueTeLlega(neto, moneda: moneda);
-  return '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${llega == null ? '' : ' Te llegan $llega.'}';
+  return tr('{san} · {fechaCorta} {year}: no pagas, cobras.{v1}', {'san': san, 'fechaCorta': fechaCorta(fecha).toLowerCase(), 'year': fecha.year, 'v1': llega == null ? '' : tr(' Te llegan {llega}.', {'llega': llega})});
 }
 
 /// En una fecha en que cobro: lo que me llega («RD\$5,000»), o nulo si el servidor no da cifra (no se dice «Te llegan»).
 String? montoQueTeLlega(int neto, {required Moneda? moneda}) => neto > 0 ? escribirDinero(neto, moneda) : null;
 
 /// «pago por confirmar» / «pagos por confirmar» (sin la cifra: las fichas la ponen grande).
-String queDePagosPorConfirmar(int n) => n == 1 ? 'pago por confirmar' : 'pagos por confirmar';
+String queDePagosPorConfirmar(int n) => n == 1 ? tr('pago por confirmar') : tr('pagos por confirmar');
 
 /// «1 pago por confirmar», «3 pagos por confirmar».
 String textoPagosPorConfirmar(int n) => '$n ${queDePagosPorConfirmar(n)}';
@@ -668,9 +669,9 @@ String? lineaMasAdelanteReal() {
     final List<CuotaReal> deSan = <CuotaReal>[for (final CuotaReal c in cuotas) if (c.sanId == id) c];
     final int veces = cobros.where((CuotaReal c) => c.sanId == id).length;
     final bool igual = deSan.isNotEmpty && deSan.every((CuotaReal c) => c.debe == deSan.first.debe);
-    final String n = deSan.length == 1 ? '1 cuota' : '${deSan.length} cuotas';
-    final String cuanto = igual ? ' de ${dineroDe(id, deSan.first.debe)}' : '';
-    final String fechas = veces == 1 ? 'en tu fecha de cobro no pagas' : 'en tus $veces fechas de cobro no pagas';
+    final String n = deSan.length == 1 ? tr('1 cuota') : tr('{deSan} cuotas', {'deSan': deSan.length});
+    final String cuanto = igual ? tr(' de {dineroDe}', {'dineroDe': dineroDe(id, deSan.first.debe)}) : '';
+    final String fechas = veces == 1 ? tr('en tu fecha de cobro no pagas') : tr('en tus {veces} fechas de cobro no pagas', {'veces': veces});
     final String nombre = sanes.length > 1 ? '${sanPorId(id)?.nombre ?? ''}: ' : '';
     lineas.add(deSan.isEmpty ? '$nombre$fechas.' : '$nombre$n$cuanto · $fechas.');
   }
@@ -700,7 +701,7 @@ class _EstadoBotonEnviarComision extends State<BotonEnviarComision> {
     setState(() => _ocupado = true);
     try {
       await enviarGananciaReal(widget.fechaId, null);
-      if (mounted) avisar(context, 'Le avisamos a quien organiza');
+      if (mounted) avisar(context, tr('Le avisamos a quien organiza'));
       widget.alTerminar?.call();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
@@ -714,7 +715,7 @@ class _EstadoBotonEnviarComision extends State<BotonEnviarComision> {
         alignment: Alignment.centerLeft,
         child: FilledButton.tonal(
           onPressed: _ocupado ? null : _enviar,
-          child: Text(widget.monto == null ? 'Ya se la envié' : montoPegado('Ya le mandé los ${dineroDe(sanesReales.libro.sanDeFecha(widget.fechaId), widget.monto!)}')),
+          child: Text(widget.monto == null ? tr('Ya se la envié') : montoPegado(tr('Ya le mandé los {dineroDe}', {'dineroDe': dineroDe(sanesReales.libro.sanDeFecha(widget.fechaId), widget.monto!)}))),
         ),
       );
 }
@@ -839,11 +840,11 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
       final bool? asi = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: const Text('¿Enviar sin comprobante?'),
-          content: Text('${x.nombre} tendrá que confirmar sin verlo.'),
+          title: Text(tr('¿Enviar sin comprobante?')),
+          content: Text(tr('{nombre} tendrá que confirmar sin verlo.', {'nombre': x.nombre})),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Adjuntar comprobante')),
-            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Enviar así')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Adjuntar comprobante'))),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Enviar así'))),
           ],
         ),
       );
@@ -859,7 +860,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
       if (!mounted) return;
       _comprobantes.remove(x.para);
       if (foto != null) _enviados[x.para] = foto;
-      avisar(context, 'Listo: le avisamos a ${x.nombre}. Falta que confirme.');
+      avisar(context, tr('Listo: le avisamos a {nombre}. Falta que confirme.', {'nombre': x.nombre}));
       await _leerFilas();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
@@ -878,7 +879,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     try {
       await enviarPagoReal(widget.args.fechaId, x.para, x.monto, null);
       if (!mounted) return;
-      avisar(context, 'Anotado.');
+      avisar(context, tr('Anotado.'));
       await _leerFilas();
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
@@ -900,7 +901,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           style: TextButton.styleFrom(foregroundColor: widget.enPanel ? context.col.secundario : context.col.enlace),
           onPressed: () => _copiar(texto, aviso),
           icon: const Icon(Icons.copy_rounded, size: 16),
-          label: const Text('Copiar'),
+          label: Text(tr('Copiar')),
         ),
       );
 
@@ -914,17 +915,17 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           Text('${c['banco'] ?? ''} · ${c['tipo'] ?? ''}', style: t.textTheme.bodyMedium),
           Row(
             children: <Widget>[
-              Expanded(child: Text('Cuenta $numero', style: cifras)),
-              if (numero.isNotEmpty) _botonCopiar(numero, 'Cuenta copiada', etiqueta: 'Copiar el número de cuenta'),
+              Expanded(child: Text(tr('Cuenta {numero}', {'numero': numero}), style: cifras)),
+              if (numero.isNotEmpty) _botonCopiar(numero, tr('Cuenta copiada'), etiqueta: tr('Copiar el número de cuenta')),
             ],
           ),
-          Text('A nombre de ${c['titular'] ?? ''}', style: t.textTheme.bodyMedium),
-          if ((c['documento'] ?? '') != '') Text('Documento ${c['documento']}', style: t.textTheme.bodyMedium),
+          Text(tr('A nombre de {v1}', {'v1': c['titular'] ?? ''}), style: t.textTheme.bodyMedium),
+          if ((c['documento'] ?? '') != '') Text(tr('Documento {c}', {'c': c['documento']}), style: t.textTheme.bodyMedium),
           if (monto != null)
             Row(
               children: <Widget>[
-                Expanded(child: Text('Monto ${_dinero(monto)}', style: cifras)),
-                _botonCopiar('$monto', 'Monto copiado', etiqueta: 'Copiar el monto'),
+                Expanded(child: Text(tr('Monto {dinero}', {'dinero': _dinero(monto)}), style: cifras)),
+                _botonCopiar('$monto', tr('Monto copiado'), etiqueta: tr('Copiar el monto')),
               ],
             ),
         ],
@@ -956,9 +957,9 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
             FilledButton(
               onPressed: _leyendo ? null : _leerFilas,
               child: _leyendo
-                  ? const SizedBox(
-                      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Cargando'))
-                  : const Text('Reintentar'),
+                  ? SizedBox(
+                      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Cargando')))
+                  : Text(tr('Reintentar')),
             ),
           ],
         ),
@@ -983,7 +984,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         if (espera != null) {
           hijos.add(espera);
         } else if (san == null || c == null || yo == null) {
-          hijos.add(Text('No encontramos esa cuota.', style: t.textTheme.bodyLarge));
+          hijos.add(Text(tr('No encontramos esa cuota.'), style: t.textTheme.bodyLarge));
         } else {
           hijos.addAll(<Widget>[
             if (widget.enPanel) ...<Widget>[
@@ -1013,21 +1014,21 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
             if (_errorFilas != null)
               _reintentar(_errorFilas!)
             else if (filas == null)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
               )
             else if (filas.isEmpty)
               c.alDia
                   ? Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Text('No tienes nada que pagar en esta fecha.', style: t.textTheme.bodyLarge),
+                      child: Text(tr('No tienes nada que pagar en esta fecha.'), style: t.textTheme.bodyLarge),
                     )
                   // Sin filas y con cuota pendiente: el servidor todavía no sabe liquidarla. No es un error de
               // red, así que no hay nada que reintentar.
               : Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text('Esta cuota todavía no se puede pagar desde aquí. Estamos en eso.',
+                  child: Text(tr('Esta cuota todavía no se puede pagar desde aquí. Estamos en eso.'),
                       style: t.textTheme.bodyLarge),
                 )
             else
@@ -1042,7 +1043,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
               Semantics(
                 header: true,
                 child: Text(
-                  'PAGAR MI CUOTA',
+                  tr('PAGAR MI CUOTA'),
                   style: t.textTheme.labelMedium!
                       .copyWith(fontWeight: FontWeight.w700, letterSpacing: 1, color: context.col.sobreSecundarioClaro),
                 ),
@@ -1054,7 +1055,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           );
         }
         return Scaffold(
-          appBar: AppBar(title: const Text('Pagar mi cuota'), leading: BotonVolver('/pagos')),
+          appBar: AppBar(title: Text(tr('Pagar mi cuota')), leading: BotonVolver('/pagos')),
           bottomNavigationBar: unico == null
               ? null
               : BarraInferior(hijos: <Widget>[Expanded(child: _accionDePago(t, unico))]),
@@ -1067,17 +1068,17 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
 
   /// «Te toca pagar RD\$1,000», «Cuota pagada · RD\$1,000» o «Enviado RD\$1,000 · falta que confirmen».
   String _textoEstadoCuota(CuotaReal c) => c.alDia
-      ? 'Cuota pagada · ${_dinero(c.debe)}'
+      ? tr('Cuota pagada · {dinero}', {'dinero': _dinero(c.debe)})
       : (c.porMandar == 0 && c.enviado > 0
-          ? 'Enviado ${_dinero(c.enviado)} · falta que confirmen'
-          : 'Te toca pagar ${_dinero(c.montoAPagar)}');
+          ? tr('Enviado {dinero} · falta que confirmen', {'dinero': _dinero(c.enviado)})
+          : tr('Te toca pagar {dinero}', {'dinero': _dinero(c.montoAPagar)}));
 
   /// «Confirmado RD\$500 · Enviado RD\$500» cuando la cuota va a medias (o nulo).
   String? _lineaParcial(CuotaReal c) =>
       (c.enviado > 0 || c.confirmado > 0) && !c.alDia && !(c.porMandar == 0 && c.enviado > 0)
           ? <String>[
-              if (c.confirmado > 0) 'Confirmado ${_dinero(c.confirmado)}',
-              if (c.enviado > 0) 'Enviado ${_dinero(c.enviado)}',
+              if (c.confirmado > 0) tr('Confirmado {dinero}', {'dinero': _dinero(c.confirmado)}),
+              if (c.enviado > 0) tr('Enviado {dinero}', {'dinero': _dinero(c.enviado)}),
             ].join(' · ')
           : null;
 
@@ -1096,10 +1097,10 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         children: <Widget>[
           Semantics(
             container: true,
-            label: 'Cuota del ${diaYFecha(c.fecha)}',
+            label: tr('Cuota del {diaYFecha}', {'diaYFecha': diaYFecha(c.fecha)}),
             excludeSemantics: true,
             child: Text(
-              'Cuota del ${diaYFecha(c.fecha)}'.toUpperCase(),
+              tr('Cuota del {diaYFecha}', {'diaYFecha': diaYFecha(c.fecha)}).toUpperCase(),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: familiaLetra,
@@ -1157,9 +1158,9 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                   shape: const StadiumBorder(),
                   textStyle: const TextStyle(fontFamily: familiaLetra, fontSize: 13.5, fontWeight: FontWeight.w600),
                 ),
-                onPressed: () => _copiar('${c.montoAPagar}', 'Monto copiado'),
+                onPressed: () => _copiar('${c.montoAPagar}', tr('Monto copiado')),
                 icon: const Icon(Icons.copy_rounded, size: 16),
-                label: const Text('Copiar el monto'),
+                label: Text(tr('Copiar el monto')),
               ),
             ),
         ],
@@ -1212,7 +1213,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         if (falta)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Sube el comprobante para enviar.',
+            child: Text(tr('Sube el comprobante para enviar.'),
                 textAlign: TextAlign.center,
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ),
@@ -1220,10 +1221,10 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           style: widget.enPanel ? null : estiloRelleno(context, alto: 50, radio: 15),
           onPressed: _ocupadoCon != null || falta ? null : () => _pagar(x),
           child: _ocupadoCon == x.para
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
+              ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando')))
               : Text(otraVez
-                  ? 'Enviar otra vez'
-                  : (efectivo ? 'Ya le entregué ${_dinero(x.monto)} a ${x.nombre}' : 'Ya pagué')),
+                  ? tr('Enviar otra vez')
+                  : (efectivo ? tr('Ya le entregué {dinero} a {nombre}', {'dinero': _dinero(x.monto), 'nombre': x.nombre}) : tr('Ya pagué'))),
         ),
       ],
     );
@@ -1237,16 +1238,16 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     final bool otraVez = x.estado == 'no_llego' || x.estado == 'rechazado';
     final bool propio = x.propio && !listo;
     final String linea = cubre != null
-        ? '$cubre cubrió esta cuota: págale a $cubre.'
+        ? tr('{cubre} cubrió esta cuota: págale a {cubre}.', {'cubre': cubre})
         : propio
-            ? 'Esta cuota es para ${x.nombre}, que llevas tú. No hay que enviar nada: anótala cuando se la entregues.'
+            ? tr('Esta cuota es para {nombre}, que llevas tú. No hay que enviar nada: anótala cuando se la entregues.', {'nombre': x.nombre})
         : listo
             ? '${_dinero(x.monto)} · ${_antesDeMisan(x.para) ? textoPagadoAntes : textoConfirmadoPor(x.nombre, x.revisado)}'
             : esperando
-                ? '${_dinero(x.monto)} · Enviado · falta que ${x.nombre} confirme'
+                ? tr('{dinero} · Enviado · falta que {nombre} confirme', {'dinero': _dinero(x.monto), 'nombre': x.nombre})
                 : otraVez
                     ? '${_dinero(x.monto)} · ${x.estado == 'no_llego' ? textoNoLlego(x.nombre) : textoEstadoPago(x.estado)}'
-                    : 'Le mandas ${_dinero(x.monto)}';
+                    : tr('Le mandas {dinero}', {'dinero': _dinero(x.monto)});
     final Map<String, Object?>? cuenta = _cuentas[x.para];
     final _InfoCobro? info = _info[x.para];
     final bool transferencia = info != null && info.sabe && info.forma == 'transferencia';
@@ -1263,8 +1264,8 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                     child: FilledButton(
                       onPressed: _ocupadoCon != null ? null : () => _anotar(x),
                       child: _ocupadoCon == x.para
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
-                          : const Text('Anotar entregada'),
+                          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando')))
+                          : Text(tr('Anotar entregada')),
                     ),
                   )
             : esperando
@@ -1274,10 +1275,10 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                         child: TextButton(
                           // Los bytes si se acaba de mandar; si se volvió a entrar, la captura guardada.
                           onPressed: () => verComprobanteReal(context,
-                              nombre: 'a ${x.nombre}',
+                              nombre: tr('a {nombre}', {'nombre': x.nombre}),
                               bytes: _enviados[x.para],
                               ruta: _enviados.containsKey(x.para) ? null : _rutaDelEnviado(x.para)),
-                          child: const Text('Ver comprobante'),
+                          child: Text(tr('Ver comprobante')),
                         ),
                       )
                     : null)
@@ -1285,23 +1286,23 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       if (transferencia) ...<Widget>[
-                        Text('Cobra por transferencia', style: t.textTheme.titleSmall),
+                        Text(tr('Cobra por transferencia'), style: t.textTheme.titleSmall),
                         if (cuenta != null) _cuenta(t, cuenta, monto: x.monto),
                       ] else if (efectivo)
-                        Text('Cobra en efectivo: entrégale el dinero y avísale aquí para que confirme.',
+                        Text(tr('Cobra en efectivo: entrégale el dinero y avísale aquí para que confirme.'),
                             style: t.textTheme.bodyMedium)
                       else if (sinDecir) ...<Widget>[
-                        Text('${x.nombre} todavía no ha dicho cómo va a cobrar.', style: t.textTheme.bodyMedium),
+                        Text(tr('{nombre} todavía no ha dicho cómo va a cobrar.', {'nombre': x.nombre}), style: t.textTheme.bodyMedium),
                         if (telefonoDe.isNotEmpty)
                           Align(
                             alignment: Alignment.centerLeft,
                             child: TextButton(
                               onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(telefonoDe,
                                   texto: mensajeFormaDeCobro(
-                                      aviso: 'Hola ${x.nombre}, ¿cómo vas a cobrar en ${sanPorId(widget.args.sanId)?.nombre ?? 'el san'}? '
-                                          'Dímelo en MiSan para saber cómo pagarte.',
+                                      aviso: tr('Hola {nombre}, ¿cómo vas a cobrar en {v1}? '
+                                          'Dímelo en MiSan para saber cómo pagarte.', {'nombre': x.nombre, 'v1': sanPorId(widget.args.sanId)?.nombre ?? tr('el san')}),
                                       enlace: enlaceDeLaApp('sanes')))),
-                              child: const Text('Avisarle por WhatsApp'),
+                              child: Text(tr('Avisarle por WhatsApp')),
                             ),
                           ),
                         if (cuenta != null) _cuenta(t, cuenta, monto: x.monto),
@@ -1310,7 +1311,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                       else
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: TextButton(onPressed: () => _verCuenta(x.para), child: const Text('Ver su cuenta')),
+                          child: TextButton(onPressed: () => _verCuenta(x.para), child: Text(tr('Ver su cuenta'))),
                         ),
                       if (!efectivo) ...<Widget>[
                         const SizedBox(height: 8),
@@ -1352,7 +1353,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text('Para ${x.nombre}', style: t.textTheme.titleMedium),
+                          Text(tr('Para {nombre}', {'nombre': x.nombre}), style: t.textTheme.titleMedium),
                           Text(linea, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                         ],
                       ),
@@ -1375,7 +1376,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         Fila(
           alinearArriba: true,
           inicio: Iniciales(inicialesDe(x.nombre), tam: 40),
-          titulo: 'Para ${x.nombre}',
+          titulo: tr('Para {nombre}', {'nombre': x.nombre}),
           subtitulo: linea,
           pie: pasos ? _datosDeCobro(t, x) : pie,
         ),
@@ -1385,9 +1386,9 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        EtiquetaSeccion('1 · Envíaselo a ${x.nombre}', margen: const EdgeInsets.fromLTRB(4, 20, 0, 8)),
+        EtiquetaSeccion(tr('1 · Envíaselo a {nombre}', {'nombre': x.nombre}), margen: const EdgeInsets.fromLTRB(4, 20, 0, 8)),
         tarjeta,
-        const EtiquetaSeccion('2 · Adjunta el comprobante', margen: EdgeInsets.fromLTRB(4, 18, 0, 8)),
+        EtiquetaSeccion(tr('2 · Adjunta el comprobante'), margen: const EdgeInsets.fromLTRB(4, 18, 0, 8)),
         AdjuntoComprobante(
           nombre: x.nombre,
           bytes: _comprobantes[x.para],
@@ -1420,10 +1421,10 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (transferencia) ...<Widget>[
-          Text('Cobra por transferencia', style: t.textTheme.titleSmall),
+          Text(tr('Cobra por transferencia'), style: t.textTheme.titleSmall),
           if (cuenta != null) _cuenta(t, cuenta, monto: x.monto),
         ] else if (sinDecir) ...<Widget>[
-          Text('${x.nombre} todavía no ha dicho cómo va a cobrar.', style: t.textTheme.bodyMedium),
+          Text(tr('{nombre} todavía no ha dicho cómo va a cobrar.', {'nombre': x.nombre}), style: t.textTheme.bodyMedium),
           if (telefonoDe.isNotEmpty)
             Align(
               alignment: Alignment.centerLeft,
@@ -1431,10 +1432,10 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
                 style: estiloEnlace(context),
                 onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(telefonoDe,
                     texto: mensajeFormaDeCobro(
-                        aviso: 'Hola ${x.nombre}, ¿cómo vas a cobrar en ${sanPorId(widget.args.sanId)?.nombre ?? 'el san'}? '
-                            'Dímelo en MiSan para saber cómo pagarte.',
+                        aviso: tr('Hola {nombre}, ¿cómo vas a cobrar en {v1}? '
+                            'Dímelo en MiSan para saber cómo pagarte.', {'nombre': x.nombre, 'v1': sanPorId(widget.args.sanId)?.nombre ?? tr('el san')}),
                         enlace: enlaceDeLaApp('sanes')))),
-                child: const Text('Avisarle por WhatsApp'),
+                child: Text(tr('Avisarle por WhatsApp')),
               ),
             ),
           if (cuenta != null) _cuenta(t, cuenta, monto: x.monto),
@@ -1446,7 +1447,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
             child: TextButton(
               style: estiloEnlace(context),
               onPressed: () => _verCuenta(x.para),
-              child: const Text('Ver su cuenta'),
+              child: Text(tr('Ver su cuenta')),
             ),
           ),
       ],
@@ -1497,10 +1498,10 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
       final bool? si = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: Text('Este comprobante ya se usó en otro pago. ¿Ya viste los ${_dinero(p.monto)} de $nombre en tu banco?'),
+          title: Text(tr('Este comprobante ya se usó en otro pago. ¿Ya viste los {dinero} de {nombre} en tu banco?', {'dinero': _dinero(p.monto), 'nombre': nombre})),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Volver')),
-            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, me llegó')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Volver'))),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Sí, me llegó'))),
           ],
         ),
       );
@@ -1510,11 +1511,11 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
       final bool? si = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: Text('¿No te llegó el pago de $nombre?'),
-          content: const Text('Le avisamos para que lo revise.'),
+          title: Text(tr('¿No te llegó el pago de {nombre}?', {'nombre': nombre})),
+          content: Text(tr('Le avisamos para que lo revise.')),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('No llegó')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('No llegó'))),
           ],
         ),
       );
@@ -1526,12 +1527,12 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
       if (mounted) {
         if (llego && reciboDe(p.id) != null) {
           // Quien cobra puede mandar el recibo en el acto.
-          avisar(context, 'Confirmado', accion: 'Enviar recibo', alTocar: () {
+          avisar(context, tr('Confirmado'), accion: tr('Enviar recibo'), alTocar: () {
             final BuildContext? raiz = claveNavegador.currentContext;
             if (raiz != null) mostrarRecibo(raiz, p.id);
           });
         } else {
-          avisar(context, llego ? 'Confirmado' : conPunto('Listo: le avisamos a $nombre'));
+          avisar(context, llego ? tr('Confirmado') : conPunto(tr('Listo: le avisamos a {nombre}', {'nombre': nombre})));
         }
       }
       widget.alTerminar?.call();
@@ -1551,8 +1552,8 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
       nombre: widget.nombre,
       ruta: ruta,
       detalle: dia == null
-          ? '${widget.nombre} · ${_dinero(widget.pago.monto)} esperados'
-          : '${widget.nombre} · cuota del ${fechaCorta(dia)} · ${_dinero(widget.pago.monto)} esperados',
+          ? tr('{nombre} · {dinero} esperados', {'nombre': widget.nombre, 'dinero': _dinero(widget.pago.monto)})
+          : tr('{nombre} · cuota del {fechaCorta} · {dinero} esperados', {'nombre': widget.nombre, 'fechaCorta': fechaCorta(dia), 'dinero': _dinero(widget.pago.monto)}),
       alLlegar: () => _revisar(true),
       alNoLlegar: () => _revisar(false),
       pesoIgual: widget.repetidoDonde != null,
@@ -1596,27 +1597,27 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
               padding: const EdgeInsets.only(bottom: 8),
               child: FilledButton(
                 onPressed: () => _verComprobante(ruta),
-                child: const Text('Ver comprobante'),
+                child: Text(tr('Ver comprobante')),
               ),
             )
           else if (widget.conSinComprobante)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text('Sin comprobante', style: Theme.of(context).textTheme.bodyMedium),
+              child: Text(tr('Sin comprobante'), style: Theme.of(context).textTheme.bodyMedium),
             ),
           if (_ocupado)
-            const Center(
+            Center(
               child: Padding(
-                padding: EdgeInsets.all(8),
-                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando')),
+                padding: const EdgeInsets.all(8),
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando'))),
               ),
             )
           else
             Row(
               children: <Widget>[
-                Expanded(child: OutlinedButton(onPressed: () => _revisar(true), child: const Text('Me llegó'))),
+                Expanded(child: OutlinedButton(onPressed: () => _revisar(true), child: Text(tr('Me llegó')))),
                 const SizedBox(width: 8),
-                Expanded(child: OutlinedButton(onPressed: () => _revisar(false), child: const Text('No me llegó'))),
+                Expanded(child: OutlinedButton(onPressed: () => _revisar(false), child: Text(tr('No me llegó')))),
               ],
             ),
         ],
@@ -1632,24 +1633,24 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
             child: TextButton(
                 style: TextButton.styleFrom(foregroundColor: context.col.secundario),
                 onPressed: () => _verComprobante(ruta),
-                child: const Text('Ver comprobante')),
+                child: Text(tr('Ver comprobante'))),
           )
         else if (widget.conSinComprobante)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Sin comprobante', style: Theme.of(context).textTheme.bodyMedium),
+            child: Text(tr('Sin comprobante'), style: Theme.of(context).textTheme.bodyMedium),
           ),
         if (_ocupado)
-          const Padding(
-            padding: EdgeInsets.all(8),
-            child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando')))),
           )
         else
           Row(
             children: <Widget>[
-              Expanded(child: OutlinedButton(onPressed: () => _revisar(false), child: const Text('No me llegó'))),
+              Expanded(child: OutlinedButton(onPressed: () => _revisar(false), child: Text(tr('No me llegó')))),
               const SizedBox(width: 8),
-              Expanded(child: FilledButton(onPressed: () => _revisar(true), child: const Text('Me llegó'))),
+              Expanded(child: FilledButton(onPressed: () => _revisar(true), child: Text(tr('Me llegó')))),
             ],
           ),
       ],
@@ -1696,28 +1697,28 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
         final List<PagoReal> lista = l.porConfirmar();
         final Widget? espera = esperaDeCarga();
         return Scaffold(
-          appBar: AppBar(title: const Text('Confirmar pagos'), leading: BotonVolver('/pagos')),
+          appBar: AppBar(title: Text(tr('Confirmar pagos')), leading: BotonVolver('/pagos')),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: <Widget>[
               if (espera != null)
                 espera
               else if (lista.isEmpty)
-                Grupo(hijos: const <Widget>[
-                  Fila(titulo: 'No tienes pagos por confirmar', subtitulo: 'Cuando alguien te pague, sale aquí.'),
+                Grupo(hijos: <Widget>[
+                  Fila(titulo: tr('No tienes pagos por confirmar'), subtitulo: tr('Cuando alguien te pague, sale aquí.')),
                 ])
               else
                 for (final PagoReal p in lista)
                   Grupo(hijos: <Widget>[
                     Fila(
                       titulo: p.tipo == 'ganancia'
-                          ? 'Comisión de tu san ${sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? ''}: ${l.nombreDe(p.de)} te envió ${dineroDe(l.sanDeFecha(p.fechaId), p.monto)}'
+                          ? tr('Comisión de tu san {v1}: {nombreDe} te envió {dineroDe}', {'v1': sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? '', 'nombreDe': l.nombreDe(p.de), 'dineroDe': dineroDe(l.sanDeFecha(p.fechaId), p.monto)})
                           : '${l.nombreDe(p.de)} · ${dineroDe(l.sanDeFecha(p.fechaId), p.monto)}',
                       tituloFuerte: true,
                       subtitulo: <String>[
                         sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? '',
-                        if (l.diaDeFecha(p.fechaId) != null) 'cuota del ${_fecha(l.diaDeFecha(p.fechaId)!)}',
-                        if (p.tipo == 'devolucion') 'devolución',
+                        if (l.diaDeFecha(p.fechaId) != null) tr('cuota del {fecha}', {'fecha': _fecha(l.diaDeFecha(p.fechaId)!)}),
+                        if (p.tipo == 'devolucion') tr('devolución'),
                       ].where((String x) => x.isNotEmpty).join(' · '),
                       pie: RevisarPagoTarjeta(
                         key: ValueKey<String>(p.id),
@@ -1800,17 +1801,17 @@ class _EstadoCuentaReal extends State<PantallaCuentaReal> {
     final CuentaCobro? c = _cuenta;
     if (c != null) return PantallaCuenta(inicial: c, alGuardar: _guardar);
     return Scaffold(
-      appBar: AppBar(title: const Text('Cuenta de cobro'), leading: BotonVolver('/perfil')),
+      appBar: AppBar(title: Text(tr('Cuenta de cobro')), leading: BotonVolver('/perfil')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
-          if (_cargando) const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+          if (_cargando) Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
           if (_error != null) ...<Widget>[
             ErrorConIcono(_error!),
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton(onPressed: _leer, child: const Text('Reintentar')),
+              child: FilledButton(onPressed: _leer, child: Text(tr('Reintentar'))),
             ),
           ],
         ],
@@ -1864,8 +1865,8 @@ class CuotasDeFechaReal extends StatelessWidget {
         if (fechas.isEmpty) {
           if (!conFecha) return const SizedBox.shrink();
           return _lista(<Widget>[
-            Grupo(hijos: const <Widget>[
-              Fila(titulo: 'Todavía no hay fechas', subtitulo: 'Las cuotas salen cuando el san tenga fechas.'),
+            Grupo(hijos: <Widget>[
+              Fila(titulo: tr('Todavía no hay fechas'), subtitulo: tr('Las cuotas salen cuando el san tenga fechas.')),
             ]),
           ]);
         }
@@ -1887,24 +1888,24 @@ class CuotasDeFechaReal extends StatelessWidget {
         // F17: la cuota atrasada dice de qué fecha es y cuánto lleva; si es de antes de MiSan, de dónde viene (sin
         // contar días).
         String lineaAtraso(CuotaReal c) => esDeudaDeAntes(c)
-            ? 'Cuota del ${fechaCorta(c.fecha)} · ${enMinuscula(textoDeudaDeAntes(san.id))}'
-            : 'Cuota del ${fechaCorta(c.fecha)} · ${textoAtraso(c.fecha, hoy).toLowerCase()}';
+            ? tr('Cuota del {fechaCorta} · {enMinuscula}', {'fechaCorta': fechaCorta(c.fecha), 'enMinuscula': enMinuscula(textoDeudaDeAntes(san.id))})
+            : tr('Cuota del {fechaCorta} · {textoAtraso}', {'fechaCorta': fechaCorta(c.fecha), 'textoAtraso': textoAtraso(c.fecha, hoy).toLowerCase()});
         // F50/F52: el estado va bajo el nombre y el monto a la derecha; quien ya envió no «debe».
         String estadoDe(CuotaReal c) => c.alDia
-            ? 'Al día'
-            : (c.enviado > 0 && c.confirmado == 0 ? 'Envió ${san.dinero(c.enviado)} · falta confirmar' : (c.enviado > 0 ? 'Por confirmar' : 'Falta'));
+            ? tr('Al día')
+            : (c.enviado > 0 && c.confirmado == 0 ? tr('Envió {dinero} · falta confirmar', {'dinero': san.dinero(c.enviado)}) : (c.enviado > 0 ? tr('Por confirmar') : tr('Falta')));
         // Lo que va después del estado (confirmado, enviado, cubierto, quién lo anotó).
         List<String> detalleDe(CuotaReal c) => <String>[
-              if (c.confirmado > 0 && !c.alDia) 'confirmado ${san.dinero(c.confirmado)}',
-              if (c.enviado > 0 && c.confirmado > 0) 'enviado ${san.dinero(c.enviado)}',
-              if (c.cubierto > 0) 'cubierto ${san.dinero(c.cubierto)}',
+              if (c.confirmado > 0 && !c.alDia) tr('confirmado {dinero}', {'dinero': san.dinero(c.confirmado)}),
+              if (c.enviado > 0 && c.confirmado > 0) tr('enviado {dinero}', {'dinero': san.dinero(c.enviado)}),
+              if (c.cubierto > 0) tr('cubierto {dinero}', {'dinero': san.dinero(c.cubierto)}),
               for (final PagoReal p in l.pagos)
                 if (p.fechaId == c.fechaId && p.de == c.miembroId && p.anotadoPor != null)
                   p.antesDeMisan
                       ? textoPagadoAntes
                       : l.esSinAppFila(p.de)
-                          ? 'Anotado por ${l.nombreDeQuienAnoto(p)}'
-                          : 'Confirmado por ${l.nombreDeQuienAnoto(p)} (por ${l.nombreDe(p.para)})',
+                          ? tr('Anotado por {nombreDeQuienAnoto}', {'nombreDeQuienAnoto': l.nombreDeQuienAnoto(p)})
+                          : tr('Confirmado por {nombreDeQuienAnoto} (por {nombreDe})', {'nombreDeQuienAnoto': l.nombreDeQuienAnoto(p), 'nombreDe': l.nombreDe(p.para)}),
             ];
         // En computadora: una fila compacta sobre el fondo (iniciales, nombre, estado con su punto, monto a la derecha
         // y la acción en la misma fila si es «Pagar mi cuota»; si es un enlace largo, en su línea bajo el estado).
@@ -1929,7 +1930,7 @@ class CuotasDeFechaReal extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(c.miembroId == yo ? 'Tú' : c.nombre,
+                        Text(c.miembroId == yo ? tr('Tú') : c.nombre,
                             style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1997,19 +1998,19 @@ class CuotasDeFechaReal extends StatelessWidget {
         Widget fila(CuotaReal c, {bool atrasada = false}) => incrustada ? compacta(c, atrasada: atrasada) : Fila(
               inicio: Iniciales(inicialesDe(c.nombre), tam: 34),
               alinearArriba: atrasada || _botonDe(c, organiza, yo, san, context) != null,
-              titulo: c.miembroId == yo ? 'Tú' : c.nombre,
+              titulo: c.miembroId == yo ? tr('Tú') : c.nombre,
               subtitulo: <String>[
                 estadoDe(c),
-                if (c.confirmado > 0 && !c.alDia) 'confirmado ${san.dinero(c.confirmado)}',
-                if (c.enviado > 0 && c.confirmado > 0) 'enviado ${san.dinero(c.enviado)}',
-                if (c.cubierto > 0) 'cubierto ${san.dinero(c.cubierto)}',
+                if (c.confirmado > 0 && !c.alDia) tr('confirmado {dinero}', {'dinero': san.dinero(c.confirmado)}),
+                if (c.enviado > 0 && c.confirmado > 0) tr('enviado {dinero}', {'dinero': san.dinero(c.enviado)}),
+                if (c.cubierto > 0) tr('cubierto {dinero}', {'dinero': san.dinero(c.cubierto)}),
                 for (final PagoReal p in l.pagos)
                   if (p.fechaId == c.fechaId && p.de == c.miembroId && p.anotadoPor != null)
                     p.antesDeMisan
                         ? textoPagadoAntes
                         : l.esSinAppFila(p.de)
-                            ? 'Anotado por ${l.nombreDeQuienAnoto(p)}'
-                            : 'Confirmado por ${l.nombreDeQuienAnoto(p)} (por ${l.nombreDe(p.para)})',
+                            ? tr('Anotado por {nombreDeQuienAnoto}', {'nombreDeQuienAnoto': l.nombreDeQuienAnoto(p)})
+                            : tr('Confirmado por {nombreDeQuienAnoto} (por {nombreDe})', {'nombreDeQuienAnoto': l.nombreDeQuienAnoto(p), 'nombreDe': l.nombreDe(p.para)}),
               ].join(' · '),
               fin: Text(
                 san.dinero(c.debe),
@@ -2035,14 +2036,14 @@ class CuotasDeFechaReal extends StatelessWidget {
             );
         if (!conFecha && (!conAtrasadas || atrasadas.isEmpty)) return const SizedBox.shrink();
         // F44: la fecha de título y, en su propia línea, quién cobra («Cobra Esteban R.»): el nombre no se parte.
-        final String tituloFecha = 'Cuotas del ${_fecha(l.diaDeFecha(fechaId) ?? hoy)}';
+        final String tituloFecha = tr('Cuotas del {fecha}', {'fecha': _fecha(l.diaDeFecha(fechaId) ?? hoy)});
         final List<String> cobran = <String>[
           if (i < san.cobros.length)
-            for (final Cobro x in san.cobros[i]) x.miembro == sanYo ? 'tú' : x.miembro.corto,
+            for (final Cobro x in san.cobros[i]) x.miembro == sanYo ? tr('tú') : x.miembro.corto,
         ];
         final String? quienCobra = cobran.isEmpty
             ? null
-            : (cobran.length == 1 && san.cobros[i].first.miembro == sanYo ? 'Cobras tú' : '${cobran.length == 1 ? 'Cobra' : 'Cobran'} ${cobran.join(' y ')}');
+            : (cobran.length == 1 && san.cobros[i].first.miembro == sanYo ? tr('Cobras tú') : '${cobran.length == 1 ? tr('Cobra') : tr('Cobran')} ${cobran.join(tr(' y '))}');
         Widget lineaCobra({required bool compacta}) => Padding(
               padding: compacta ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 0, 16, 0),
               child: Text(
@@ -2057,11 +2058,11 @@ class CuotasDeFechaReal extends StatelessWidget {
               if (conFecha) ...<Widget>[
                 tituloCompacto(tituloFecha),
                 if (quienCobra != null) lineaCobra(compacta: true),
-                if (deLaFecha.isEmpty) const Fila(titulo: 'Nadie debe en esta fecha'),
+                if (deLaFecha.isEmpty) Fila(titulo: tr('Nadie debe en esta fecha')),
                 for (final CuotaReal c in deLaFecha) fila(c),
               ],
               if (conAtrasadas && atrasadas.isNotEmpty) ...<Widget>[
-                tituloCompacto('Atrasadas'),
+                tituloCompacto(tr('Atrasadas')),
                 for (final CuotaReal c in atrasadas) fila(c, atrasada: true),
               ],
             ],
@@ -2078,14 +2079,14 @@ class CuotasDeFechaReal extends StatelessWidget {
                 margen: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 sangria: 62,
                 hijos: <Widget>[
-                  if (deLaFecha.isEmpty) const Fila(titulo: 'Nadie debe en esta fecha'),
+                  if (deLaFecha.isEmpty) Fila(titulo: tr('Nadie debe en esta fecha')),
                   for (final CuotaReal c in deLaFecha) fila(c),
                 ],
               ),
             ],
             if (conAtrasadas && atrasadas.isNotEmpty)
               Grupo(
-                titulo: 'Atrasadas',
+                titulo: tr('Atrasadas'),
                 sangria: 62,
                 hijos: <Widget>[for (final CuotaReal c in atrasadas) fila(c, atrasada: true)],
               ),
@@ -2147,7 +2148,7 @@ class _EstadoBotonDevolver extends State<_BotonDevolver> {
     setState(() => _ocupado = true);
     try {
       await devolverCubiertaReal(widget.cubierta.id, _comprobante);
-      if (mounted) avisar(context, 'Le avisamos a ${sanesReales.libro.nombreDe(widget.cubierta.cubre)}');
+      if (mounted) avisar(context, tr('Le avisamos a {nombreDe}', {'nombreDe': sanesReales.libro.nombreDe(widget.cubierta.cubre)}));
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
@@ -2177,7 +2178,7 @@ class _EstadoBotonDevolver extends State<_BotonDevolver> {
           const SizedBox(height: 8),
           FilledButton.tonal(
             onPressed: _ocupado ? null : _devolver,
-            child: const Text('Ya le pagué'),
+            child: Text(tr('Ya le pagué')),
           ),
         ],
       );
@@ -2203,11 +2204,11 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        title: Text('¿Cubres la cuota de ${c.nombre}?'),
-        content: Text('Le pagas tú ${dineroDe(c.sanId, c.montoAPagar)} a quien cobra y ${c.nombre} te lo devuelve a ti.'),
+        title: Text(tr('¿Cubres la cuota de {nombre}?', {'nombre': c.nombre})),
+        content: Text(tr('Le pagas tú {dineroDe} a quien cobra y {nombre} te lo devuelve a ti.', {'dineroDe': dineroDe(c.sanId, c.montoAPagar), 'nombre': c.nombre})),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, la cubro yo')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Sí, la cubro yo'))),
         ],
       ),
     );
@@ -2218,7 +2219,7 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
     setState(() {});
     try {
       await cubrirCuotaReal(c.fechaId, c.miembroId);
-      if (mounted) avisar(context, 'Cubriste la cuota de ${c.nombre} del ${fechaSinDia(c.fecha)}.');
+      if (mounted) avisar(context, tr('Cubriste la cuota de {nombre} del {fechaSinDia}.', {'nombre': c.nombre, 'fechaSinDia': fechaSinDia(c.fecha)}));
     } on ErrorDeServidor catch (e) {
       if (mounted && !e.sesionVencida) avisar(context, e.mensaje);
     } finally {
@@ -2231,7 +2232,7 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
   Widget build(BuildContext context) => Align(
         alignment: Alignment.centerLeft,
         // El botón dice el resultado y con quién (antes «La cubro yo» no decía si era cobrarle o pagar por la persona).
-        child: TextButton(onPressed: _ocupado ? null : _cubrir, child: Text('Cubrir la cuota de ${widget.cuota.nombre}')),
+        child: TextButton(onPressed: _ocupado ? null : _cubrir, child: Text(tr('Cubrir la cuota de {nombre}', {'nombre': widget.cuota.nombre}))),
       );
 }
 
@@ -2248,14 +2249,14 @@ Widget? esperaDeCarga() {
         children: <Widget>[
           ErrorConIcono(e),
           const SizedBox(height: 12),
-          FilledButton(onPressed: () => sanesReales.cargar(), child: const Text('Reintentar')),
+          FilledButton(onPressed: () => sanesReales.cargar(), child: Text(tr('Reintentar'))),
         ],
       ),
     );
   }
-  return const Padding(
-    padding: EdgeInsets.all(32),
-    child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+  return Padding(
+    padding: const EdgeInsets.all(32),
+    child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
   );
 }
 
@@ -2382,7 +2383,7 @@ String? lineaTuComisionReal(San san) {
     }
   }
   // Sin filas (o sin comisión anotada en ellas) no se inventa un cero: se dice el porcentaje.
-  if (total <= 0) return algunoPorTi ? alEntregar : 'Tu comisión: ${san.gananciaPct} % de cada entrega.';
+  if (total <= 0) return algunoPorTi ? alEntregar : tr('Tu comisión: {comisionPct} % de cada entrega.', {'comisionPct': san.gananciaPct});
   final List<DateTime> fechasOrden = vencidas.toList()..sort();
   int entregado = 0;
   for (final PagoReal p in sanesReales.libro.pagos) {
@@ -2397,7 +2398,7 @@ String? lineaTuComisionReal(San san) {
     pasoAlguna: pasoAlguna,
     moneda: san.moneda,
   );
-  return algunoPorTi ? '$directo En las entregas que pasan por ti, la descuentas al entregar.' : directo;
+  return algunoPorTi ? tr('{directo} En las entregas que pasan por ti, la descuentas al entregar.', {'directo': directo}) : directo;
 }
 
 /// Mis pagos de cuota ya confirmados, del más reciente al más viejo.
@@ -2433,8 +2434,8 @@ String textoRangoDeAntes(List<PagoReal> pagos) {
       if (l.diaDeFecha(p.fechaId) != null) l.diaDeFecha(p.fechaId)!,
   ]..sort();
   if (dias.isEmpty) return '';
-  if (dias.length == 1) return 'del ${fechaSinDia(dias.first)}';
-  return 'del ${fechaSinDia(dias.first)} al ${fechaSinDia(dias.last)}';
+  if (dias.length == 1) return tr('del {fechaSinDia}', {'fechaSinDia': fechaSinDia(dias.first)});
+  return tr('del {fechaSinDia} al {fechaSinDia2}', {'fechaSinDia': fechaSinDia(dias.first), 'fechaSinDia2': fechaSinDia(dias.last)});
 }
 
 /// «Ya pagados» en Pagos: lo que ya pagué y me confirmaron, con «Ver recibo». Los últimos 20 y «Ver más». F23: cada
@@ -2466,7 +2467,7 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
       key: ValueKey<String>('pagado-${p.id}'),
       fecha: dia,
       san: sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? '',
-      estado: p.antesDeMisan ? textoPagadoAntes : (cuando == null ? 'Confirmado' : 'Confirmado el ${fechaSinDia(cuando)}'),
+      estado: p.antesDeMisan ? textoPagadoAntes : (cuando == null ? tr('Confirmado') : tr('Confirmado el {fechaSinDia}', {'fechaSinDia': fechaSinDia(cuando)})),
       monto: dineroDe(l.sanDeFecha(p.fechaId), p.monto),
       pie: p.antesDeMisan ? null : BotonVerRecibo(pagoId: p.id),
     );
@@ -2498,7 +2499,7 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
       filas.add(filaDePago(
         context,
         key: ValueKey<String>('antes-$sanId'),
-        titulo: '${grupo.length} cuotas de antes de MiSan',
+        titulo: tr('{grupo} cuotas de antes de MiSan', {'grupo': grupo.length}),
         san: sanPorId(sanId)?.nombre ?? '',
         estado: textoRangoDeAntes(grupo),
         monto: dineroDe(sanId, grupo.fold(0, (int a, PagoReal x) => a + x.monto)),
@@ -2506,7 +2507,7 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
             onPressed: () => setState(() => abierto ? _abiertos.remove(sanId) : _abiertos.add(sanId)),
-            child: Text(abierto ? 'Ocultar las ${grupo.length}' : 'Ver las ${grupo.length}'),
+            child: Text(abierto ? tr('Ocultar las {grupo}', {'grupo': grupo.length}) : tr('Ver las {grupo}', {'grupo': grupo.length})),
           ),
         ),
       ));
@@ -2517,10 +2518,10 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
-      const EtiquetaSeccion('Ya pagados'),
+      EtiquetaSeccion(tr('Ya pagados')),
       Tarjeta(hijos: <Widget>[
         ...filas,
-        if (todos.length > _limite) Fila(titulo: 'Ver más', alTocar: () => setState(() => _limite += 20)),
+        if (todos.length > _limite) Fila(titulo: tr('Ver más'), alTocar: () => setState(() => _limite += 20)),
       ]),
     ]);
   }

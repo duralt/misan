@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/formas_de_cobro.dart';
 import '../../real/sanes_reales.dart';
 import '../../widgets/boton_volver.dart';
@@ -64,14 +65,14 @@ class _EstadoSanReal extends State<PantallaSanReal> {
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton(onPressed: sanesReales.cargar, child: const Text('Reintentar')),
+            child: FilledButton(onPressed: sanesReales.cargar, child: Text(tr('Reintentar'))),
           ),
         ]);
       }
-      return const Scaffold(body: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')));
+      return Scaffold(body: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))));
     }
     return _marco('San', <Widget>[
-      Text('No encontramos este san.', style: Theme.of(context).textTheme.bodyLarge),
+      Text(tr('No encontramos este san.'), style: Theme.of(context).textTheme.bodyLarge),
     ]);
   }
 }

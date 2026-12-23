@@ -1,4 +1,5 @@
 /// La moneda de un san (0.44.0): una sola por san. MiSan no convierte ni suma una moneda con otra.
+import 'idioma.dart';
 library;
 
 enum Moneda {
@@ -56,5 +57,5 @@ String sumaDeMonedas(Map<Moneda?, int> t) {
       if ((t[m] ?? 0) != 0) m.escribe(t[m]!),
     if ((t[null] ?? 0) != 0) miles(t[null]!),
   ];
-  return partes.isEmpty ? pesos(0) : partes.join(' y ');
+  return partes.isEmpty ? pesos(0) : partes.join(tr(' y '));
 }

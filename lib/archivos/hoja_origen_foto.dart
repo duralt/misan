@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import '../widgets/cerrar_hoja.dart';
 import '../widgets/franja_fallo.dart' show claveNavegador;
 
@@ -30,8 +31,8 @@ class HojaOrigenDeFoto extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          _opcion(context, 'Tomar foto', Icons.photo_camera_outlined, OrigenDeFoto.camara),
-          _opcion(context, 'Elegir de la galería', Icons.photo_library_outlined, OrigenDeFoto.galeria),
+          _opcion(context, tr('Tomar foto'), Icons.photo_camera_outlined, OrigenDeFoto.camara),
+          _opcion(context, tr('Elegir de la galería'), Icons.photo_library_outlined, OrigenDeFoto.galeria),
         ],
       ),
     );

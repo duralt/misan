@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../idioma.dart';
 import '../../real/acciones_reales.dart';
 import '../../tema.dart';
 import '../../widgets/muestra_de_lista.dart' show RondaConFrase;
@@ -49,7 +50,7 @@ class _EstadoUnirmeReal extends State<PantallaUnirmeReal> {
     final String? codigo = codigoDeTexto(crudo);
     _texto.clear();
     if (codigo == null) {
-      setState(() => _error = 'No encontré un código en lo que pegaste.');
+      setState(() => _error = tr('No encontré un código en lo que pegaste.'));
       return;
     }
     setState(() => _error = null);
@@ -71,7 +72,7 @@ class _EstadoUnirmeReal extends State<PantallaUnirmeReal> {
     if (!mounted) return;
     final String texto = d?.text ?? '';
     if (texto.trim().isEmpty) {
-      setState(() => _error = 'No hay nada copiado.');
+      setState(() => _error = tr('No hay nada copiado.'));
       return;
     }
     _resolverPegado(texto);
@@ -80,7 +81,7 @@ class _EstadoUnirmeReal extends State<PantallaUnirmeReal> {
   void _buscar() {
     final String codigo = _texto.text;
     if (codigo.length < 8) {
-      setState(() => _error = 'Escribe las 8 letras y números del código.');
+      setState(() => _error = tr('Escribe las 8 letras y números del código.'));
       return;
     }
     // La pantalla de la invitación dice si el código no existe.
@@ -99,14 +100,14 @@ class _EstadoUnirmeReal extends State<PantallaUnirmeReal> {
     return PasoRegistro(
       paso: 1,
       progreso: false,
-      titulo: 'Unirme con un código',
+      titulo: tr('Unirme con un código'),
       grande: true,
-      detalle: 'Escribe el código de 8 letras y números que te mandaron, o pega el enlace.',
-      boton: 'Buscar invitación',
+      detalle: tr('Escribe el código de 8 letras y números que te mandaron, o pega el enlace.'),
+      boton: tr('Buscar invitación'),
       alBoton: _buscar,
       hijos: <Widget>[
         Semantics(
-          label: 'Código',
+          label: tr('Código'),
           child: Stack(
             alignment: Alignment.center,
             children: <Widget>[
@@ -146,14 +147,14 @@ class _EstadoUnirmeReal extends State<PantallaUnirmeReal> {
           child: TextButton(
             style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0)),
             onPressed: _pegar,
-            child: const Text('Pegar el código o el enlace'),
+            child: Text(tr('Pegar el código o el enlace')),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.only(top: 28),
+        Padding(
+          padding: const EdgeInsets.only(top: 28),
           child: RondaConFrase(
-            fuerte: 'Primero ves, después aceptas.',
-            suave: 'Te muestro el san y quién te invita.',
+            fuerte: tr('Primero ves, después aceptas.'),
+            suave: tr('Te muestro el san y quién te invita.'),
             llenos: 3,
           ),
         ),

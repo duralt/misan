@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import '../real/acciones_reales.dart';
 import '../real/fallos.dart';
 import '../real/sesion_real.dart';
@@ -161,13 +162,13 @@ class _EstadoFranja extends State<_Franja> {
     final ButtonStyle tactil = ButtonStyle(minimumSize: WidgetStateProperty.all(_minimoTactil));
     return _Marco(
       texto: widget.haySesion
-          ? 'Parece que algo falló. ¿Quieres reportarlo?'
-          : 'Parece que algo falló. ¿Nos mandas el error?',
+          ? tr('Parece que algo falló. ¿Quieres reportarlo?')
+          : tr('Parece que algo falló. ¿Nos mandas el error?'),
       botones: <Widget>[
         TextButton(
           style: tactil,
           onPressed: fallos.descartar,
-          child: Text('No', style: TextStyle(color: col.tinta)),
+          child: Text(tr('No'), style: TextStyle(color: col.tinta)),
         ),
         if (widget.haySesion)
           FilledButton(
@@ -180,10 +181,10 @@ class _EstadoFranja extends State<_Franja> {
                 arguments: ArgumentosReportar(pantalla: f.pantalla, fallo: f),
               );
             },
-            child: const Text('Reportar'),
+            child: Text(tr('Reportar')),
           )
         else
-          FilledButton(style: tactil, onPressed: widget.alEnviar, child: const Text('Enviar')),
+          FilledButton(style: tactil, onPressed: widget.alEnviar, child: Text(tr('Enviar'))),
       ],
     );
   }
@@ -199,20 +200,20 @@ class _FranjaEnvio extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (envio) {
       case _Envio.enviado:
-        return const _Marco(texto: 'Enviado. Gracias por avisar.', botones: <Widget>[SizedBox(height: 44)]);
+        return _Marco(texto: tr('Enviado. Gracias por avisar.'), botones: const <Widget>[SizedBox(height: 44)]);
       case _Envio.fallo:
-        return const _Marco(texto: 'No se pudo enviar. Prueba más tarde.', botones: <Widget>[SizedBox(height: 44)]);
+        return _Marco(texto: tr('No se pudo enviar. Prueba más tarde.'), botones: const <Widget>[SizedBox(height: 44)]);
       case _Envio.tope:
-        return const _Marco(texto: 'No se pudo enviar ahora. Inténtalo más tarde.', botones: <Widget>[SizedBox(height: 44)]);
+        return _Marco(texto: tr('No se pudo enviar ahora. Inténtalo más tarde.'), botones: const <Widget>[SizedBox(height: 44)]);
       case _Envio.enviando:
       case _Envio.ninguno:
         return _Marco(
-          texto: 'Parece que algo falló. ¿Nos mandas el error?',
+          texto: tr('Parece que algo falló. ¿Nos mandas el error?'),
           botones: <Widget>[
             FilledButton(
               style: ButtonStyle(minimumSize: WidgetStateProperty.all(_minimoTactil)),
               onPressed: null,
-              child: const Text('Enviando…'),
+              child: Text(tr('Enviando…')),
             ),
           ],
         );

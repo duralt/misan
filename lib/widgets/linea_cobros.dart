@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import '../tema.dart';
 import 'ronda.dart';
 
@@ -55,7 +56,7 @@ class LineaDeCobros extends StatelessWidget {
     if (puestos.isEmpty) return const SizedBox.shrink();
     return Semantics(
       container: true,
-      label: 'Fechas de cobro, en orden',
+      label: tr('Fechas de cobro, en orden'),
       explicitChildNodes: true,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints cs) {

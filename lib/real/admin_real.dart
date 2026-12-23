@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../archivos/archivos.dart' show abrirPagina;
+import '../idioma.dart';
 import '../servidor/modo.dart' show misanUrl;
 import '../servidor/servidor.dart';
 import 'sesion_real.dart';
@@ -194,9 +195,9 @@ String direccionDelPanel([String? enServidor]) {
 /// El subtítulo de «Administración de MiSan». Con reportes de personas sin revisar (los mismos del punto de Perfil):
 /// «1 reporte sin revisar. Abre el panel completo; …»; sin ninguno, solo lo que hace la fila.
 String subtituloDelPanel(int sinRevisar) {
-  if (sinRevisar <= 0) return 'Panel completo. Te pide tu código de verificación.';
-  final String cuantos = sinRevisar == 1 ? '1 reporte sin revisar' : '$sinRevisar reportes sin revisar';
-  return '$cuantos. Abre el panel completo; te pide tu código de verificación.';
+  if (sinRevisar <= 0) return tr('Panel completo. Te pide tu código de verificación.');
+  final String cuantos = sinRevisar == 1 ? tr('1 reporte sin revisar') : tr('{sinRevisar} reportes sin revisar', {'sinRevisar': sinRevisar});
+  return tr('{cuantos}. Abre el panel completo; te pide tu código de verificación.', {'cuantos': cuantos});
 }
 
 /// «Administración de MiSan» (y el aviso de un reporte) abre el panel completo (reportes, errores de la app y opiniones; pide el código de

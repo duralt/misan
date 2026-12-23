@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
+import '../../idioma.dart';
 import '../../real/admin_real.dart' show abrirPanelDeAdministracion;
 import '../../real/avisos_reales.dart';
 import '../../real/sanes_reales.dart';
@@ -131,14 +132,14 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
       titulo: partes.$1,
       subtitulo: partes.$2 == null ? cuando : '${partes.$2} · $cuando',
       fin: a.pendiente
-          ? Text('Pendiente',
+          ? Text(tr('Pendiente'),
               style: Theme.of(context)
                   .textTheme
                   .labelMedium!
                   .copyWith(color: context.col.secundario, fontWeight: FontWeight.w600))
           : _sinLeerAlEntrar.contains(a.id)
           ? Semantics(
-              label: 'Sin leer',
+              label: tr('Sin leer'),
               child: Container(
                 width: 10,
                 height: 10,
@@ -172,20 +173,20 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
         color: a.pendiente ? context.col.tarjeta : context.col.errorFondo,
         alignment: AlignmentDirectional.centerEnd,
         padding: const EdgeInsetsDirectional.only(end: 24),
-        child: Text(a.pendiente ? 'Ignorar' : 'Borrar',
+        child: Text(a.pendiente ? tr('Ignorar') : tr('Borrar'),
             style: TextStyle(color: a.pendiente ? context.col.tinta : context.col.error, fontWeight: FontWeight.w600)),
       ),
       onDismissed: (_) {
         _ocultar(a.id);
         avisar(context,
-            a.pendiente ? 'Aviso ignorado. Lo pendiente sigue en Inicio.' : 'Aviso borrado');
+            a.pendiente ? tr('Aviso ignorado. Lo pendiente sigue en Inicio.') : tr('Aviso borrado'));
       },
       // Lo mismo que deslizar, para el lector de pantalla (y quien no puede deslizar).
       child: Semantics(
         customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
-          CustomSemanticsAction(label: a.pendiente ? 'Ignorar' : 'Borrar'): () {
+          CustomSemanticsAction(label: a.pendiente ? tr('Ignorar') : tr('Borrar')): () {
             _ocultar(a.id);
-            avisar(context, a.pendiente ? 'Aviso ignorado. Lo pendiente sigue en Inicio.' : 'Aviso borrado');
+            avisar(context, a.pendiente ? tr('Aviso ignorado. Lo pendiente sigue en Inicio.') : tr('Aviso borrado'));
           },
         },
         child: fila,
@@ -203,13 +204,13 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        title: const Text('¿Borrar los avisos?'),
+        title: Text(tr('¿Borrar los avisos?')),
         content: avisosReales.lista.any((AvisoReal a) => a.pendiente)
-            ? const Text('Los que tienen algo pendiente se quedan.')
+            ? Text(tr('Los que tienen algo pendiente se quedan.'))
             : null,
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Borrar')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
+          FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Borrar'))),
         ],
       ),
     );
@@ -231,7 +232,7 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     final ThemeData t = Theme.of(context);
     final List<AvisoReal> todos = avisosReales.lista;
     if (avisosReales.cargando && todos.isEmpty) {
-      return const Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando'));
+      return Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando')));
     }
     if (avisosReales.error != null && todos.isEmpty) {
       return ListView(
@@ -241,7 +242,7 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton(onPressed: _abrir, child: const Text('Reintentar')),
+            child: FilledButton(onPressed: _abrir, child: Text(tr('Reintentar'))),
           ),
         ],
       );
@@ -250,10 +251,10 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
       return ListView(
         padding: const EdgeInsets.all(32),
         children: <Widget>[
-          Text('No tienes avisos.', textAlign: TextAlign.center, style: t.textTheme.bodyLarge),
+          Text(tr('No tienes avisos.'), textAlign: TextAlign.center, style: t.textTheme.bodyLarge),
           const SizedBox(height: 8),
           Text(
-            'Aquí verás cuando alguien se una a tu san, te envíe un pago o te lo confirme.',
+            tr('Aquí verás cuando alguien se una a tu san, te envíe un pago o te lo confirme.'),
             textAlign: TextAlign.center,
             style: t.textTheme.bodySmall,
           ),
@@ -270,17 +271,17 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
-              'Lo pendiente se queda hasta que lo hagas. Lo demás se quita al abrirlo; desliza a la izquierda para borrarlo.',
+              tr('Lo pendiente se queda hasta que lo hagas. Lo demás se quita al abrirlo; desliza a la izquierda para borrarlo.'),
               style: t.textTheme.bodySmall!.copyWith(color: context.col.tintaSuave),
             ),
           ),
         if (pendientes.isNotEmpty)
           Grupo(
-            titulo: 'Pendiente (${pendientes.length})',
+            titulo: tr('Pendiente ({pendientes})', {'pendientes': pendientes.length}),
             sangria: 72,
             hijos: <Widget>[for (final AvisoReal a in pendientes) _fila(context, a, ahora)],
           ),
-        _grupo(context, 'Avisos', demas, ahora),
+        _grupo(context, tr('Avisos'), demas, ahora),
       ],
     );
   }
@@ -289,11 +290,11 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Avisos'),
+        title: Text(tr('Avisos')),
         leading: BotonVolver('/inicio'),
         actions: <Widget>[
           if (avisosReales.puedeOcultar && avisosReales.lista.any((AvisoReal a) => !a.pendiente))
-            TextButton(onPressed: _borrarTodos, child: const Text('Borrar los avisos')),
+            TextButton(onPressed: _borrarTodos, child: Text(tr('Borrar los avisos'))),
         ],
       ),
       body: RefreshIndicator(onRefresh: _abrir, child: _cuerpo(context)),

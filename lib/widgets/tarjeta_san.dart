@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../real/personas_san.dart';
 import '../servidor/modo.dart' show modoReal;
 import '../tema.dart';
@@ -15,13 +16,13 @@ bool sanVivo(String estado) => estado != 'terminado' && estado != 'cancelado';
 String textoDeEstadoSan(String estado) {
   switch (estado) {
     case 'formando':
-      return 'Armándose';
+      return tr('Armándose');
     case 'activo':
-      return 'En marcha';
+      return tr('En marcha');
     case 'terminado':
-      return 'Terminado';
+      return tr('Terminado');
     case 'cancelado':
-      return 'Cancelado';
+      return tr('Cancelado');
     default:
       return estado;
   }
@@ -61,7 +62,7 @@ String? textoGenteDelSan(San san) {
 
 /// F53: «Lo administras · 6 personas» o «Participas · 7 personas · 10 números».
 String textoRolDelSan(San san) => <String>[
-      puedeOrganizar(san) ? 'Lo administras' : 'Participas',
+      puedeOrganizar(san) ? tr('Lo administras') : tr('Participas'),
       if (textoGenteDelSan(san) != null) textoGenteDelSan(san)!,
     ].join(' · ');
 
@@ -111,17 +112,17 @@ class TarjetaSan extends StatelessWidget {
     if (conFechas && prox >= 0) {
       final DateTime f = puestos[prox].fecha ?? h;
       final bool esHoy = f.year == h.year && f.month == h.month && f.day == h.day;
-      izquierda = 'Fecha ${prox + 1} de $n · ${esHoy ? 'hoy' : fechaCorta(f)}';
+      izquierda = tr('Fecha {v1} de {n} · {v2}', {'v1': prox + 1, 'n': n, 'v2': esHoy ? tr('hoy') : fechaCorta(f)});
       if (miProxima != null && miProxima == prox) {
-        derecha = esHoy ? 'Hoy cobras tú' : 'Cobras tú';
+        derecha = esHoy ? tr('Hoy cobras tú') : tr('Cobras tú');
       } else if (miProxima != null) {
-        derecha = 'Tú cobras en la ${miProxima + 1}';
+        derecha = tr('Tú cobras en la {v1}', {'v1': miProxima + 1});
       } else {
         final List<String> cobran = puestos[prox].cobran;
-        if (cobran.isNotEmpty) derecha = '${cobran.length == 1 ? 'Cobra' : 'Cobran'} ${cobran.join(' y ')}';
+        if (cobran.isNotEmpty) derecha = '${cobran.length == 1 ? tr('Cobra') : tr('Cobran')} ${cobran.join(tr(' y '))}';
       }
     } else if (conFechas) {
-      izquierda = n == 1 ? 'Ya cobró la única fecha' : 'Ya cobraron las $n fechas';
+      izquierda = n == 1 ? tr('Ya cobró la única fecha') : tr('Ya cobraron las {n} fechas', {'n': n});
     }
     // Quien puede invitar tiene «Compartir invitación» en la esquina: fuera del toque de la tarjeta (un solo destino).
     final bool compartir = modoReal && puedeInvitarReal(san);

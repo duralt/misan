@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../idioma.dart';
 import '../../real/correo_sugerido.dart';
 import '../../real/sesion_real.dart';
 import '../../tema.dart';
@@ -48,9 +49,9 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
         final String? error = sesionReal.error;
         return MarcoEntrar(
           aviso: sesionReal.aviso,
-          titulo: 'Entra con tu correo',
-          detalle: 'Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.',
-          boton: 'Enviarme el código',
+          titulo: tr('Entra con tu correo'),
+          detalle: tr('Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.'),
+          boton: tr('Enviarme el código'),
           alBoton: sesionReal.cargando ? null : _enviar,
           ocupado: sesionReal.cargando,
           hijos: <Widget>[
@@ -58,7 +59,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
               controller: _correo,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const <String>[AutofillHints.email],
-              decoration: campoEntrar(context, 'Correo', error: error != null),
+              decoration: campoEntrar(context, tr('Correo'), error: error != null),
               textInputAction: TextInputAction.done,
               onSubmitted: (String _) {
                 if (!sesionReal.cargando) _enviar();
@@ -80,7 +81,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
                     sesionReal.olvidarError();
                     setState(() {});
                   },
-                  child: Text('¿Quisiste decir $sugerido?'),
+                  child: Text(tr('¿Quisiste decir {sugerido}?', {'sugerido': sugerido})),
                 ),
               ),
           ],
@@ -151,7 +152,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
     final String cifras = (d?.text ?? '').replaceAll(RegExp(r'\D'), '');
     if (!mounted) return;
     if (cifras.length < 6) {
-      avisar(context, 'Lo copiado no tiene un código de 6 cifras.');
+      avisar(context, tr('Lo copiado no tiene un código de 6 cifras.'));
       return;
     }
     sesionReal.olvidarError();
@@ -166,7 +167,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
     if (ok && mounted) {
       _codigo.clear();
       _arrancarReloj();
-      avisar(context, 'Te enviamos otro código.');
+      avisar(context, tr('Te enviamos otro código.'));
     }
   }
 
@@ -191,11 +192,11 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
         final String correo = sesionReal.correoPedido ?? '';
         return MarcoEntrar(
           conVolver: true,
-          titulo: 'Revisa tu correo',
+          titulo: tr('Revisa tu correo'),
           cuerpo: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('Te enviamos un código de 6 cifras a', style: estiloDetalleEntrar(context)),
+              Text(tr('Te enviamos un código de 6 cifras a'), style: estiloDetalleEntrar(context)),
               Row(
                 children: <Widget>[
                   Expanded(child: CorreoEnUnaLinea(correo)),
@@ -206,25 +207,25 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
                       textStyle: t.textTheme.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                     onPressed: sesionReal.cargando ? null : _cambiar,
-                    child: const Text('Cambiar', semanticsLabel: 'Cambiar el correo'),
+                    child: Text(tr('Cambiar'), semanticsLabel: tr('Cambiar el correo')),
                   ),
                 ],
               ),
             ],
           ),
-          boton: 'Entrar',
+          boton: tr('Entrar'),
           alBoton: _completo && !sesionReal.cargando ? _entrar : null,
           ocupado: sesionReal.cargando,
           hijos: <Widget>[
             ExcludeSemantics(
               child: Text(
-                'Código',
+                tr('Código'),
                 style: t.textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.w500, color: entrarTintaSuave),
               ),
             ),
             const SizedBox(height: 6),
             Semantics(
-              label: 'Código',
+              label: tr('Código'),
               child: Stack(
                 alignment: Alignment.center,
                 children: <Widget>[
@@ -270,18 +271,18 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
                 child: TextButton(
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0)),
                   onPressed: sesionReal.cargando ? null : _pegar,
-                  child: const Text('Pegar el código'),
+                  child: Text(tr('Pegar el código')),
                 ),
               ),
             if (error != null) ErrorConIcono(error),
           ],
           despues: <Widget>[
             const SizedBox(height: 20),
-            Text('¿No te llegó? Mira en Spam.', style: ayuda),
+            Text(tr('¿No te llegó? Mira en Spam.'), style: ayuda),
             if (_segundos > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text('Pedir otro código en $_segundos s', style: ayuda),
+                child: Text(tr('Pedir otro código en {segundos} s', {'segundos': _segundos}), style: ayuda),
               )
             else
               Align(
@@ -289,7 +290,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
                 child: TextButton(
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0)),
                   onPressed: sesionReal.cargando ? null : _otro,
-                  child: const Text('Pedir otro código'),
+                  child: Text(tr('Pedir otro código')),
                 ),
               ),
           ],

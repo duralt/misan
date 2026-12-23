@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../idioma.dart';
 import '../../real/textos_legales.dart';
 import '../../widgets/boton_volver.dart';
 
@@ -25,7 +26,7 @@ class PantallaTextoLegalReal extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     final String texto = privacidad ? textoAvisoDePrivacidad : textoTerminosDeUso;
     final List<String> lineas = texto.split('\n');
-    String titulo = privacidad ? 'Aviso de privacidad' : 'Términos de uso';
+    String titulo = privacidad ? tr('Aviso de privacidad') : tr('Términos de uso');
     final List<Widget> hijos = <Widget>[];
     final TextStyle cuerpo = t.textTheme.bodyLarge!.copyWith(height: 1.5);
     for (final String l in lineas) {

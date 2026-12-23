@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../almacen/almacen_base.dart';
+import '../idioma.dart';
 import '../servidor/servidor.dart';
 import 'fallos.dart';
 
@@ -51,7 +52,7 @@ class EstadoSesion extends ChangeNotifier {
     if (cargando) return false;
     final String limpio = correo.trim();
     if (limpio.isEmpty || !_correoValido.hasMatch(limpio)) {
-      _poner(errorNuevo: 'Escribe un correo válido.');
+      _poner(errorNuevo: tr('Escribe un correo válido.'));
       return false;
     }
     aviso = null;
@@ -74,7 +75,7 @@ class EstadoSesion extends ChangeNotifier {
     if (cargando) return false;
     final String? correo = correoPedido;
     if (correo == null) {
-      _poner(errorNuevo: 'Pide primero el código.');
+      _poner(errorNuevo: tr('Pide primero el código.'));
       return false;
     }
     _poner(cargandoNuevo: true, limpiarError: true);
@@ -119,7 +120,7 @@ class EstadoSesion extends ChangeNotifier {
     correoPedido = null;
     cargando = false;
     error = null;
-    aviso = 'Tu cuenta se borró.';
+    aviso = tr('Tu cuenta se borró.');
     // La sesión del navegador ya no vale: se cierra sin esperar y sin importar si falla.
     servidor.salir().then<void>((_) {}, onError: (Object _) {});
     notifyListeners();
@@ -131,7 +132,7 @@ class EstadoSesion extends ChangeNotifier {
     actual = null;
     correoPedido = null;
     cargando = false;
-    aviso = 'Tu sesión venció. Entra otra vez.';
+    aviso = tr('Tu sesión venció. Entra otra vez.');
     // Se intenta cerrar también en el servidor; si ya no vale, da igual.
     servidor.salir().then<void>((_) {}, onError: (Object _) {});
     notifyListeners();

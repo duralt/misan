@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../ayudas.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import 'salida.dart' show BandaSalida;
 import '../tema.dart';
 import '../widgets/avatar.dart';
@@ -33,7 +34,7 @@ TextStyle _cifras(TextStyle base, {FontWeight? peso, Color? color}) => base.copy
 
 /// «Pedro A.» o, si lleva varios números, «Pedro A. · número 2».
 String _boletoTexto(San san, Boleto b) =>
-    san.numerosDe(b.miembro) > 1 ? '${b.miembro.corto} · número ${b.n}' : b.miembro.corto;
+    san.numerosDe(b.miembro) > 1 ? tr('{corto} · número {n}', {'corto': b.miembro.corto, 'n': b.n}) : b.miembro.corto;
 
 /// El san que se rifa en cada entrega (San del barrio).
 class PantallaSanBarrio extends StatefulWidget {
@@ -50,12 +51,12 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
   String _cabecera(San san) {
     final int dia = san.calendario!.dias.first;
     final String nombreDia = nombreDiaSemana(dia);
-    final String plural = dia == 6 ? 'sábados' : (dia == 7 ? tr('domingos') : nombreDia);
+    final String plural = dia == 6 ? tr('sábados') : (dia == 7 ? tr('domingos') : nombreDia);
     final String cuando = san.cuandoRifa == CuandoRifa.alReunir
-        ? 'le pagan a quien organiza'
-        : 'pagan directo al que sale';
-    return '${san.dinero(san.valorNumero)} ${tr(san.frecuencia)} ($plural) · ${san.participaciones.length} personas · '
-        'se rifa en cada entrega · $cuando';
+        ? tr('le pagan a quien organiza')
+        : tr('pagan directo al que sale');
+    return tr('{dinero} {tr} ({plural}) · {participaciones} personas · '
+        'se rifa en cada entrega · {cuando}', {'dinero': san.dinero(san.valorNumero), 'tr': tr(san.frecuencia), 'plural': plural, 'participaciones': san.participaciones.length, 'cuando': cuando});
   }
 
   @override
@@ -67,7 +68,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
         actions: <Widget>[
           BotonAyuda(
             Ayudas.comoFunciona,
-            etiqueta: '¿Cómo funciona?',
+            etiqueta: tr('¿Cómo funciona?'),
             alTocar: () => mostrarReglas(context, san),
           ),
           MenuSan(san: san),
@@ -87,22 +88,22 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
                   children: <Widget>[
                     _proxima(context, san),
                     Grupo(
-                      titulo: 'Faltan por cobrar (${faltan.length})',
+                      titulo: tr('Faltan por cobrar ({faltan})', {'faltan': faltan.length}),
                       hijos: <Widget>[
                         if (faltan.isEmpty)
-                          const Fila(titulo: 'Ya cobraron todos')
+                          Fila(titulo: tr('Ya cobraron todos'))
                         else
                           for (final Boleto b in faltan)
                             Fila(
                               inicio: AvatarPersona(b.miembro, tam: 32),
                               titulo: _boletoTexto(san, b),
-                              marca: b.miembro == yo ? 'Tú' : null,
+                              marca: b.miembro == yo ? tr('Tú') : null,
                             ),
                       ],
                     ),
                     if (hechas.isNotEmpty)
                       Grupo(
-                        titulo: 'Ya cobraron',
+                        titulo: tr('Ya cobraron'),
                         hijos: <Widget>[for (final Rifa r in hechas) _filaCobro(context, san, r)],
                       ),
                   ],
@@ -120,7 +121,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
               ),
               BandaSalida(san: san),
               SelectorSecciones(
-                etiquetas: const <String>['Entregas', 'Miembros'],
+                etiquetas: <String>[tr('Entregas'), tr('Miembros')],
                 actual: _vista,
                 alElegir: (int v) => setState(() => _vista = v),
               ),
@@ -136,12 +137,12 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
   Widget _miembros(San san, List<Rifa> hechas) {
     String detalle(Miembro m) {
       for (final Rifa r in hechas) {
-        if (r.salieron.any((Boleto b) => b.miembro == m)) return 'Cobró el ${fechaCorta(r.fecha)}';
+        if (r.salieron.any((Boleto b) => b.miembro == m)) return tr('Cobró el {fechaCorta}', {'fechaCorta': fechaCorta(r.fecha)});
       }
       // La cuenta de cada quien es de quien organiza.
       return puedeOrganizar(san)
-          ? 'Falta por cobrar · cobra en ${m.cuenta.banco}'
-          : 'Falta por cobrar';
+          ? tr('Falta por cobrar · cobra en {banco}', {'banco': m.cuenta.banco})
+          : tr('Falta por cobrar');
     }
 
     return ListView(
@@ -165,8 +166,8 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
       return Grupo(hijos: <Widget>[
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.verificado),
-          titulo: 'El san terminó: todos cobraron',
-          subtitulo: 'Se entregó ${san.dinero(estado.entregadoEnRifas(san))} en total',
+          titulo: tr('El san terminó: todos cobraron'),
+          subtitulo: tr('Se entregó {dinero} en total', {'dinero': san.dinero(estado.entregadoEnRifas(san))}),
         ),
       ]);
     }
@@ -178,12 +179,12 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     // Rifar, el papelito y quién ha pagado de todos son de quien organiza.
     if (!puedeOrganizar(san)) {
       return Grupo(
-        titulo: 'Próxima entrega · $dia',
+        titulo: tr('Próxima entrega · {dia}', {'dia': dia}),
         hijos: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Text(
-              'Se rifa entre quienes faltan por cobrar. Quien organiza rifa cuando se reúne el dinero.',
+              tr('Se rifa entre quienes faltan por cobrar. Quien organiza rifa cuando se reúne el dinero.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -191,7 +192,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
       );
     }
     return Grupo(
-      titulo: 'Próxima entrega · $dia',
+      titulo: tr('Próxima entrega · {dia}', {'dia': dia}),
       accion: listo
           ? DecoratedBox(
               decoration: BoxDecoration(
@@ -201,7 +202,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Text(
-                  'Lista para rifar',
+                  tr('Lista para rifar'),
                   style: t.textTheme.labelMedium!.copyWith(color: context.col.sobreSecundarioClaro),
                 ),
               ),
@@ -216,8 +217,8 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
               children: <Widget>[
                 Text(
                   faltanPagar == 0
-                      ? '${pagaron.length} de $total confirmados'
-                      : '${pagaron.length} de $total confirmados · $faltanPagar por confirmar',
+                      ? tr('{pagaron} de {total} confirmados', {'pagaron': pagaron.length, 'total': total})
+                      : tr('{pagaron} de {total} confirmados · {faltanPagar} por confirmar', {'pagaron': pagaron.length, 'total': total, 'faltanPagar': faltanPagar}),
                   style: _cifras(t.textTheme.titleMedium!),
                 ),
                 const SizedBox(height: 10),
@@ -227,7 +228,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
                   children: <Widget>[
                     for (final Participacion p in san.participaciones)
                       Semantics(
-                        label: '${p.miembro.nombre}, ${pagaron.contains(p.miembro) ? 'pagó' : 'falta'}',
+                        label: '${p.miembro.nombre}, ${pagaron.contains(p.miembro) ? tr('pagó') : tr('falta')}',
                         child: ExcludeSemantics(
                           child: Opacity(
                             opacity: pagaron.contains(p.miembro) ? 1 : 0.45,
@@ -251,21 +252,21 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
                   onPressed: listo ? () => _rifar(context, san) : null,
                   child: Text(
                     listo
-                        ? 'Rifar la entrega del $dia'
+                        ? tr('Rifar la entrega del {dia}', {'dia': dia})
                         : (faltanPagar == 1
-                            ? 'Falta 1 por confirmar para rifar'
-                            : 'Faltan $faltanPagar por confirmar para rifar'),
+                            ? tr('Falta 1 por confirmar para rifar')
+                            : tr('Faltan {faltanPagar} por confirmar para rifar', {'faltanPagar': faltanPagar})),
                     textAlign: TextAlign.center,
                   ),
                 ),
                 if (faltanPagar > 0)
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pushNamed('/validar', arguments: san),
-                    child: const Text('Confirmar pagos'),
+                    child: Text(tr('Confirmar pagos')),
                   ),
                 TextButton(
                   onPressed: listo ? () => _papelito(context, san) : null,
-                  child: const Text('La rifamos con papelito'),
+                  child: Text(tr('La rifamos con papelito')),
                 ),
               ],
             ),
@@ -281,13 +282,13 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     final Boleto b = r.salieron.first;
     final int monto = r.salieron.length * san.cobroPorNumero;
     final String como = r.conPapelito
-        ? 'rifa con papelito, anotada por ${r.anotadaPor!.corto}'
-        : 'rifa con la app';
+        ? tr('rifa con papelito, anotada por {corto}', {'corto': r.anotadaPor!.corto})
+        : tr('rifa con la app');
     // Si te tocó a ti, lo que te llega es el pote menos tu propia cuota.
     final bool tuya = r.salieron.any((Boleto x) => x.miembro == yo);
     final String nota = '${fechaCorta(r.fecha)} · $como';
     final String? tuTurno =
-        tuya ? 'Tu turno · te llegan ${san.dinero(san.netoDeCobro(monto, yo))}' : null;
+        tuya ? tr('Tu turno · te llegan {dinero}', {'dinero': san.dinero(san.netoDeCobro(monto, yo))}) : null;
     final Widget fila = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
@@ -299,7 +300,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${r.salieron.map((Boleto x) => x.miembro.corto).join(' y ')} · ${san.dinero(monto)}',
+                  '${r.salieron.map((Boleto x) => x.miembro.corto).join(tr(' y '))} · ${san.dinero(monto)}',
                   style: _cifras(
                     t.textTheme.bodyLarge!,
                     color: c.onSurfaceVariant,
@@ -341,19 +342,19 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Semantics(header: true, child: Text('¿Cómo se comprueba?', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('¿Cómo se comprueba?'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 12),
-            Text('Clave de la rifa', style: t.textTheme.labelLarge),
+            Text(tr('Clave de la rifa'), style: t.textTheme.labelLarge),
             SelectableText(r.clave, style: t.textTheme.titleMedium),
             const SizedBox(height: 12),
             Text(
-              'La rifa no se repite ni se deshace: queda en la libreta. Con la clave de la rifa, cualquiera puede comprobarla.',
+              tr('La rifa no se repite ni se deshace: queda en la libreta. Con la clave de la rifa, cualquiera puede comprobarla.'),
               style: t.textTheme.bodyLarge,
             ),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: () => Navigator.of(hoja).pop(),
-              child: const Text('Entendido'),
+              child: Text(tr('Entendido')),
             ),
           ],
         ),
@@ -458,7 +459,7 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
     final bool alReunir = san.cuandoRifa == CuandoRifa.alReunir;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Rifa del ${fechaCorta(widget.rifa.fecha)}'),
+        title: Text(tr('Rifa del {fechaCorta}', {'fechaCorta': fechaCorta(widget.rifa.fecha)})),
         automaticallyImplyLeading: false,
       ),
       body: AnimatedBuilder(
@@ -472,7 +473,7 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
               if (!listo)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text('Rifando entre los que faltan por cobrar…',
+                  child: Text(tr('Rifando entre los que faltan por cobrar…'),
                       style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
                 ),
               for (int i = 0; i < _orden.length; i++)
@@ -514,24 +515,24 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                 const SizedBox(height: 16),
                 Semantics(
                   liveRegion: true,
-                  child: Text('Salió ${gano.miembro.nombre}', style: t.textTheme.headlineSmall),
+                  child: Text(tr('Salió {nombre}', {'nombre': gano.miembro.nombre}), style: t.textTheme.headlineSmall),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   gano.miembro == yo
-                      ? 'Tu turno es de ${san.dinero(monto)}: te llegan ${san.dinero(san.netoDeCobro(monto, yo))}, '
-                          'porque tu propia cuota no se paga a ti misma. Les avisamos a todos.'
-                      : 'Le toca ${san.dinero(monto)}. Les avisamos a todos.',
+                      ? tr('Tu turno es de {dinero}: te llegan {dinero2}, '
+                          'porque tu propia cuota no se paga a ti misma. Les avisamos a todos.', {'dinero': san.dinero(monto), 'dinero2': san.dinero(san.netoDeCobro(monto, yo))})
+                      : tr('Le toca {dinero}. Les avisamos a todos.', {'dinero': san.dinero(monto)}),
                   style: _cifras(t.textTheme.bodyLarge!),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Clave de la rifa: ${widget.rifa.clave} · quedaban ${widget.candidatos.length}',
+                  tr('Clave de la rifa: {clave} · quedaban {candidatos}', {'clave': widget.rifa.clave, 'candidatos': widget.candidatos.length}),
                   style: _cifras(t.textTheme.bodyMedium!, color: c.onSurfaceVariant),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'La rifa no se repite: queda en la libreta.',
+                  tr('La rifa no se repite: queda en la libreta.'),
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
                 const SizedBox(height: 20),
@@ -546,20 +547,20 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                       );
                     },
                     child: Text(
-                      'Entregar ${san.dinero(monto)} a ${gano.miembro.corto}',
+                      tr('Entregar {dinero} a {corto}', {'dinero': san.dinero(monto), 'corto': gano.miembro.corto}),
                       textAlign: TextAlign.center,
                     ),
                   )
                 else
                   Text(
                     gano.miembro == san.organizadora
-                        ? 'Te tocó a ti: no hay nada que entregar.'
-                        : conPunto('Cada quien le paga directo a ${gano.miembro.corto}'),
+                        ? tr('Te tocó a ti: no hay nada que entregar.')
+                        : conPunto(tr('Cada quien le paga directo a {corto}', {'corto': gano.miembro.corto})),
                     style: t.textTheme.bodyMedium,
                   ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Listo'),
+                  child: Text(tr('Listo')),
                 ),
               ],
             ],
@@ -605,15 +606,15 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
 
   Future<void> _anotar() async {
     final List<Boleto> quienes = List<Boleto>.of(_elegidos);
-    final String nombres = quienes.map((Boleto b) => b.miembro.corto).join(' y ');
+    final String nombres = quienes.map((Boleto b) => b.miembro.corto).join(tr(' y '));
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: Text('¿Anotar a $nombres?'),
-        content: const Text('Esto queda en la libreta y no se puede cambiar.'),
+        title: Text(tr('¿Anotar a {nombres}?', {'nombres': nombres})),
+        content: Text(tr('Esto queda en la libreta y no se puede cambiar.')),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Volver')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Sí, anotar')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('Volver'))),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(tr('Sí, anotar'))),
         ],
       ),
     );
@@ -621,7 +622,7 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
     final Rifa? r = estado.anotarPapelito(widget.san, quienes);
     final NavigatorState nav = Navigator.of(context);
     nav.pop();
-    if (r != null) avisar(context, 'Quedó anotado: salió $nombres');
+    if (r != null) avisar(context, tr('Quedó anotado: salió {nombres}', {'nombres': nombres}));
   }
 
   @override
@@ -639,8 +640,8 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
           children: <Widget>[
             Text(
               _cuantos == 1
-                  ? '¿Quién salió en el papelito?'
-                  : 'Elige los $_cuantos números que salieron',
+                  ? tr('¿Quién salió en el papelito?')
+                  : tr('Elige los {cuantos} números que salieron', {'cuantos': _cuantos}),
               style: t.textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
@@ -664,13 +665,13 @@ class _EstadoHojaPapelito extends State<HojaPapelito> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Esto queda en la libreta y no se puede cambiar.',
+              tr('Esto queda en la libreta y no se puede cambiar.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _elegidos.length == _cuantos ? _anotar : null,
-              child: const Text('Anotar'),
+              child: Text(tr('Anotar')),
             ),
           ],
         ),

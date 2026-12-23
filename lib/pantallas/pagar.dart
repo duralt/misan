@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../salidas.dart' show Cubierta;
 import '../widgets/boton_volver.dart';
 import 'barrio.dart';
@@ -42,7 +43,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
 
   void _copiar(CuentaCobro cuenta) {
     Clipboard.setData(ClipboardData(text: cuenta.numero));
-    avisar(context, 'Número copiado');
+    avisar(context, tr('Número copiado'));
   }
 
   void _agregarCaptura() {
@@ -59,7 +60,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
     } else {
       nav.pushReplacementNamed('/inicio');
     }
-    avisar(context, 'Enviado. Le avisamos a ${_recibe.corto} para que confirme.');
+    avisar(context, tr('Enviado. Le avisamos a {corto} para que confirme.', {'corto': _recibe.corto}));
   }
 
   Fila _filaMonto(int monto) => filaMontoCopiable(context, monto, moneda: familiar.moneda);
@@ -91,7 +92,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
     final CuentaCobro cuenta = recibe.cuenta;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pagar tu cuota'),
+        title: Text(tr('Pagar tu cuota')),
         leading: BotonVolver('/inicio'),
       ),
       body: ListenableBuilder(
@@ -109,7 +110,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
-                      '$quien cubrió tu cuota del ${familiar.fechaCuota}. Págale a $quien.',
+                      tr('{quien} cubrió tu cuota del {fechaCuota}. Págale a {quien}.', {'quien': quien, 'fechaCuota': familiar.fechaCuota}),
                       textAlign: TextAlign.center,
                       style: t.textTheme.bodyLarge,
                     ),
@@ -118,7 +119,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                       onPressed: cubierta.enviada
                           ? null
                           : () => estado.marcarDevolucionEnviada(cubierta.id),
-                      child: Text(cubierta.enviada ? 'Falta que $quien confirme' : 'Ya le pagué a $quien'),
+                      child: Text(cubierta.enviada ? tr('Falta que {quien} confirme', {'quien': quien}) : tr('Ya le pagué a {quien}', {'quien': quien})),
                     ),
                   ],
                 ),
@@ -131,8 +132,8 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                 padding: const EdgeInsets.all(32),
                 child: Text(
                   estado.pagoFamiliar == PagoFamiliar.enviado
-                      ? 'Tu cuota ya está enviada. Falta que ${recibe.corto} confirme.'
-                      : 'Tu cuota de esta semana ya está confirmada.',
+                      ? tr('Tu cuota ya está enviada. Falta que {corto} confirme.', {'corto': recibe.corto})
+                      : tr('Tu cuota de esta semana ya está confirmada.'),
                   textAlign: TextAlign.center,
                   style: t.textTheme.bodyLarge,
                 ),
@@ -150,38 +151,38 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                 quienes: 1,
               ),
               Grupo(
-                titulo: 'Este turno recibe ${recibe.nombre}',
+                titulo: tr('Este turno recibe {nombre}', {'nombre': recibe.nombre}),
                 hijos: <Widget>[
-                  _dato('Banco', cuenta.banco),
-                  _dato('Tipo', tr(cuenta.tipo)),
+                  _dato(tr('Banco'), cuenta.banco),
+                  _dato(tr('Tipo'), tr(cuenta.tipo)),
                   _dato(
-                    'Número',
+                    tr('Número'),
                     cuenta.numeroFormateado,
                     extra: IconButton(
                       icon: const Icon(Icons.copy_rounded),
-                      tooltip: 'Copiar número',
+                      tooltip: tr('Copiar número'),
                       onPressed: () => _copiar(cuenta),
                     ),
                   ),
-                  _dato('Titular', cuenta.titular),
-                  _dato('Documento', cuenta.documentoEnmascarado),
+                  _dato(tr('Titular'), cuenta.titular),
+                  _dato(tr('Documento'), cuenta.documentoEnmascarado),
                 ],
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'Ves la cuenta de ${recibe.nombre.split(' ').first} porque te toca pagarle a esa persona este turno.',
+                  tr('Ves la cuenta de {nombre} porque te toca pagarle a esa persona este turno.', {'nombre': recibe.nombre.split(' ').first}),
                   style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),
               Grupo(
-                titulo: 'Cuota del ${fechaConDia(familiar.fechaCuota)}',
+                titulo: tr('Cuota del {fechaConDia}', {'fechaConDia': fechaConDia(familiar.fechaCuota)}),
                 hijos: <Widget>[
                   _filaMonto(familiar.cuota),
                 ],
               ),
               Grupo(
-                titulo: 'Comprobante',
+                titulo: tr('Comprobante'),
                 hijos: <Widget>[
                   if (!captura)
                     Padding(
@@ -191,7 +192,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                         child: OutlinedButton.icon(
                         onPressed: _agregarCaptura,
                         icon: IconoMS(IconoMiSan.comprobante, tam: 22, color: c.secondary),
-                        label: const Text('Subir comprobante'),
+                        label: Text(tr('Subir comprobante')),
                       ),
                       ),
                     )
@@ -201,7 +202,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                       titulo: 'comprobante_5dic.jpg',
                       fin: TextButton(
                         onPressed: _agregarCaptura,
-                        child: const Text('Cambiar'),
+                        child: Text(tr('Cambiar')),
                       ),
                     ),
                 ],
@@ -219,7 +220,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
             hijos: <Widget>[
               Expanded(
                 child: _BotonEnviar(
-                  texto: 'Enviar para que ${recibe.nombre.split(' ').first} confirme',
+                  texto: tr('Enviar para que {nombre} confirme', {'nombre': recibe.nombre.split(' ').first}),
                   habilitado: captura,
                   alEnviar: _enviar,
                 ),
@@ -253,14 +254,14 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
     final CuotaAtrasadaYo? vieja = widget.atrasada;
     if (vieja != null && !estado.pagarCuotaAtrasada(widget.san, vieja.entrega)) return;
     setState(() => _enviado = true);
-    final String quienes = pagos.map((Transferencia x) => x.para.corto).join(' y ');
+    final String quienes = pagos.map((Transferencia x) => x.para.corto).join(tr(' y '));
     final NavigatorState nav = Navigator.of(context);
     if (nav.canPop()) {
       nav.pop();
     } else {
       nav.pushReplacementNamed('/inicio');
     }
-    avisar(context, 'Enviado. Le avisamos a $quienes para que confirme.');
+    avisar(context, tr('Enviado. Le avisamos a {quienes} para que confirme.', {'quienes': quienes}));
   }
 
   @override
@@ -276,7 +277,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
     final DateTime fecha = vieja?.fecha ?? ent?.fecha ?? san.fechasCobro[san.proximaFecha];
     return Scaffold(
       appBar: AppBar(
-        title: Text(vieja != null ? vieja.titulo : (ent != null ? 'Entregar la rifa' : 'Pagar tu cuota')),
+        title: Text(vieja != null ? vieja.titulo : (ent != null ? tr('Entregar la rifa') : tr('Pagar tu cuota'))),
         leading: BotonVolver('/inicio'),
       ),
       body: _enviado || pagos.isEmpty
@@ -285,8 +286,8 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                 padding: const EdgeInsets.all(32),
                 child: Text(
                   _enviado
-                      ? 'Tu cuota ya está enviada.'
-                      : 'En esta fecha no te toca pagar.',
+                      ? tr('Tu cuota ya está enviada.')
+                      : tr('En esta fecha no te toca pagar.'),
                   textAlign: TextAlign.center,
                   style: t.textTheme.bodyLarge,
                 ),
@@ -298,20 +299,20 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(
-                    '${san.nombre} · ${vieja != null ? vieja.titulo : '${ent != null ? 'entrega' : 'cuota'} del ${fechaCorta(fecha)}'}. '
-                    '${pagos.length == 1 ? 'Transfieres a una cuenta.' : 'Tu cuota se divide entre dos cuentas.'}',
+                    '${san.nombre} · ${vieja != null ? vieja.titulo : tr('{v1} del {fechaCorta}', {'v1': ent != null ? tr('entrega') : tr('cuota'), 'fechaCorta': fechaCorta(fecha)})}. '
+                    '${pagos.length == 1 ? tr('Transfieres a una cuenta.') : tr('Tu cuota se divide entre dos cuentas.')}',
                     style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
                 ),
                 _PasosDePago(
                   monto: pagos.fold(0, (int a, Transferencia x) => a + x.monto),
                   moneda: san.moneda,
-                  aQuien: pagos.map((Transferencia x) => x.para.corto).join(' y '),
+                  aQuien: pagos.map((Transferencia x) => x.para.corto).join(tr(' y ')),
                   quienes: pagos.length,
                 ),
                 for (final Transferencia x in pagos) _cuenta(context, x, san),
                 Grupo(
-                  titulo: 'Comprobante',
+                  titulo: tr('Comprobante'),
                   hijos: <Widget>[
                     if (!_captura)
                       Padding(
@@ -321,7 +322,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                           child: OutlinedButton.icon(
                             onPressed: () => setState(() => _captura = true),
                             icon: IconoMS(IconoMiSan.comprobante, tam: 22, color: c.secondary),
-                            label: const Text('Subir comprobante'),
+                            label: Text(tr('Subir comprobante')),
                           ),
                         ),
                       )
@@ -331,7 +332,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                         titulo: 'comprobante_27dic.jpg',
                         fin: TextButton(
                           onPressed: () => setState(() => _captura = true),
-                          child: const Text('Cambiar'),
+                          child: Text(tr('Cambiar')),
                         ),
                       ),
                   ],
@@ -344,7 +345,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
               hijos: <Widget>[
                 Expanded(
                   child: _BotonEnviar(
-                    texto: 'Enviar para que confirmen',
+                    texto: tr('Enviar para que confirmen'),
                     habilitado: _captura,
                     alEnviar: () => _enviar(pagos),
                   ),
@@ -359,28 +360,28 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
     Fila dato(String etiqueta, Widget valor) => Fila(titulo: etiqueta, fin: valor);
     final TextStyle estilo = Theme.of(context).textTheme.bodyLarge!;
     return Grupo(
-      titulo: 'Transfiere ${san.dinero(x.monto)} a ${x.para.nombre}',
+      titulo: tr('Transfiere {dinero} a {nombre}', {'dinero': san.dinero(x.monto), 'nombre': x.para.nombre}),
       hijos: <Widget>[
-        dato('Banco', Text(cuenta.banco, style: estilo)),
-        dato('Tipo', Text(tr(cuenta.tipo), style: estilo)),
+        dato(tr('Banco'), Text(cuenta.banco, style: estilo)),
+        dato(tr('Tipo'), Text(tr(cuenta.tipo), style: estilo)),
         dato(
-          'Número',
+          tr('Número'),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(cuenta.numeroFormateado, style: estilo),
               IconButton(
                 icon: const Icon(Icons.copy_rounded),
-                tooltip: 'Copiar número',
+                tooltip: tr('Copiar número'),
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: cuenta.numero));
-                  avisar(context, 'Número copiado');
+                  avisar(context, tr('Número copiado'));
                 },
               ),
             ],
           ),
         ),
-        dato('Titular', Text(cuenta.titular, style: estilo)),
+        dato(tr('Titular'), Text(cuenta.titular, style: estilo)),
         filaMontoCopiable(context, x.monto, moneda: san.moneda),
       ],
     );
@@ -390,17 +391,17 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
 /// Fila «Monto» con un botón para copiar la cifra (sin símbolo de moneda ni comas).
 Fila filaMontoCopiable(BuildContext context, int monto, {required Moneda moneda}) {
   return Fila(
-    titulo: 'Monto',
+    titulo: tr('Monto'),
     fin: Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         MontoRD(monto, moneda: moneda, tam: 20),
         IconButton(
           icon: const Icon(Icons.copy_rounded),
-          tooltip: 'Copiar monto',
+          tooltip: tr('Copiar monto'),
           onPressed: () {
             Clipboard.setData(ClipboardData(text: '$monto'));
-            avisar(context, 'Monto copiado');
+            avisar(context, tr('Monto copiado'));
           },
         ),
       ],
@@ -422,12 +423,12 @@ class _PasosDePago extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<String> pasos = <String>[
-      'Transfiere ${moneda.escribe(monto)} desde tu banco a esta cuenta.',
-      'Sube el comprobante de la transferencia.',
-      quienes == 1 ? '$aQuien confirma que le llegó.' : '$aQuien confirman que les llegó.',
+      tr('Transfiere {dinero} desde tu banco a esta cuenta.', {'dinero': moneda.escribe(monto)}),
+      tr('Sube el comprobante de la transferencia.'),
+      quienes == 1 ? tr('{aQuien} confirma que le llegó.', {'aQuien': aQuien}) : tr('{aQuien} confirman que les llegó.', {'aQuien': aQuien}),
     ];
     return Grupo(
-      titulo: '¿Cómo se paga?',
+      titulo: tr('¿Cómo se paga?'),
       hijos: <Widget>[
         for (int i = 0; i < pasos.length; i++)
           Fila(inicio: _Numerito('${i + 1}'), titulo: pasos[i]),
@@ -487,7 +488,7 @@ class _BotonEnviar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Sube el comprobante para enviar.',
+              tr('Sube el comprobante para enviar.'),
               textAlign: TextAlign.center,
               style: t.textTheme.labelMedium!.copyWith(color: context.col.tintaSuave),
             ),

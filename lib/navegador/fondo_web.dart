@@ -1,6 +1,8 @@
 import 'dart:js_interop';
 import 'dart:ui' show Color;
 
+import '../idioma.dart';
+
 @JS('document')
 external _Documento get _documento;
 
@@ -32,7 +34,7 @@ void pintarFondoNavegador(Color arriba, Color abajo) {
   _ultimo = clave;
   try {
     _documento.documentElement.style.background =
-        'linear-gradient(to bottom, $a 0 50%, $b 50% 100%)';
+        tr('linear-gradient(to bottom, {a} 0 50%, {b} 50% 100%)', {'a': a, 'b': b});
     _documento.querySelector('meta[name="theme-color"]')?.setAttribute('content', a);
   } catch (_) {}
 }

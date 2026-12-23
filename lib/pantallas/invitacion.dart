@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/selector_moneda.dart';
 import '../widgets/boton_volver.dart';
@@ -50,11 +51,11 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
     final NavigatorState nav = Navigator.of(context);
     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
     if (_san.porNumeros) {
-      avisar(context, 'Ya estás en ${_san.nombre} con $_etiquetaNumeros.');
+      avisar(context, tr('Ya estás en {nombre} con {etiquetaNumeros}.', {'nombre': _san.nombre, 'etiquetaNumeros': _etiquetaNumeros}));
       return;
     }
     nav.pushNamed('/san/primas');
-    avisar(context, 'Ya estás en ${_san.nombre}. ${_san.dentro + 1} de ${_san.participantes} dentro.');
+    avisar(context, tr('Ya estás en {nombre}. {v1} de {participantes} dentro.', {'nombre': _san.nombre, 'v1': _san.dentro + 1, 'participantes': _san.participantes}));
   }
 
   void _si() {
@@ -75,20 +76,20 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
     final bool? seguro = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: Text('¿No quieres entrar a ${_san.nombre}?'),
-        content: Text('Le avisamos a $quien que no entras.'),
+        title: Text(tr('¿No quieres entrar a {nombre}?', {'nombre': _san.nombre})),
+        content: Text(tr('Le avisamos a {quien} que no entras.', {'quien': quien})),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('Cancelar'))),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('No entrar'),
+            child: Text(tr('No entrar')),
           ),
         ],
       ),
     );
     if (seguro != true || !mounted) return;
     Navigator.of(context).pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
-    avisar(context, 'Le avisamos a $quien');
+    avisar(context, tr('Le avisamos a {quien}', {'quien': quien}));
   }
 
   /// «Yokasta R. te apartó 5 números»: la organizadora ya decidió cuántos lleva quien recibe la invitación.
@@ -101,7 +102,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
         child: Semantics(
           header: true,
           child: Text(
-            '${san.organiza.corto} te apartó $_etiquetaNumeros',
+            tr('{corto} te apartó {etiquetaNumeros}', {'corto': san.organiza.corto, 'etiquetaNumeros': _etiquetaNumeros}),
             style: t.textTheme.titleMedium,
           ),
         ),
@@ -109,7 +110,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Text(
-          'Pagas ${san.dinero(san.cuotaDeU(n))} cada fecha · cobras ${san.dinero(san.cobroDeU(n))} una vez',
+          tr('Pagas {dinero} cada fecha · cobras {dinero2} una vez', {'dinero': san.dinero(san.cuotaDeU(n)), 'dinero2': san.dinero(san.cobroDeU(n))}),
           style: t.textTheme.bodyLarge,
         ),
       ),
@@ -137,13 +138,13 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
           child: Semantics(
             header: true,
-            child: Text('¿Cuántos números vas a llevar?', style: t.textTheme.titleMedium),
+            child: Text(tr('¿Cuántos números vas a llevar?'), style: t.textTheme.titleMedium),
           ),
         ),
         Grupo(
           hijos: <Widget>[
             Fila(
-              titulo: 'Números',
+              titulo: tr('Números'),
               fin: PasoContador(
                 valor: _numerosOk,
                 minimo: 1,
@@ -177,7 +178,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           header: true,
-          child: Text('¿Cómo quieres cobrar?', style: t.textTheme.titleMedium),
+          child: Text(tr('¿Cómo quieres cobrar?'), style: t.textTheme.titleMedium),
         ),
       ),
       Grupo(
@@ -185,15 +186,15 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
         hijos: <Widget>[
           OpcionSeleccion(
             icono: IconoMiSan.cuenta,
-            titulo: 'Directo a mi cuenta',
-            detalle: 'Cada persona te transfiere su parte.',
+            titulo: tr('Directo a mi cuenta'),
+            detalle: tr('Cada persona te transfiere su parte.'),
             elegida: _cobraVia == PagoVia.directo,
             alTocar: () => setState(() => _cobraVia = PagoVia.directo),
           ),
           OpcionSeleccion(
             icono: IconoMiSan.persona,
-            titulo: 'A través de ${san.organiza.corto}',
-            detalle: 'Recibe el dinero y te lo pasa.',
+            titulo: tr('A través de {corto}', {'corto': san.organiza.corto}),
+            detalle: tr('Recibe el dinero y te lo pasa.'),
             elegida: _cobraVia == PagoVia.organizadora,
             alTocar: () => setState(() => _cobraVia = PagoVia.organizadora),
           ),
@@ -202,7 +203,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
         child: Text(
-          'Lo normal es directo. Si eliges a quien organiza, esa persona recibe tu dinero y te lo pasa.',
+          tr('Lo normal es directo. Si eliges a quien organiza, esa persona recibe tu dinero y te lo pasa.'),
           style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ),
@@ -229,7 +230,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
               Semantics(
                 header: true,
                 child: Text(
-                  '${org.corto} te invitó a formar parte de «${san.nombre}»',
+                  tr('{corto} te invitó a formar parte de «{nombre}»', {'corto': org.corto, 'nombre': san.nombre}),
                   style: t.textTheme.titleLarge,
                 ),
               ),
@@ -239,32 +240,32 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
         Grupo(
           hijos: <Widget>[
             if (san.porNumeros) ...<Widget>[
-              Fila(titulo: 'Cada número vale ${san.dinero(san.cuota)}'),
+              Fila(titulo: tr('Cada número vale {dinero}', {'dinero': san.dinero(san.cuota)})),
               Fila(titulo: san.frecuenciaLinea),
-              Fila(titulo: '${san.participantes} fechas de cobro'),
-              Fila(titulo: 'Hasta ${cantidadSola(san.topeNumeros, san.escala)} números por persona'),
+              Fila(titulo: tr('{participantes} fechas de cobro', {'participantes': san.participantes})),
+              Fila(titulo: tr('Hasta {cantidadSola} números por persona', {'cantidadSola': cantidadSola(san.topeNumeros, san.escala)})),
               Fila(
                 titulo:
-                    'Cupo de ${cantidadSola(san.cupo, san.escala)} números · quedan ${cantidadSola(san.quedan, san.escala)}',
+                    tr('Cupo de {cantidadSola} números · quedan {cantidadSola2}', {'cantidadSola': cantidadSola(san.cupo, san.escala), 'cantidadSola2': cantidadSola(san.quedan, san.escala)}),
               ),
-              Fila(titulo: 'Cada número cobra ${san.dinero(san.cobroPorNumero)}'),
+              Fila(titulo: tr('Cada número cobra {dinero}', {'dinero': san.dinero(san.cobroPorNumero)})),
             ] else ...<Widget>[
-              Fila(titulo: 'Cuota ${san.dinero(san.cuota)}'),
+              Fila(titulo: tr('Cuota {dinero}', {'dinero': san.dinero(san.cuota)})),
               Fila(titulo: san.frecuenciaLinea),
-              Fila(titulo: '${san.participantes} participantes, ${san.dentro} ya dentro'),
-              Fila(titulo: 'Cada turno recibe ${san.dinero(san.entrega)}'),
+              Fila(titulo: tr('{participantes} participantes, {dentro} ya dentro', {'participantes': san.participantes, 'dentro': san.dentro})),
+              Fila(titulo: tr('Cada turno recibe {dinero}', {'dinero': san.dinero(san.entrega)})),
               Fila(titulo: san.lineaNeto(1)),
             ],
-            Fila(titulo: 'Primer pago ${san.primerPagoTexto}'),
+            Fila(titulo: tr('Primer pago {primerPagoTexto}', {'primerPagoTexto': san.primerPagoTexto})),
             for (final String linea in san.lineasExtras) Fila(titulo: linea),
             Fila(
                 titulo: san.orden == OrdenSan.rifaCadaEntrega
                     ? san.ordenTexto
-                    : 'El orden ${san.ordenTexto.substring(0, 1).toLowerCase()}${san.ordenTexto.substring(1)}'),
+                    : tr('El orden {ordenTexto}{ordenTexto2}', {'ordenTexto': san.ordenTexto.substring(0, 1).toLowerCase(), 'ordenTexto2': san.ordenTexto.substring(1)})),
             Fila(
               titulo: san.gracia == 0
-                  ? 'Sin días de gracia'
-                  : '${san.gracia} ${san.gracia == 1 ? 'día' : 'días'} de gracia',
+                  ? tr('Sin días de gracia')
+                  : tr('{gracia} {v1} de gracia', {'gracia': san.gracia, 'v1': san.gracia == 1 ? tr('día') : tr('días')}),
             ),
           ],
         ),
@@ -281,27 +282,27 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
             child: Semantics(
               header: true,
-              child: Text('¿Estás de acuerdo?', style: t.textTheme.titleMedium),
+              child: Text(tr('¿Estás de acuerdo?'), style: t.textTheme.titleMedium),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: FilledButton(
               onPressed: _si,
-              child: Text(san.porNumeros ? 'Sí, entro con $_etiquetaNumeros' : 'Sí, entro'),
+              child: Text(san.porNumeros ? tr('Sí, entro con {etiquetaNumeros}', {'etiquetaNumeros': _etiquetaNumeros}) : tr('Sí, entro')),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: TextButton(onPressed: _no, child: const Text('No, gracias')),
+            child: TextButton(onPressed: _no, child: Text(tr('No, gracias'))),
           ),
           if (_apartados)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
               child: TextButton(
                 onPressed: () =>
-                    avisar(context, 'Le avisamos a ${org.corto} que quieres otra cantidad.'),
-                child: const Text('Pedir otra cantidad'),
+                    avisar(context, tr('Le avisamos a {corto} que quieres otra cantidad.', {'corto': org.corto})),
+                child: Text(tr('Pedir otra cantidad')),
               ),
             ),
           if (estado.sesion)
@@ -312,14 +313,14 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
                   estado.registro.entrandoA = san;
                   Navigator.of(context).pushNamed('/registro');
                 },
-                child: const Text('Todavía no tengo cuenta'),
+                child: Text(tr('Todavía no tengo cuenta')),
               ),
             ),
         ] else
           Grupo(
             hijos: <Widget>[
               Fila(
-                titulo: 'Aceptaste. ${org.corto} tiene que aprobarte.',
+                titulo: tr('Aceptaste. {corto} tiene que aprobarte.', {'corto': org.corto}),
                 subtitulo: '${san.nombre} · ${fechaCorta(hoy)}',
               ),
             ],
@@ -328,7 +329,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Text(
-              'Te avisamos cuando ${org.corto} te apruebe.',
+              tr('Te avisamos cuando {corto} te apruebe.', {'corto': org.corto}),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -394,7 +395,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
 
   String _lineaPedido(PedidoPropio p) {
     final String num = cantidadTexto(p.unidades, _san.escala);
-    return p.fecha == null ? '$num · que te lo rifen' : '$num · ${_fechaLarga(p.fecha!)}';
+    return p.fecha == null ? tr('{num} · que te lo rifen', {'num': num}) : '$num · ${_fechaLarga(p.fecha!)}';
   }
 
   void _cambiarNumeros(int v) {
@@ -422,7 +423,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
     if (antes == null) return;
     estado.quitarPedidoPropio(_codigo);
     setState(() => _editando = false);
-    avisar(context, 'Retiraste tu pedido', accion: 'Deshacer', alTocar: () {
+    avisar(context, tr('Retiraste tu pedido'), accion: tr('Deshacer'), alTocar: () {
       estado.ponerPedidoPropio(_codigo, antes);
       if (mounted) setState(() {});
     });
@@ -445,7 +446,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
             Semantics(
               header: true,
               child: Text(
-                '${org.corto} te invitó a formar parte de «${_san.nombre}»',
+                tr('{corto} te invitó a formar parte de «{nombre}»', {'corto': org.corto, 'nombre': _san.nombre}),
                 style: t.textTheme.titleLarge,
               ),
             ),
@@ -465,14 +466,14 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         hijos: <Widget>[
           Fila(
               titulo:
-                  '${san.dinero(san.cuota)} por número en cada fecha · cada número cobra ${san.dinero(san.cobroPorNumero)}'),
+                  tr('{dinero} por número en cada fecha · cada número cobra {dinero2}', {'dinero': san.dinero(san.cuota), 'dinero2': san.dinero(san.cobroPorNumero)})),
           Fila(
               titulo:
-                  '${f.length} fechas: del ${fechaCorta(f.first)} al ${fechaCorta(f.last)}'),
+                  tr('{f} fechas: del {fechaCorta} al {fechaCorta2}', {'f': f.length, 'fechaCorta': fechaCorta(f.first), 'fechaCorta2': fechaCorta(f.last)})),
           Fila(
               titulo:
-                  'Quedan ${cantidadSola(_quedan < 0 ? 0 : _quedan, san.escala)} de ${cantidadSola(san.cupo, san.escala)} números'),
-          Fila(titulo: 'Puedes pedir hasta el ${fechaCorta(_eleccion.hasta)}'),
+                  tr('Quedan {cantidadSola} de {cantidadSola2} números', {'cantidadSola': cantidadSola(_quedan < 0 ? 0 : _quedan, san.escala), 'cantidadSola2': cantidadSola(san.cupo, san.escala)})),
+          Fila(titulo: tr('Puedes pedir hasta el {fechaCorta}', {'fechaCorta': fechaCorta(_eleccion.hasta)})),
         ],
       ),
     ];
@@ -488,13 +489,13 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           header: true,
-          child: Text('¿Cuántos números quieres?', style: t.textTheme.titleMedium),
+          child: Text(tr('¿Cuántos números quieres?'), style: t.textTheme.titleMedium),
         ),
       ),
       Grupo(
         hijos: <Widget>[
           Fila(
-            titulo: 'Números',
+            titulo: tr('Números'),
             fin: PasoContador(
               valor: n,
               minimo: 1,
@@ -510,7 +511,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         child: Semantics(
           liveRegion: true,
           child: Text(
-            'Pagas ${san.dinero(san.cuotaDeU(n))} en cada fecha y cobras ${san.dinero(san.cobroDeU(n))}.',
+            tr('Pagas {dinero} en cada fecha y cobras {dinero2}.', {'dinero': san.dinero(san.cuotaDeU(n)), 'dinero2': san.dinero(san.cobroDeU(n))}),
             style: t.textTheme.bodyLarge,
           ),
         ),
@@ -528,7 +529,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           header: true,
-          child: Text('¿Cuándo quieres cobrar?', style: t.textTheme.titleMedium),
+          child: Text(tr('¿Cuándo quieres cobrar?'), style: t.textTheme.titleMedium),
         ),
       ),
       Grupo(
@@ -536,17 +537,17 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         hijos: <Widget>[
           OpcionSeleccion(
             icono: IconoMiSan.sorteo,
-            titulo: 'Me da igual: que me lo rifen',
+            titulo: tr('Me da igual: que me lo rifen'),
             detalle:
-                'El ${fechaCorta(_eleccion.hasta)} MiSan sortea las fechas que queden entre quienes no eligieron.',
+                tr('El {fechaCorta} MiSan sortea las fechas que queden entre quienes no eligieron.', {'fechaCorta': fechaCorta(_eleccion.hasta)}),
             elegida: _fecha == null,
             alTocar: () => setState(() => _fecha = null),
           ),
           for (final MapEntry<int, int> a in abiertas)
             OpcionSeleccion(
               icono: IconoMiSan.programado,
-              titulo: '${_fechaLarga(a.key)} · caben ${cantidadSola(a.value, san.escala)}',
-              detalle: n > a.value ? 'solo cabe ${cantidadSola(a.value, san.escala)}' : null,
+              titulo: tr('{fechaLarga} · caben {cantidadSola}', {'fechaLarga': _fechaLarga(a.key), 'cantidadSola': cantidadSola(a.value, san.escala)}),
+              detalle: n > a.value ? tr('solo cabe {cantidadSola}', {'cantidadSola': cantidadSola(a.value, san.escala)}) : null,
               elegida: _fecha == a.key,
               habilitada: n <= a.value,
               alTocar: () => setState(() => _fecha = a.key),
@@ -557,7 +558,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Text(
-            'Tus ${cantidadTexto(n, san.escala)} no caben juntos en ninguna fecha abierta. Elige menos números o deja que te rifen.',
+            tr('Tus {cantidadTexto} no caben juntos en ninguna fecha abierta. Elige menos números o deja que te rifen.', {'cantidadTexto': cantidadTexto(n, san.escala)}),
             style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.error),
           ),
         ),
@@ -565,7 +566,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
           child: Text(
-            'En este san las fechas se reparten por sorteo.',
+            tr('En este san las fechas se reparten por sorteo.'),
             style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
         ),
@@ -573,7 +574,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           header: true,
-          child: Text('¿Cómo quieres cobrar?', style: t.textTheme.titleMedium),
+          child: Text(tr('¿Cómo quieres cobrar?'), style: t.textTheme.titleMedium),
         ),
       ),
       Grupo(
@@ -581,15 +582,15 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         hijos: <Widget>[
           OpcionSeleccion(
             icono: IconoMiSan.cuenta,
-            titulo: 'Directo a mi cuenta',
-            detalle: 'Cada persona te transfiere su parte.',
+            titulo: tr('Directo a mi cuenta'),
+            detalle: tr('Cada persona te transfiere su parte.'),
             elegida: _cobraVia == PagoVia.directo,
             alTocar: () => setState(() => _cobraVia = PagoVia.directo),
           ),
           OpcionSeleccion(
             icono: IconoMiSan.persona,
-            titulo: 'A través de ${san.organiza.corto}',
-            detalle: 'Recibe el dinero y te lo pasa.',
+            titulo: tr('A través de {corto}', {'corto': san.organiza.corto}),
+            detalle: tr('Recibe el dinero y te lo pasa.'),
             elegida: _cobraVia == PagoVia.organizadora,
             alTocar: () => setState(() => _cobraVia = PagoVia.organizadora),
           ),
@@ -597,7 +598,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        child: FilledButton(onPressed: _pedir, child: const Text('Pedir mi puesto')),
+        child: FilledButton(onPressed: _pedir, child: Text(tr('Pedir mi puesto'))),
       ),
     ];
   }
@@ -609,7 +610,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           header: true,
-          child: Text('Pediste tu puesto', style: t.textTheme.titleMedium),
+          child: Text(tr('Pediste tu puesto'), style: t.textTheme.titleMedium),
         ),
       ),
       Padding(
@@ -619,7 +620,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Text(
-          'Falta que ${org.corto} te acepte. Tu puesto queda apartado mientras tanto.',
+          tr('Falta que {corto} te acepte. Tu puesto queda apartado mientras tanto.', {'corto': org.corto}),
           style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
       ),
@@ -631,9 +632,9 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
             children: <Widget>[
               TextButton(
                 onPressed: () => setState(() => _editando = true),
-                child: const Text('Cambiar'),
+                child: Text(tr('Cambiar')),
               ),
-              TextButton(onPressed: _retirar, child: const Text('Retirar mi pedido')),
+              TextButton(onPressed: _retirar, child: Text(tr('Retirar mi pedido'))),
             ],
           ),
         ),
@@ -646,7 +647,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Semantics(
           header: true,
-          child: Text('Ya estás dentro de ${_san.nombre}.', style: t.textTheme.titleMedium),
+          child: Text(tr('Ya estás dentro de {nombre}.', {'nombre': _san.nombre}), style: t.textTheme.titleMedium),
         ),
       ),
       Padding(
@@ -656,7 +657,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
       if (ofreceDividir(contextoDeInvitacion(_san, p))) ...<Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text('¿Lo vas a llevar con alguien?', style: t.textTheme.bodyMedium),
+          child: Text(tr('¿Lo vas a llevar con alguien?'), style: t.textTheme.bodyMedium),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
@@ -665,7 +666,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
       ],
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: FilledButton(onPressed: _irAlInicio, child: const Text('Ir al inicio')),
+        child: FilledButton(onPressed: _irAlInicio, child: Text(tr('Ir al inicio'))),
       ),
     ];
   }
@@ -678,7 +679,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
         child: Text(
-          'La elección cerró el ${fechaCorta(_eleccion.hasta)}.',
+          tr('La elección cerró el {fechaCorta}.', {'fechaCorta': fechaCorta(_eleccion.hasta)}),
           style: t.textTheme.bodyLarge,
         ),
       ),
@@ -686,7 +687,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Text(
-            'Tu pedido no llegó a aceptarse. Habla con ${_san.organiza.corto}${_san.organiza.corto.endsWith('.') ? '' : '.'}',
+            tr('Tu pedido no llegó a aceptarse. Habla con {corto}{v1}', {'corto': _san.organiza.corto, 'v1': _san.organiza.corto.endsWith('.') ? '' : '.'}),
             style: t.textTheme.bodyLarge,
           ),
         ),
@@ -694,7 +695,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Text(
-            'Tu fecha salió por sorteo: ${_fechaLarga(puesto!.fecha)}.',
+            tr('Tu fecha salió por sorteo: {fechaLarga}.', {'fechaLarga': _fechaLarga(puesto!.fecha)}),
             style: t.textTheme.bodyLarge,
           ),
         ),
@@ -740,8 +741,8 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
               children: <Widget>[
                 DemoDePantalla(
                   id: 'me-aceptaron',
-                  titulo: 'Me aceptaron',
-                  detalle: 'Marca tu pedido como aceptado y te da un puesto.',
+                  titulo: tr('Me aceptaron'),
+                  detalle: tr('Marca tu pedido como aceptado y te da un puesto.'),
                   alTocar: () {
                     estado.ponerPedidoPropio(
                         _codigo,
@@ -758,8 +759,8 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: DemoDePantalla(
               id: 'fecha-limite-invitacion',
-              titulo: 'Llega la fecha límite',
-              detalle: 'Cierra la elección y hace el sorteo de los puestos.',
+              titulo: tr('Llega la fecha límite'),
+              detalle: tr('Cierra la elección y hace el sorteo de los puestos.'),
               alTocar: () {
                 estado.cerrarEleccionPropia(_codigo);
                 setState(() => _editando = false);
@@ -789,7 +790,7 @@ class PantallaInvitacion extends StatelessWidget {
             : (aprueba ? sanPrimasConAprobacion : sanPrimas));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Invitación'),
+        title: Text(tr('Invitación')),
         leading: BotonVolver('/inicio'),
       ),
       body: ListView(
@@ -831,33 +832,33 @@ class PantallaSanPrimas extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
-              '${san.cuotaTexto} · ${san.participantes} participantes',
+              tr('{cuotaTexto} · {participantes} participantes', {'cuotaTexto': san.cuotaTexto, 'participantes': san.participantes}),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
-              'Faltan $faltan para sortear el orden. Cuando estén todos, MiSan te manda tu número y tu fecha.',
+              tr('Faltan {faltan} para sortear el orden. Cuando estén todos, MiSan te manda tu número y tu fecha.', {'faltan': faltan}),
               style: t.textTheme.bodyLarge,
             ),
           ),
           Grupo(
-            titulo: 'Dentro · ${dentro.length} de ${san.participantes}',
+            titulo: tr('Dentro · {dentro} de {participantes}', {'dentro': dentro.length, 'participantes': san.participantes}),
             hijos: <Widget>[
               for (int i = 0; i < dentro.length; i++)
                 Fila(
                   inicio: AvatarPersona(dentro[i]),
                   titulo: dentro[i].nombre,
-                  marca: dentro[i] == yo ? 'Tú' : null,
-                  subtitulo: dentro[i] == san.organiza ? 'Organiza' : null,
+                  marca: dentro[i] == yo ? tr('Tú') : null,
+                  subtitulo: dentro[i] == san.organiza ? tr('Organiza') : null,
                 ),
             ],
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Text(
-              'Primer pago ${san.primerPagoTexto}',
+              tr('Primer pago {primerPagoTexto}', {'primerPagoTexto': san.primerPagoTexto}),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),

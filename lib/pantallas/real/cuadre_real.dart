@@ -1,5 +1,6 @@
 import '../../archivos/descarga.dart';
 import 'package:flutter/material.dart';
+import '../../idioma.dart';
 import '../../real/exportar_real.dart' show nombreDeCuadreReal;
 
 import '../../ayudas.dart';
@@ -17,16 +18,16 @@ import '../../widgets/cerrar_hoja.dart';
 
 /// El texto del saldo que da el servidor: positivo debe, negativo se le debe.
 String textoSaldoReal(int saldo, {required Moneda? moneda}) {
-  if (saldo == 0) return 'Al día';
-  if (saldo < 0) return 'Se le debe ${escribirDinero(-saldo, moneda)}';
-  return 'Debe ${escribirDinero(saldo, moneda)}';
+  if (saldo == 0) return tr('Al día');
+  if (saldo < 0) return tr('Se le debe {escribirDinero}', {'escribirDinero': escribirDinero(-saldo, moneda)});
+  return tr('Debe {escribirDinero}', {'escribirDinero': escribirDinero(saldo, moneda)});
 }
 
 /// Las filas del Excel del cuadre, tal cual las da el servidor (sin cuentas de la app).
 List<List<String>> filasDelCuadreReal(List<FilaCuadreReal> filas, {required Moneda? moneda}) => <List<String>>[
       <String>[
-        'Persona',
-        for (final String t in <String>['Pagado', 'Cobrado', 'Debía pagar', 'Debía cobrar', 'Debe', 'Se le debe'])
+        tr('Persona'),
+        for (final String t in <String>[tr('Pagado'), tr('Cobrado'), tr('Debía pagar'), tr('Debía cobrar'), tr('Debe'), tr('Se le debe')])
           conMoneda(t, moneda),
       ],
       for (final FilaCuadreReal f in filas)
@@ -108,12 +109,12 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                 const SizedBox(height: 4),
                 Text(textoSaldoReal(f.saldo, moneda: monedaDe(widget.sanId)), style: t.textTheme.titleMedium),
                 const SizedBox(height: 12),
-                Text('Ha pagado ${dineroDe(widget.sanId, f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
-                Text('Ha cobrado ${dineroDe(widget.sanId, f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
-                Text('Le tocaba pagar ${dineroDe(widget.sanId, f.debiaPagar)}', style: t.textTheme.bodyLarge),
-                Text('Le tocaba cobrar ${dineroDe(widget.sanId, f.debiaCobrar)}', style: t.textTheme.bodyLarge),
+                Text(tr('Ha pagado {dineroDe} (confirmado)', {'dineroDe': dineroDe(widget.sanId, f.pagado)}), style: t.textTheme.bodyLarge),
+                Text(tr('Ha cobrado {dineroDe} (confirmado)', {'dineroDe': dineroDe(widget.sanId, f.cobrado)}), style: t.textTheme.bodyLarge),
+                Text(tr('Le tocaba pagar {dineroDe}', {'dineroDe': dineroDe(widget.sanId, f.debiaPagar)}), style: t.textTheme.bodyLarge),
+                Text(tr('Le tocaba cobrar {dineroDe}', {'dineroDe': dineroDe(widget.sanId, f.debiaCobrar)}), style: t.textTheme.bodyLarge),
                 const SizedBox(height: 16),
-                FilledButton(onPressed: () => cerrarUnaVez(hoja), child: const Text('Entendido')),
+                FilledButton(onPressed: () => cerrarUnaVez(hoja), child: Text(tr('Entendido'))),
               ],
             ),
           ),
@@ -133,15 +134,15 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
         final List<FilaCuadreReal>? filas = _filas;
         return Scaffold(
           appBar: AppBar(
-            title: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
+            title: Text(admin ? tr('Cuadre del san') : tr('Mi cuadre')),
             leading: BotonVolver(san == null ? '/sanes' : rutaDeSan(san)),
-            actions: const <Widget>[BotonAyuda(Ayudas.cuadre, etiqueta: '¿Qué es el cuadre?')],
+            actions: <Widget>[BotonAyuda(Ayudas.cuadre, etiqueta: tr('¿Qué es el cuadre?'))],
           ),
           body: san == null
               ? Center(
                   child: sanesReales.cargado
-                      ? const Text('Ese san no está en tu lista.')
-                      : const CircularProgressIndicator(semanticsLabel: 'Cargando'),
+                      ? Text(tr('Ese san no está en tu lista.'))
+                      : CircularProgressIndicator(semanticsLabel: tr('Cargando')),
                 )
               : ListView(
                   padding: const EdgeInsets.only(bottom: 24),
@@ -156,21 +157,21 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                         child: ErrorConIcono(_error!),
                       ),
                     if (filas == null && _error == null)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
                       ),
                     if (_error != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: OutlinedButton(
                           onPressed: _leyendo ? null : _leer,
-                          child: const Text('Intentar otra vez'),
+                          child: Text(tr('Intentar otra vez')),
                         ),
                       ),
                     if (filas != null)
                       Grupo(hijos: <Widget>[
-                        if (filas.isEmpty) const Fila(titulo: 'Todavía no hay movimientos'),
+                        if (filas.isEmpty) Fila(titulo: tr('Todavía no hay movimientos')),
                         for (final FilaCuadreReal f in filas)
                           Fila(
                             titulo: f.nombre,
@@ -186,9 +187,9 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                         child: OutlinedButton(
                           onPressed: () {
                             final String nombre = nombreDeCuadreReal(san, DateTime.now());
-                            descargarConAviso(context, nombre, escribirXlsx(filasDelCuadreReal(filas, moneda: monedaDe(widget.sanId)), hoja: 'Cuadre'));
+                            descargarConAviso(context, nombre, escribirXlsx(filasDelCuadreReal(filas, moneda: monedaDe(widget.sanId)), hoja: tr('Cuadre')));
                           },
-                          child: const Text('Descargar este cuadre (Excel)'),
+                          child: Text(tr('Descargar este cuadre (Excel)')),
                         ),
                       ),
                   ],

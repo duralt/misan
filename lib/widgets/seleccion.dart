@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart' show anteriorCantidad, cantidadCorta, siguienteCantidad;
 
 import '../ayudas.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import 'ayuda.dart';
 import 'grupo.dart';
@@ -39,8 +40,8 @@ class PasoContador extends StatelessWidget {
     return BotonesContador(
       texto: cantidadCorta(valor, escala),
       escala: escala,
-      tooltipMenos: tooltipMenos ?? (escala == 2 ? 'Quitar medio número' : 'Menos'),
-      tooltipMas: tooltipMas ?? (escala == 2 ? 'Agregar medio número' : 'Más'),
+      tooltipMenos: tooltipMenos ?? (escala == 2 ? tr('Quitar medio número') : tr('Menos')),
+      tooltipMas: tooltipMas ?? (escala == 2 ? tr('Agregar medio número') : tr('Más')),
       alMenos: anteriorCantidad(valor, escala) >= minimo && valor > minimo
           ? () => alCambiar(anteriorCantidad(valor, escala))
           : null,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import 'grupo.dart';
 import 'plus.dart';
 
@@ -21,15 +22,15 @@ class GrupoPorDonde extends StatelessWidget {
   /// Se llama con la casilla y el valor que se quiere. Quien llama decide si hace falta Plus.
   final void Function(int, bool) alCambiar;
 
-  static const List<String> _titulos = <String>[
-    'Notificación en la app',
-    'Correo (a quien lo tenga)',
+  static List<String> get _titulos => <String>[
+    tr('Notificación en la app'),
+    tr('Correo (a quien lo tenga)'),
     'WhatsApp',
     'SMS',
   ];
-  static const List<String> _titulosParaTi = <String>[
-    'Notificación en el teléfono',
-    'Correo',
+  static List<String> get _titulosParaTi => <String>[
+    tr('Notificación en el teléfono'),
+    tr('Correo'),
     'WhatsApp',
     'SMS',
   ];
@@ -37,7 +38,7 @@ class GrupoPorDonde extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Grupo(
-      titulo: '¿Por dónde?',
+      titulo: tr('¿Por dónde?'),
       hijos: <Widget>[
         for (int i = 0; i < _titulos.length; i++)
           MergeSemantics(

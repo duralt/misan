@@ -1,4 +1,5 @@
 import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, Moneda, escribirDinero, monedaDe, sanPorId;
+import '../idioma.dart';
 import 'pagos_reales.dart';
 import 'sanes_reales.dart';
 
@@ -51,30 +52,30 @@ class Recibo {
   /// «3:05 p. m.».
   static String hora(DateTime d) {
     final int h12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
-    return '$h12:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'a. m.' : 'p. m.'}';
+    return '$h12:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? tr('a. m.') : tr('p. m.')}';
   }
 
   /// «Confirmado el 3 dic 2026 a las 3:05 p. m.» (sin fecha, solo «Confirmado»).
   String get lineaConfirmado => confirmado == null
-      ? 'Confirmado'
-      : 'Confirmado el ${dia(confirmado!)} a las ${hora(confirmado!)}';
+      ? tr('Confirmado')
+      : tr('Confirmado el {dia} a las {hora}', {'dia': dia(confirmado!), 'hora': hora(confirmado!)});
 
   /// La línea de la hoja: quién lo confirmó, o quién lo anotó.
   String get lineaDeQuien {
     if (anotadoPor != null && anotadoPor!.isNotEmpty) {
-      return confirmado == null ? 'Anotado por $anotadoPor' : 'Anotado por $anotadoPor el ${dia(confirmado!)}';
+      return confirmado == null ? tr('Anotado por {anotadoPor}', {'anotadoPor': anotadoPor}) : tr('Anotado por {anotadoPor} el {dia}', {'anotadoPor': anotadoPor, 'dia': dia(confirmado!)});
     }
-    return confirmado == null ? 'Confirmado' : '$lineaConfirmado por $quienCobro';
+    return confirmado == null ? tr('Confirmado') : tr('{lineaConfirmado} por {quienCobro}', {'lineaConfirmado': lineaConfirmado, 'quienCobro': quienCobro});
   }
 
-  String get linea => '$quienPago le pagó ${escribirDinero(monto, moneda)} a $quienCobro';
+  String get linea => tr('{quienPago} le pagó {escribirDinero} a {quienCobro}', {'quienPago': quienPago, 'escribirDinero': escribirDinero(monto, moneda), 'quienCobro': quienCobro});
 
   /// El texto que se manda: una línea por dato.
-  String get texto => 'Recibo MiSan N.º $numero\n'
-      'San: $san\n'
-      '$linea\n'
-      '$concepto\n'
-      '$lineaConfirmado';
+  String get texto => tr('Recibo MiSan N.º {numero}\n'
+      'San: {san}\n'
+      '{linea}\n'
+      '{concepto}\n'
+      '{lineaConfirmado}', {'numero': numero, 'san': san, 'linea': linea, 'concepto': concepto, 'lineaConfirmado': lineaConfirmado});
 }
 
 /// El recibo del pago [pagoId], o nulo si no es un pago confirmado (cuota o comisión) o quien mira no es
@@ -96,12 +97,12 @@ Recibo? reciboDe(String pagoId) {
   final DateTime? d = l.diaDeFecha(p.fechaId);
   String largo(DateTime x) {
     final String s = fechaLarga(x);
-    return '${s[0].toLowerCase()}${s.substring(1)} de ${x.year}';
+    return tr('{s}{s2} de {year}', {'s': s[0].toLowerCase(), 's2': s.substring(1), 'year': x.year});
   }
 
   final String concepto = p.tipo == 'ganancia'
-      ? (d == null ? 'Comisión del cobro' : 'Comisión del cobro del ${largo(d)}')
-      : (d == null ? 'Cuota' : 'Cuota del ${largo(d)}');
+      ? (d == null ? tr('Comisión del cobro') : tr('Comisión del cobro del {largo}', {'largo': largo(d)}))
+      : (d == null ? tr('Cuota') : tr('Cuota del {largo}', {'largo': largo(d)}));
   final String? anoto = l.nombreDeQuienAnoto(p);
   final String tel = sanesReales.telefonoDeFila(p.de);
   return Recibo(

@@ -6,6 +6,7 @@ import 'almacen/almacen_base.dart';
 import 'datos.dart';
 import 'datos.dart' as d show hoy;
 import 'excel.dart';
+import 'idioma.dart';
 import 'paises.dart' show leerCelular;
 import 'pantallas/invitar.dart' show contactosMuestra;
 
@@ -319,18 +320,18 @@ class SinTerminar {
         if (f == null) return null;
         return sanDeImportacion(<FilaImportada>[for (final Map<String, Object?> x in f) filaDeJson(x)],
             valor ?? 1000,
-            nombre: nombre.isEmpty ? 'San de Excel' : nombre, id: id);
+            nombre: nombre.isEmpty ? tr('San de Excel') : nombre, id: id);
     }
   }
 
-  String get titulo => nombre.trim().isEmpty ? 'San sin nombre' : nombre.trim();
+  String get titulo => nombre.trim().isEmpty ? tr('San sin nombre') : nombre.trim();
 
   /// Lo que falta: las razones de /armar o el paso de /nuevo.
   String get lineaFalta {
     final Armado? a = armado;
-    if (a == null) return paso >= 99 ? 'Falta revisar y crear el san' : 'Vas por la pregunta ${paso < 1 ? 1 : paso}';
+    if (a == null) return paso >= 99 ? tr('Falta revisar y crear el san') : tr('Vas por la pregunta {v1}', {'v1': paso < 1 ? 1 : paso});
     final List<String> r = a.razones;
-    if (r.isEmpty) return 'Listo para terminar';
+    if (r.isEmpty) return tr('Listo para terminar');
     return <String>[
       r.first,
       for (final String x in r.skip(1)) x[0].toLowerCase() + x.substring(1),
@@ -341,23 +342,23 @@ class SinTerminar {
   /// completo está en [lineaFalta] y en la pantalla del san.
   String get faltaCorto {
     final Armado? a = armado;
-    if (a == null) return paso >= 99 ? 'por crear' : 'pregunta ${paso < 1 ? 1 : paso}';
+    if (a == null) return paso >= 99 ? tr('por crear') : tr('pregunta {v1}', {'v1': paso < 1 ? 1 : paso});
     final int sd = a.sinDueno;
     if (sd > 0) {
       final bool uno = sd == a.escala || (a.escala == 2 && sd == 1);
       return '${uno ? tr('falta') : tr('faltan')} ${cantidadTexto(sd, a.escala)}';
     }
     final List<String> r = a.razones;
-    if (r.isEmpty) return 'listo para terminar';
+    if (r.isEmpty) return tr('listo para terminar');
     return r.first[0].toLowerCase() + r.first.substring(1);
   }
 
   /// «Lo tocaste hoy» / «ayer» / «hace 5 días» · «se borra el 4 ene».
   String lineaTocado(DateTime hoy) {
     final int d = diasSinTocar(hoy);
-    final String cuando = d <= 0 ? tr('hoy') : (d == 1 ? tr('ayer') : 'hace $d días');
+    final String cuando = d <= 0 ? tr('hoy') : (d == 1 ? tr('ayer') : tr('hace {d} días', {'d': d}));
     final DateTime borra = tocado.add(const Duration(days: diasDeVidaSinTerminar));
-    return 'Lo tocaste $cuando · se borra el ${diaMes(borra)}';
+    return tr('Lo tocaste {cuando} · se borra el {diaMes}', {'cuando': cuando, 'diaMes': diaMes(borra)});
   }
 
   int diasSinTocar(DateTime hoy) =>
@@ -416,14 +417,14 @@ class AvisoSinTerminar {
   final int dias;
 
   String get texto {
-    final String n = nombre.trim().isEmpty ? 'San sin nombre' : nombre.trim();
+    final String n = nombre.trim().isEmpty ? tr('San sin nombre') : nombre.trim();
     switch (dias) {
       case 23:
-        return 'Tu san sin terminar “$n” se borra en 7 días. Ábrelo para conservarlo.';
+        return tr('Tu san sin terminar “{n}” se borra en 7 días. Ábrelo para conservarlo.', {'n': n});
       case 29:
-        return 'Tu san sin terminar “$n” se borra mañana. Ábrelo para conservarlo.';
+        return tr('Tu san sin terminar “{n}” se borra mañana. Ábrelo para conservarlo.', {'n': n});
       default:
-        return 'Se borró “$n” porque llevaba 30 días sin terminar.';
+        return tr('Se borró “{n}” porque llevaba 30 días sin terminar.', {'n': n});
     }
   }
 }
@@ -681,8 +682,8 @@ class GestorSinTerminar extends ChangeNotifier {
 }
 
 /// Lo que se dice una vez cuando un san sin terminar guardado no se pudo abrir.
-const String textoSinTerminarDescartado =
-    'No pudimos abrir tu san sin terminar. Tendrás que empezarlo de nuevo.';
+String get textoSinTerminarDescartado =>
+    tr('No pudimos abrir tu san sin terminar. Tendrás que empezarlo de nuevo.');
 
 /// La lista de sanes sin terminar de la app.
 final GestorSinTerminar sinTerminar = GestorSinTerminar()..reiniciar();
@@ -690,7 +691,7 @@ final GestorSinTerminar sinTerminar = GestorSinTerminar()..reiniciar();
 /// Arma el san que sale de importar o de la foto y lo deja guardado como «sin terminar», con las
 /// filas, para poder volver a /armar al punto exacto.
 San sanSinTerminarDeImportacion(List<FilaImportada> filas, int valor, {String? nombre}) {
-  final String nombreFinal = nombre ?? 'San de Excel';
+  final String nombreFinal = nombre ?? tr('San de Excel');
   final San san = sanDeImportacion(filas, valor, nombre: nombreFinal);
   sinTerminar.guardar(SinTerminar(
     id: san.id,

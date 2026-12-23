@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../archivos/archivos.dart';
 import '../datos.dart';
 import '../excel.dart';
+import '../idioma.dart';
 import '../paises.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
@@ -83,7 +84,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
   }
 
   void _seguir() {
-    final San san = sanSinTerminarDeImportacion(_filas!, 1000, nombre: 'San de la foto');
+    final San san = sanSinTerminarDeImportacion(_filas!, 1000, nombre: tr('San de la foto'));
     Navigator.of(context).pushReplacementNamed('/armar', arguments: san);
   }
 
@@ -119,7 +120,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Semantics(
-        label: 'Lista de ejemplo, como se vería en papel',
+        label: tr('Lista de ejemplo, como se vería en papel'),
         child: ExcludeSemantics(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -175,7 +176,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
             (filas[i].unidades != null && !cantidadValida(filas[i].unidades!, 2)));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Leer una lista en foto'),
+        title: Text(tr('Leer una lista en foto')),
         leading: BotonVolver('/nuevo'),
       ),
       body: ListView(
@@ -184,28 +185,28 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
-              'Tómale una foto a tu lista en papel: nombre, números, fecha y teléfono. '
-              'MiSan la lee y tú la revisas antes de crear el san.',
+              tr('Tómale una foto a tu lista en papel: nombre, números, fecha y teléfono. '
+              'MiSan la lee y tú la revisas antes de crear el san.'),
               style: t.textTheme.bodyLarge,
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: FilledButton(onPressed: _elegir, child: const Text('Tomar o elegir foto')),
+            child: FilledButton(onPressed: _elegir, child: Text(tr('Tomar o elegir foto'))),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: DemoDePantalla(
               id: 'lista-foto',
-              titulo: 'Usar una lista de ejemplo',
-              detalle: 'Hace como si la foto tuviera una lista de ejemplo.',
+              titulo: tr('Usar una lista de ejemplo'),
+              detalle: tr('Hace como si la foto tuviera una lista de ejemplo.'),
               alTocar: _demo,
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
-              'Cuando esto esté listo, la foto se mandará a un servicio que lee imágenes y no se guardará.',
+              tr('Cuando esto esté listo, la foto se mandará a un servicio que lee imágenes y no se guardará.'),
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
@@ -214,20 +215,20 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Text(
-                  'En esta maqueta todavía no se leen fotos de verdad. Así se va a ver, con una lista de ejemplo:',
+                  tr('En esta maqueta todavía no se leen fotos de verdad. Así se va a ver, con una lista de ejemplo:'),
                   style: t.textTheme.bodyMedium,
                 ),
               ),
             _hoja(t),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: const NotaDemostracion('esta lista es un ejemplo.'),
+              child: NotaDemostracion(tr('esta lista es un ejemplo.')),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Semantics(
                 header: true,
-                child: Text('Esto fue lo que leí. Revísalo.', style: t.textTheme.titleMedium),
+                child: Text(tr('Esto fue lo que leí. Revísalo.'), style: t.textTheme.titleMedium),
               ),
             ),
             Grupo(
@@ -263,7 +264,7 @@ class _EstadoPantallaFoto extends State<PantallaFoto> {
               hijos: <Widget>[
                 Expanded(
                     child: FilledButton(
-                        onPressed: hayMarcas ? null : _seguir, child: const Text('Seguir'))),
+                        onPressed: hayMarcas ? null : _seguir, child: Text(tr('Seguir')))),
               ],
             ),
     );

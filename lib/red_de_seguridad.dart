@@ -2,6 +2,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 
+import 'idioma.dart';
 import 'tema.dart' show claveAvisos;
 import 'package:flutter/material.dart';
 
@@ -35,7 +36,7 @@ void _avisarFallo() {
   final ScaffoldMessengerState? m = claveAvisos.currentState;
   if (m == null) return;
   m.hideCurrentSnackBar();
-  m.showSnackBar(const SnackBar(content: Text('Algo salió mal. Inténtalo de nuevo.'), duration: Duration(seconds: 4)));
+  m.showSnackBar(SnackBar(content: Text(tr('Algo salió mal. Inténtalo de nuevo.')), duration: const Duration(seconds: 4)));
 }
 
 /// Para las pruebas.

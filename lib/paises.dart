@@ -8,6 +8,7 @@
 /// La lista de países está escrita aquí mismo (sin paquetes): `ISO|nombre|código|mínimo|máximo|áreas`.
 /// El largo es el del número nacional (sin el código ni el 0 de marcar dentro del país). Los países
 /// del plan de numeración de Norteamérica comparten el +1 y se distinguen por el prefijo de área.
+import 'idioma.dart';
 library;
 
 class Pais {
@@ -476,10 +477,10 @@ String? problemaDeCelular(String texto) {
   return textoFaltaElPais;
 }
 
-const String textoFaltaElPais = 'Falta el país de este celular.';
+String get textoFaltaElPais => tr('Falta el país de este celular.');
 
 /// El texto del error, uno solo para todos los países.
-String errorDeCelular(Pais pais) => 'Ese número no parece de ${pais.nombre}. Revísalo.';
+String errorDeCelular(Pais pais) => tr('Ese número no parece de {nombre}. Revísalo.', {'nombre': pais.nombre});
 
 /// Cómo se agrupan los dígitos nacionales de cada país (lo que sobra va en un último grupo).
 const Map<String, List<int>> _grupos = <String, List<int>>{

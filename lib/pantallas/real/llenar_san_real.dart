@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../archivos/archivos.dart';
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../paises.dart' show urlWhatsApp;
 import '../../real/acciones_reales.dart';
 import '../../real/mensajes.dart';
@@ -68,7 +69,7 @@ class _EstadoComoLlenar extends State<PantallaComoLlenar> {
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Volver',
+            tooltip: tr('Volver'),
             onPressed: () => _ir('/san/${widget.san.id}', null),
           ),
         ),
@@ -76,7 +77,7 @@ class _EstadoComoLlenar extends State<PantallaComoLlenar> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
-              Semantics(header: true, child: Text('¿Cómo vas a llenar tu san?', style: t.textTheme.titleLarge)),
+              Semantics(header: true, child: Text(tr('¿Cómo vas a llenar tu san?'), style: t.textTheme.titleLarge)),
               const SizedBox(height: 4),
               Text(widget.san.nombre, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 16),
@@ -86,17 +87,17 @@ class _EstadoComoLlenar extends State<PantallaComoLlenar> {
                 hijos: <Widget>[
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.invitacion),
-                    titulo: 'Enlace general del san',
+                    titulo: tr('Enlace general del san'),
                     tituloFuerte: true,
-                    subtitulo: 'Mandas un enlace y cada persona entra sola al san.',
+                    subtitulo: tr('Mandas un enlace y cada persona entra sola al san.'),
                     flecha: true,
                     alTocar: () => _ir('/invita-enlace', ArgumentosInvitaEnlace(widget.san)),
                   ),
                   Fila(
                     inicio: const CuadritoIcono(IconoMiSan.persona),
-                    titulo: 'Las llevo yo',
+                    titulo: tr('Las llevo yo'),
                     tituloFuerte: true,
-                    subtitulo: 'Escribes sus nombres y armas las fechas tú.',
+                    subtitulo: tr('Escribes sus nombres y armas las fechas tú.'),
                     flecha: true,
                     alTocar: () => _ir('/armar', widget.san),
                   ),
@@ -104,7 +105,7 @@ class _EstadoComoLlenar extends State<PantallaComoLlenar> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Puedes usar las dos formas: después también podrás invitar o agregar.',
+                tr('Puedes usar las dos formas: después también podrás invitar o agregar.'),
                 style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
             ],
@@ -180,7 +181,7 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Volver',
+          tooltip: tr('Volver'),
           onPressed: widget.args.desdeArmar ? () => cerrarUnaVez(context) : _irAlSan,
         ),
       ),
@@ -188,7 +189,7 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
-            Semantics(header: true, child: Text('Invita con el enlace', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('Invita con el enlace'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 4),
             Text(_san.nombre, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 20),
@@ -199,13 +200,13 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
                 alignment: Alignment.centerLeft,
                 child: FilledButton(
                   onPressed: _encendiendo ? null : _encender,
-                  child: const Text('Reintentar'),
+                  child: Text(tr('Reintentar')),
                 ),
               ),
             ] else if (!_listo)
-              const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(semanticsLabel: 'Cargando')))
+              Center(child: Padding(padding: const EdgeInsets.all(24), child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))))
             else ...<Widget>[
-              Text('El código del san', style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              Text(tr('El código del san'), style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 4),
               SelectableText(
                 codigoBonito(enlace),
@@ -217,30 +218,30 @@ class _EstadoInvitaConEnlace extends State<PantallaInvitaConEnlace> {
               const SizedBox(height: 16),
               FilledButton.icon(
                 icon: const Icon(Icons.chat_rounded),
-                label: const Text('Enviar por WhatsApp'),
+                label: Text(tr('Enviar por WhatsApp')),
                 onPressed: () => abrirEnlaceUnaVez(urlWhatsApp('', texto: mensajeEnlaceDelSan(_san, enlace))),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copiar el mensaje'),
+                label: Text(tr('Copiar el mensaje')),
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: mensajeEnlaceDelSan(_san, enlace)));
-                  avisar(context, 'Copiamos el mensaje con el enlace.');
+                  avisar(context, tr('Copiamos el mensaje con el enlace.'));
                 },
               ),
               const SizedBox(height: 8),
               SelectableText(enlace, style: t.textTheme.bodySmall),
               const SizedBox(height: 16),
               Text(
-                'Cada persona que entre con el enlace queda en el san. Te avisamos cuando alguien entre. Caben $cupo.',
+                tr('Cada persona que entre con el enlace queda en el san. Te avisamos cuando alguien entre. Caben {cupo}.', {'cupo': cupo}),
                 style: t.textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
               if (!_san.seRifa)
-                OutlinedButton(onPressed: _agregarYo, child: const Text('Agregar personas yo')),
+                OutlinedButton(onPressed: _agregarYo, child: Text(tr('Agregar personas yo'))),
               const SizedBox(height: 8),
-              TextButton(onPressed: _irAlSan, child: const Text('Ir al san')),
+              TextButton(onPressed: _irAlSan, child: Text(tr('Ir al san'))),
             ],
           ],
         ),

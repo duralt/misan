@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../idioma.dart';
 import '../../real/opiniones.dart';
 import '../../servidor/servidor.dart';
 import '../../version/version.dart';
@@ -70,9 +71,9 @@ class _EstadoHojaOpinion extends State<HojaOpinion> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Semantics(header: true, child: Text('¿Cómo te ha ido con MiSan?', style: t.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('¿Cómo te ha ido con MiSan?'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 4),
-            Text('Elige una nota de 1 a 5.', style: t.textTheme.bodyMedium),
+            Text(tr('Elige una nota de 1 a 5.'), style: t.textTheme.bodyMedium),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -92,24 +93,24 @@ class _EstadoHojaOpinion extends State<HojaOpinion> {
               enabled: !_enviando,
               maxLines: 3,
               maxLength: 1000,
-              decoration: const InputDecoration(labelText: '¿Quieres contarnos algo más? (opcional)'),
+              decoration: InputDecoration(labelText: tr('¿Quieres contarnos algo más? (opcional)')),
             ),
             if (_error != null) ErrorConIcono(_error!),
             const SizedBox(height: 8),
             FilledButton(
               onPressed: _enviando || _nota == null ? null : _enviar,
               child: _enviando
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
-                  : const Text('Enviar mi opinión'),
+                  ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: tr('Enviando')))
+                  : Text(tr('Enviar mi opinión')),
             ),
             if (_nota == null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('Elige una nota para poder enviar.', style: t.textTheme.bodySmall),
+                child: Text(tr('Elige una nota para poder enviar.'), style: t.textTheme.bodySmall),
               ),
             TextButton(
               onPressed: _enviando ? null : () => cerrarUnaVez(context, false),
-              child: const Text('Ahora no'),
+              child: Text(tr('Ahora no')),
             ),
           ],
         ),

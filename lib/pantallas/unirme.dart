@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/formatos.dart';
@@ -45,7 +46,7 @@ class _EstadoPantallaUnirme extends State<PantallaUnirme> {
         : (_limpio.startsWith('APRO') ? sanPrimasConAprobacion : sanPrimas);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Unirme con un código'),
+        title: Text(tr('Unirme con un código')),
         leading: BotonVolver('/sanes'),
       ),
       body: ListView(
@@ -54,7 +55,7 @@ class _EstadoPantallaUnirme extends State<PantallaUnirme> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
-              'Escribe el código que te mandó quien organiza el san, o pega el enlace completo.',
+              tr('Escribe el código que te mandó quien organiza el san, o pega el enlace completo.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -65,7 +66,7 @@ class _EstadoPantallaUnirme extends State<PantallaUnirme> {
               textCapitalization: TextCapitalization.characters,
               keyboardType: TextInputType.visiblePassword,
               inputFormatters: <TextInputFormatter>[FormatoCodigoInvitacion()],
-              decoration: campo('Código de invitación').copyWith(hintText: 'K7M2-QX9P'),
+              decoration: campo(tr('Código de invitación')).copyWith(hintText: 'K7M2-QX9P'),
               style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra, letterSpacing: 2),
               textInputAction: TextInputAction.done,
               onChanged: (String _) => setState(() {}),

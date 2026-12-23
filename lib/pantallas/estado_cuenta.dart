@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import 'solo_organiza.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
@@ -41,7 +42,7 @@ class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
   }
 
   void _generar(BuildContext context) =>
-      avisar(context, 'En la app real aquí se genera el PDF');
+      avisar(context, tr('En la app real aquí se genera el PDF'));
 
   /// Doble toque: acerca al doble donde se tocó; otro doble toque vuelve al tamaño de la hoja.
   void _dobleToque() {
@@ -62,7 +63,7 @@ class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Estado de cuenta'),
+        title: Text(tr('Estado de cuenta')),
         leading: BotonVolver('/perfil'),
       ),
       body: ListenableBuilder(
@@ -73,7 +74,7 @@ class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  'Pellizca o toca dos veces para acercar.',
+                  tr('Pellizca o toca dos veces para acercar.'),
                   style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
               ),
@@ -103,14 +104,14 @@ class _EstadoPantallaEstadoCuenta extends State<PantallaEstadoCuenta> {
           Expanded(
             child: FilledButton(
               onPressed: () => _generar(context),
-              child: const Text('Compartir PDF', textAlign: TextAlign.center),
+              child: Text(tr('Compartir PDF'), textAlign: TextAlign.center),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: OutlinedButton(
               onPressed: () => _generar(context),
-              child: const Text('Descargar', textAlign: TextAlign.center),
+              child: Text(tr('Descargar'), textAlign: TextAlign.center),
             ),
           ),
         ],
@@ -166,17 +167,17 @@ class _HojaA4 extends StatelessWidget {
     final bool esYo = miembro == yo;
     switch (q.estado) {
       case EstadoCuota.confirmado:
-        return q.conAtraso ? 'Confirmada, con atraso' : 'Confirmada';
+        return q.conAtraso ? tr('Confirmada, con atraso') : tr('Confirmada');
       case EstadoCuota.propia:
-        return esYo ? 'Tu turno' : 'Su turno';
+        return esYo ? tr('Tu turno') : tr('Su turno');
       case EstadoCuota.porConfirmar:
-        return 'Por confirmar';
+        return tr('Por confirmar');
       case EstadoCuota.pendiente:
-        return 'Pendiente';
+        return tr('Pendiente');
       case EstadoCuota.atrasado:
-        return 'Atrasada';
+        return tr('Atrasada');
       case EstadoCuota.noLlego:
-        return 'No llegó';
+        return tr('No llegó');
     }
   }
 
@@ -186,8 +187,8 @@ class _HojaA4 extends StatelessWidget {
     final CuentaCobro cuenta = miembro == yo ? estado.cuenta : miembro.cuenta;
     // Arranca con la primera cuota del san (la del primer turno).
     final String periodo = san.porNumeros
-        ? '27 nov – 3 dic 2026'
-        : '${san.turnos.first.fecha} – 3 dic 2026';
+        ? tr('27 nov – 3 dic 2026')
+        : tr('{fecha} – 3 dic 2026', {'fecha': san.turnos.first.fecha});
     final int cuotaM = san.porNumeros ? san.cuotaDe(miembro) : san.cuota;
     // Lo que de verdad recibe al cobrar: cada turno menos su cuota de esa fecha.
     int recibido = 0;
@@ -208,9 +209,9 @@ class _HojaA4 extends StatelessWidget {
       }
     }
     final String? lineaNumeros = san.porNumeros
-        ? '${cantidadTexto(san.numerosDe(miembro), san.escala)} · '
-            'pagas ${san.dinero(cuotaM)} por fecha · cobras ${san.dinero(san.cobroDe(miembro))}'
-            ' · recibe ${san.dinero(recibido)} (menos su cuota de esa fecha)'
+        ? tr('{cantidadTexto} · '
+            'pagas {dinero} por fecha · cobras {dinero2}'
+            ' · recibe {dinero3} (menos su cuota de esa fecha)', {'cantidadTexto': cantidadTexto(san.numerosDe(miembro), san.escala), 'dinero': san.dinero(cuotaM), 'dinero2': san.dinero(san.cobroDe(miembro)), 'dinero3': san.dinero(recibido)})
         : null;
     int pagado = 0;
     int pendiente = 0;
@@ -242,30 +243,30 @@ class _HojaA4 extends StatelessWidget {
             children: <Widget>[
               IconoMS(IconoMiSan.libreta, tam: 30, color: _k.secundario),
               const SizedBox(width: 10),
-              Text('MiSan · Estado de cuenta', style: estiloTitulo(24, color: _k.tinta)),
+              Text(tr('MiSan · Estado de cuenta'), style: estiloTitulo(24, color: _k.tinta)),
             ],
           ),
           const SizedBox(height: 6),
-          Text('Generado el ${fechaCorta(hoy)} 2026', style: _e(13, color: _k.tintaSuave)),
+          Text(tr('Generado el {fechaCorta} 2026', {'fechaCorta': fechaCorta(hoy)}), style: _e(13, color: _k.tintaSuave)),
           const SizedBox(height: 18),
           Divider(color: _k.tinta, height: 1, thickness: 1.5),
           const SizedBox(height: 16),
           _dato('San', san.nombre),
-          _dato('Participante', miembro.nombre),
-          _dato('Documento', cuenta.documentoEnmascarado),
-          _dato('Período', periodo),
-          if (lineaNumeros != null) _dato('Números', lineaNumeros),
+          _dato(tr('Participante'), miembro.nombre),
+          _dato(tr('Documento'), cuenta.documentoEnmascarado),
+          _dato(tr('Período'), periodo),
+          if (lineaNumeros != null) _dato(tr('Números'), lineaNumeros),
           const SizedBox(height: 14),
           Container(
             color: _k.superficie,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
             child: Row(
               children: <Widget>[
-                _celda(wFecha, 'Fecha', estilo: cab),
-                _celda(wCuota, 'Cuota', estilo: cab),
-                _celda(wMonto, 'Monto', estilo: cab),
-                _celda(wEstado, 'Estado', estilo: cab),
-                _celda(wConfirmo, 'Confirmó', estilo: cab),
+                _celda(wFecha, tr('Fecha'), estilo: cab),
+                _celda(wCuota, tr('Cuota'), estilo: cab),
+                _celda(wMonto, tr('Monto'), estilo: cab),
+                _celda(wEstado, tr('Estado'), estilo: cab),
+                _celda(wConfirmo, tr('Confirmó'), estilo: cab),
               ],
             ),
           ),
@@ -315,14 +316,14 @@ class _HojaA4 extends StatelessWidget {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      Expanded(child: Text('Pagado', style: _e(14, color: _k.tintaSuave))),
+                      Expanded(child: Text(tr('Pagado'), style: _e(14, color: _k.tintaSuave))),
                       Text(san.dinero(pagado), style: _e(15, peso: FontWeight.w600)),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Row(
                     children: <Widget>[
-                      Expanded(child: Text('Pendiente', style: _e(14, color: _k.tintaSuave))),
+                      Expanded(child: Text(tr('Pendiente'), style: _e(14, color: _k.tintaSuave))),
                       Text(san.dinero(pendiente), style: _e(15, peso: FontWeight.w600)),
                     ],
                   ),
@@ -331,7 +332,7 @@ class _HojaA4 extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         Expanded(
-                            child: Text('Comisión de quien organiza',
+                            child: Text(tr('Comisión de quien organiza'),
                                 style: _e(14, color: _k.tintaSuave))),
                         Text(san.dinero(gananciaDeOrganiza), style: _e(15, peso: FontWeight.w600)),
                       ],
@@ -346,7 +347,7 @@ class _HojaA4 extends StatelessWidget {
             children: <Widget>[
               IconoMS(IconoMiSan.verificado, tam: 22, color: _k.secundario),
               const SizedBox(width: 8),
-              Text('Código de verificación MS-7Q2K-9F4A',
+              Text(tr('Código de verificación MS-7Q2K-9F4A'),
                   style: _e(14, peso: FontWeight.w600)),
             ],
           ),
@@ -354,10 +355,10 @@ class _HojaA4 extends StatelessWidget {
           Divider(color: _k.borde, height: 1),
           const SizedBox(height: 10),
           Text(
-            'Cada pago confirmado lleva quién y cuándo lo confirmó. Esta libreta no se borra.',
+            tr('Cada pago confirmado lleva quién y cuándo lo confirmó. Esta libreta no se borra.'),
             style: _e(12, color: _k.tintaSuave),
           ),
-          Text('Página 1 de 1', style: _e(12, color: _k.tintaSuave)),
+          Text(tr('Página 1 de 1'), style: _e(12, color: _k.tintaSuave)),
         ],
       ),
     );

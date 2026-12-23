@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
+
 /// Lo que se ve al abrir un san con un id que ya no existe.
 class PantallaSanNoExiste extends StatelessWidget {
   const PantallaSanNoExiste({super.key});
@@ -15,7 +17,7 @@ class PantallaSanNoExiste extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text('Ese san ya no existe.', textAlign: TextAlign.center, style: t.textTheme.titleMedium),
+              Text(tr('Ese san ya no existe.'), textAlign: TextAlign.center, style: t.textTheme.titleMedium),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () {
@@ -26,7 +28,7 @@ class PantallaSanNoExiste extends StatelessWidget {
                     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
                   }
                 },
-                child: const Text('Volver'),
+                child: Text(tr('Volver')),
               ),
             ],
           ),
@@ -53,7 +55,7 @@ class PantallaSoloOrganiza extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                'Esto lo hace quien organiza este san.',
+                tr('Esto lo hace quien organiza este san.'),
                 textAlign: TextAlign.center,
                 style: t.textTheme.titleMedium,
               ),
@@ -67,7 +69,7 @@ class PantallaSoloOrganiza extends StatelessWidget {
                     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
                   }
                 },
-                child: const Text('Volver'),
+                child: Text(tr('Volver')),
               ),
             ],
           ),

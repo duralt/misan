@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../servidor/modo.dart';
@@ -91,9 +92,9 @@ class CuentasDeMisNumeros extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          linea('Pagas cada $periodo', moneda.escribe(paga)),
+          linea(tr('Pagas cada {periodo}', {'periodo': periodo}), moneda.escribe(paga)),
           Divider(height: 1, thickness: 1, color: k.borde),
-          linea('Cobras una vez', moneda.escribe(paga * fechas)),
+          linea(tr('Cobras una vez'), moneda.escribe(paga * fechas)),
         ],
       ),
     );
@@ -112,8 +113,8 @@ class FilaTuLlevas extends StatelessWidget {
     final TextTheme tt = Theme.of(context).textTheme;
     final int mios = san.numerosDe(yo);
     final int paga = san.cuotaDeUnidades(mios);
-    final String pagas = 'Pagas ${san.dinero(paga)} cada ${_periodo(san)}';
-    final String cobras = 'cobras ${san.dinero(paga * _fechasDe(san))}';
+    final String pagas = tr('Pagas {dinero} cada {periodo}', {'dinero': san.dinero(paga), 'periodo': _periodo(san)});
+    final String cobras = tr('cobras {dinero}', {'dinero': san.dinero(paga * _fechasDe(san))});
     // Si no cabe en un renglón, solo se parte después del «·» (espacios de no separación): la cifra nunca queda sola.
     String junto(String t) => t.replaceAll(' ', '\u00A0');
     return Padding(
@@ -125,7 +126,7 @@ class FilaTuLlevas extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('Tú llevas ${cantidadTexto(mios, san.escala)}',
+                  Text(tr('Tú llevas {cantidadTexto}', {'cantidadTexto': cantidadTexto(mios, san.escala)}),
                       style: TextStyle(
                           fontFamily: familiaLetra, fontSize: 15.5, height: 1.3, fontWeight: FontWeight.w700, color: k.tinta)),
                   const SizedBox(height: 2),
@@ -137,7 +138,7 @@ class FilaTuLlevas extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          TextButton(onPressed: () => hojaMisNumeros(context, san), child: const Text('Cambiar')),
+          TextButton(onPressed: () => hojaMisNumeros(context, san), child: Text(tr('Cambiar'))),
         ],
       ),
     );
@@ -178,7 +179,7 @@ Future<void> hojaMisNumeros(BuildContext context, San san) async {
     useSafeArea: true,
     builder: (BuildContext h) => _HojaMisNumeros(san: san),
   );
-  if (quedo != null && context.mounted) avisar(context, 'Listo: ahora llevas ${cantidadTexto(quedo, san.escala)}.');
+  if (quedo != null && context.mounted) avisar(context, tr('Listo: ahora llevas {cantidadTexto}.', {'cantidadTexto': cantidadTexto(quedo, san.escala)}));
 }
 
 class _HojaMisNumeros extends StatefulWidget {
@@ -236,7 +237,7 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
       if (!mounted) return;
       setState(() {
         _guardando = false;
-        _error = 'No pudimos guardar. Revisa tu conexión e inténtalo de nuevo.';
+        _error = tr('No pudimos guardar. Revisa tu conexión e inténtalo de nuevo.');
       });
     }
   }
@@ -249,7 +250,7 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
     final int menos = anteriorCantidad(_unidades, escala);
     final int mas = siguienteCantidad(_unidades, escala);
     final String libres = _libres == 0
-        ? 'no quedan libres'
+        ? tr('no quedan libres')
         : '${_libres <= escala ? tr('queda') : tr('quedan')} ${cantidadSola(_libres, escala)} '
             '${_libres <= escala ? tr('libre') : tr('libres')}';
 
@@ -259,18 +260,18 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Semantics(header: true, child: Text('¿Cuántos números llevas tú?', style: t.textTheme.titleLarge)),
+          Semantics(header: true, child: Text(tr('¿Cuántos números llevas tú?'), style: t.textTheme.titleLarge)),
           const SizedBox(height: 4),
-          Text('Puedes cambiarlo mientras no se haya hecho la rifa.',
+          Text(tr('Puedes cambiarlo mientras no se haya hecho la rifa.'),
               style: t.textTheme.bodyMedium!.copyWith(color: k.tintaSuave)),
           const SizedBox(height: 16),
           CajaTuLlevas(
             child: BotonesContador(
               texto: cantidadCorta(_unidades, escala),
               escala: escala,
-              unidad: _unidades <= escala ? 'número' : 'números',
-              tooltipMenos: 'Uno menos',
-              tooltipMas: 'Uno más',
+              unidad: _unidades <= escala ? tr('número') : tr('números'),
+              tooltipMenos: tr('Uno menos'),
+              tooltipMas: tr('Uno más'),
               alMenos: _unidades > _minimo && menos >= _minimo ? () => setState(() => _unidades = menos) : null,
               alMas: mas <= _maximo ? () => setState(() => _unidades = mas) : null,
             ),
@@ -285,7 +286,7 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
             fechas: _fechasDe(_san),
           ),
           const SizedBox(height: 10),
-          Text('Máximo ${cantidadSola(_tope, escala)} por persona · $libres.',
+          Text(tr('Máximo {cantidadSola} por persona · {libres}.', {'cantidadSola': cantidadSola(_tope, escala), 'libres': libres}),
               style: t.textTheme.bodySmall!.copyWith(color: k.tintaSuave)),
           if (_error != null) ...<Widget>[const SizedBox(height: 8), ErrorConIcono(_error!)],
           const SizedBox(height: 16),
@@ -294,13 +295,13 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: _guardando ? null : () => cerrarUnaVez(context),
-                  child: const Text('Cancelar'),
+                  child: Text(tr('Cancelar')),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 flex: 2,
-                child: FilledButton(onPressed: _guardando ? null : _guardar, child: const Text('Guardar')),
+                child: FilledButton(onPressed: _guardando ? null : _guardar, child: Text(tr('Guardar'))),
               ),
             ],
           ),

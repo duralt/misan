@@ -4,6 +4,7 @@ import 'dart:ui' show FontFeature, lerpDouble;
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../real/pagos_reales.dart' show CuotaReal, LibroReal;
 import '../real/sanes_reales.dart' show sanesReales;
 import '../servidor/modo.dart' show modoReal;
@@ -34,10 +35,10 @@ enum EstadoPuesto {
 }
 
 /// Las palabras de la leyenda, las mismas en todas partes.
-const String leyendaYaCobro = 'Ya cobró';
-const String leyendaDebe = 'Debe';
-const String leyendaProxima = 'Próxima';
-const String leyendaTu = 'Tú';
+String get leyendaYaCobro => tr('Ya cobró');
+String get leyendaDebe => tr('Debe');
+String get leyendaProxima => tr('Próxima');
+String get leyendaTu => tr('Tú');
 
 /// Un puesto de la ronda: su número (desde 1), cómo va, si cobro yo, quiénes deben de esa fecha («Tú» si soy yo) y
 /// quién cobra.
@@ -176,9 +177,9 @@ List<PuestoRonda> puestosDeTurnos(San san) {
 /// F15/F16: quién debe de una fecha que ya cobró: «Ana M. debe», «Tú debes», «Ana M. y Luis P. deben», «3 deben».
 String textoDeben(List<String> deben) {
   if (deben.isEmpty) return '';
-  if (deben.length == 1) return deben.first == leyendaTu ? 'Tú debes' : '${deben.first} debe';
-  if (deben.length == 2) return '${deben[0]} y ${deben[1]} deben';
-  return '${deben.length} deben';
+  if (deben.length == 1) return deben.first == leyendaTu ? tr('Tú debes') : tr('{deben} debe', {'deben': deben.first});
+  if (deben.length == 2) return tr('{deben} y {deben2} deben', {'deben': deben[0], 'deben2': deben[1]});
+  return tr('{deben} deben', {'deben': deben.length});
 }
 
 /// Lo que dice un puesto en palabras (la tarjeta de la fecha en Cobros): «Próxima», «Ya cobró» o «Ya cobró · Ana M.
@@ -203,14 +204,14 @@ String descripcionDeRonda(List<PuestoRonda> puestos, {bool porFechas = true}) {
   }
   final List<int> mios = <int>[for (final PuestoRonda p in puestos) if (p.mio) p.numero];
   if (!porFechas) {
-    return 'Ronda: $cobraron ya recibieron'
-        '${prox == null ? '' : ', próximo turno ${prox.numero}${prox.fechaTexto.isEmpty ? '' : ' el ${prox.fechaTexto}'}'}'
-        '${mios.isEmpty ? '' : ', tu turno es el ${mios.first}'}';
+    return tr('Ronda: {cobraron} ya recibieron'
+        '{v1}'
+        '{v2}', {'cobraron': cobraron, 'v1': prox == null ? '' : tr(', próximo turno {numero}{v1}', {'numero': prox.numero, 'v1': prox.fechaTexto.isEmpty ? '' : tr(' el {fechaTexto}', {'fechaTexto': prox.fechaTexto})}), 'v2': mios.isEmpty ? '' : tr(', tu turno es el {mios}', {'mios': mios.first})});
   }
-  return 'Ronda: ${cobraron == 1 ? '1 fecha ya cobrada' : '$cobraron fechas ya cobradas'}'
-      '${conDeuda == 0 ? '' : ' (${conDeuda == 1 ? '1 con deuda' : '$conDeuda con deuda'})'}'
-      '${prox == null ? '' : ', próxima fecha ${prox.numero} el ${prox.fechaTexto}'}'
-      '${mios.isEmpty ? '' : ', cobras en ${mios.length == 1 ? 'la fecha' : 'las fechas'} ${mios.join(', ')}'}';
+  return tr('Ronda: {v1}'
+      '{v2}'
+      '{v3}'
+      '{v4}', {'v1': cobraron == 1 ? tr('1 fecha ya cobrada') : tr('{cobraron} fechas ya cobradas', {'cobraron': cobraron}), 'v2': conDeuda == 0 ? '' : ' (${conDeuda == 1 ? tr('1 con deuda') : tr('{conDeuda} con deuda', {'conDeuda': conDeuda})})', 'v3': prox == null ? '' : tr(', próxima fecha {numero} el {fechaTexto}', {'numero': prox.numero, 'fechaTexto': prox.fechaTexto}), 'v4': mios.isEmpty ? '' : tr(', cobras en {v1} {mios}', {'v1': mios.length == 1 ? tr('la fecha') : tr('las fechas'), 'mios': mios.join(', ')})});
 }
 
 /// Los colores de un puesto según su estado: relleno, borde, grosor del borde y la cifra.
@@ -541,7 +542,7 @@ class _EstadoRonda extends State<Ronda> with SingleTickerProviderStateMixin {
 /// H4: «Tus turnos: 2 y 4 (17 ene y 17 mar).» ([posiciones] desde 1); nulo si una fecha no se conoce.
 String? textoTusTurnos(List<int> posiciones, List<DateTime> fechas) {
   if (posiciones.length < 2 || posiciones.any((int p) => p < 1 || p > fechas.length)) return null;
-  String unir(List<String> l) => '${l.sublist(0, l.length - 1).join(', ')} y ${l.last}';
-  return 'Tus turnos: ${unir(<String>[for (final int p in posiciones) '$p'])} '
-      '(${unir(<String>[for (final int p in posiciones) diaMes(fechas[p - 1])])}).';
+  String unir(List<String> l) => tr('{l} y {l2}', {'l': l.sublist(0, l.length - 1).join(', '), 'l2': l.last});
+  return tr('Tus turnos: {unir} '
+      '({unir2}).', {'unir': unir(<String>[for (final int p in posiciones) '$p']), 'unir2': unir(<String>[for (final int p in posiciones) diaMes(fechas[p - 1])])});
 }

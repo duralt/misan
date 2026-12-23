@@ -2,13 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
+
 /// Tabla de ejemplo, de solo lectura, de la lista que se sube o se pega (0.41.1, propuesta D): las cuatro columnas
 /// que lee MiSan y tres personas inventadas. Va a su ancho natural y se achica si no cabe (teléfonos de 320). Los
 /// nombres de ejemplo no salen en la semántica: el lector de pantalla dice solo las columnas.
 class MuestraDeLista extends StatelessWidget {
   const MuestraDeLista({super.key});
 
-  static const List<String> encabezados = <String>['Nombre', 'Números', 'Teléfono', 'Fecha de cobro'];
+  static List<String> get encabezados => <String>[tr('Nombre'), tr('Números'), tr('Teléfono'), tr('Fecha de cobro')];
   // idiomas: fuera
   static const List<List<String>> filas = <List<String>>[
     <String>['Ana Méndez', '1', '809-555-0101', '15 ene'],
@@ -64,11 +66,11 @@ class MuestraDeLista extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Una fila por persona, con estas columnas',
+        Text(tr('Una fila por persona, con estas columnas'),
             style: t.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500, color: c.onSurfaceVariant)),
         const SizedBox(height: 8),
         Semantics(
-          label: 'Ejemplo de lista: columnas Nombre, Números, Teléfono y Fecha de cobro',
+          label: tr('Ejemplo de lista: columnas Nombre, Números, Teléfono y Fecha de cobro'),
           child: ExcludeSemantics(
             child: MediaQuery(
               data: mq.copyWith(textScaler: TextScaler.linear(escala)),

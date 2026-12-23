@@ -9,6 +9,7 @@ import '../calculadora.dart';
 import '../excel.dart'
     show DatosExcel, FilaImportada, fechasAMedida, modeloXlsx, nombreDePlantilla, plantillaXlsx, porFechaDeFilas,
         sanDeImportacion, tamanoDeFecha;
+import '../idioma.dart';
 import 'importar.dart' show argumentoMigrar, verFechasAMedida;
 import 'real/tu_llevas_real.dart' show CajaTuLlevas, CuentasDeMisNumeros, periodoDeCobro;
 import '../datos.dart';
@@ -47,7 +48,7 @@ class EtiquetaNuevo extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(8)),
-      child: Text('NUEVO',
+      child: Text(tr('NUEVO'),
           style: Theme.of(context)
               .textTheme
               .labelSmall!
@@ -303,11 +304,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// lo creó (y no se crea dos veces).
   Set<String>? _sanesAntes;
 
-  static const String _noCreo = 'No pudimos crear el san. Revisa tu conexión e inténtalo de nuevo.';
+  static String get _noCreo => tr('No pudimos crear el san. Revisa tu conexión e inténtalo de nuevo.');
 
   /// 0.34.0: lo que se dice si el servidor todavía no conoce las fechas a la medida (no se crea nada).
-  static const String textoSinAMedida =
-      'Todavía no se pueden crear sanes con fechas a la medida. Actualiza en unos minutos.';
+  static String get textoSinAMedida =>
+      tr('Todavía no se pueden crear sanes con fechas a la medida. Actualiza en unos minutos.');
 
   /// El servidor viejo rechaza `frecuencia: 'a_medida'` como dato malo (o la función no lo acepta).
   static bool _noConoceAMedida(ErrorDeServidor e) =>
@@ -358,7 +359,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       // El san ya existe: nunca se queda el botón apagado. Se abre con lo que haya.
       if (mounted) {
         nav.pushReplacementNamed('/san/$id');
-        avisar(context, 'Creamos tu san. Revisa su gente desde aquí.');
+        avisar(context, tr('Creamos tu san. Revisa su gente desde aquí.'));
       }
     }
   }
@@ -367,7 +368,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   String? _faltaParaCerrar(Armado a, bool sorteo) {
     if (a.sinDueno > 0) {
       final int n = a.sinDueno;
-      return 'Faltan ${cantidadTexto(n, a.escala)} por repartir entre las personas.';
+      return tr('Faltan {cantidadTexto} por repartir entre las personas.', {'cantidadTexto': cantidadTexto(n, a.escala)});
     }
     final List<String> r = <String>[
       for (final (TipoRazon tipo, String x) in a.razonesConTipo)
@@ -376,7 +377,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (r.isEmpty) return null;
     final int sin = a.personasSinFecha;
     if (!sorteo && sin > 0) {
-      return 'Faltan $sin ${sin == 1 ? 'persona' : 'personas'} por colocar en una fecha.';
+      return tr('Faltan {sin} {v1} por colocar en una fecha.', {'sin': sin, 'v1': sin == 1 ? tr('persona') : tr('personas')});
     }
     return '${r.first}.';
   }
@@ -422,25 +423,25 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             nav.pushReplacementNamed('/san/$id');
             if (porInvitar.isNotEmpty) {
               nav.pushNamed('/invitaciones/$id');
-              avisar(context, 'Tu san quedó creado con ${a.personas.length} personas. Mándale a cada una su invitación.');
+              avisar(context, tr('Tu san quedó creado con {personas} personas. Mándale a cada una su invitación.', {'personas': a.personas.length}));
             } else {
-              avisar(context, 'Tu san quedó creado con ${a.personas.length} personas.');
+              avisar(context, tr('Tu san quedó creado con {personas} personas.', {'personas': a.personas.length}));
             }
             return;
           } on ErrorDeServidor catch (e) {
-            sanesReales.franjaArmar[id] = '${e.mensaje} Resuélvelo y toca “Listo: enviar las invitaciones”.';
+            sanesReales.franjaArmar[id] = tr('{mensaje} Resuélvelo y toca “Listo: enviar las invitaciones”.', {'mensaje': e.mensaje});
           }
         } else if (avisos.isNotEmpty) {
-          sanesReales.franjaArmar[id] = '$falta Revísalo y toca “Listo: enviar las invitaciones”.';
+          sanesReales.franjaArmar[id] = tr('{falta} Revísalo y toca “Listo: enviar las invitaciones”.', {'falta': falta});
         } else {
-          sanesReales.franjaArmar[id] = '$falta Resuélvelo y toca “Listo: enviar las invitaciones”.';
+          sanesReales.franjaArmar[id] = tr('{falta} Resuélvelo y toca “Listo: enviar las invitaciones”.', {'falta': falta});
         }
         nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
         return;
       }
       // No se pudo poner la gente de la lista: se dice, y se abre Armar vacío (nunca «Invita con el enlace»).
       sanesReales.franjaArmar[id] =
-          'Creamos el san, pero no pudimos poner a la gente de tu lista. Agrégala desde aquí y toca “Listo: enviar las invitaciones”.';
+          tr('Creamos el san, pero no pudimos poner a la gente de tu lista. Agrégala desde aquí y toca “Listo: enviar las invitaciones”.');
       nav.pushReplacementNamed('/armar', arguments: sanPorId(id));
       return;
     }
@@ -878,8 +879,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         _porNumeros ? _valorNumero * _cantidad * _porFecha : _cuotaValor * _participantes;
     final int cada = entrega * _gananciaPct ~/ 100;
     final int fechas = _cantidad < 1 ? 1 : _cantidad;
-    return 'De cada entrega de ${_moneda.escribe(entrega)} se descuentan ${_moneda.escribe(cada)}. '
-        'En todo el san, tu comisión es ${_moneda.escribe(cada * (fechas - 1))}.';
+    return tr('De cada entrega de {dinero} se descuentan {dinero2}. '
+        'En todo el san, tu comisión es {dinero3}.', {'dinero': _moneda.escribe(entrega), 'dinero2': _moneda.escribe(cada), 'dinero3': _moneda.escribe(cada * (fechas - 1))});
   }
 
   int get _valorNumero => int.tryParse(_valor.text.trim()) ?? 0;
@@ -974,8 +975,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       _primeroPuesto = false;
       if (v && _extras.isEmpty) {
         // Ejemplo: diciembre con la regalía y el bono.
-        _extras.add(_ExtraEditable(5, 'Regalía'));
-        _extras.add(_ExtraEditable(18, 'Bono'));
+        _extras.add(_ExtraEditable(5, tr('Regalía')));
+        _extras.add(_ExtraEditable(18, tr('Bono')));
       }
     });
   }
@@ -998,7 +999,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   String? get _errorTopePersonas {
     if (!modoReal || !_porNumeros || !_cuentas.cuadra || _topePers.text.trim().isEmpty) return null;
     final int? v = _topePersonas;
-    if (v == null || v < 2 || v > _maxPersonas) return 'El tope de personas va de 2 a $_maxPersonas';
+    if (v == null || v < 2 || v > _maxPersonas) return tr('El tope de personas va de 2 a {maxPersonas}', {'maxPersonas': _maxPersonas});
     return null;
   }
 
@@ -1162,7 +1163,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final bool podia = Navigator.of(context).canPop();
       final bool guardado = sinTerminar.de('nuevo-$_codigo') != null;
       volver(context, '/inicio');
-      if (!podia && guardado) avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
+      if (!podia && guardado) avisar(context, tr('Quedó guardado. Lo sigues cuando quieras.'));
       return;
     }
     setState(() {
@@ -1226,21 +1227,21 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             children: <Widget>[
               SizedBox(
                 width: 96,
-                child: _dropdownDia('Día', e.dia, (int v) => _cambiarCalendario(() => e.dia = v)),
+                child: _dropdownDia(tr('Día'), e.dia, (int v) => _cambiarCalendario(() => e.dia = v)),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   controller: e.nombre,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: campo('Nombre (opcional)'),
+                  decoration: campo(tr('Nombre (opcional)')),
                   onChanged: (String _) => setState(() {}),
                 ),
               ),
               if (_extras.length > 1)
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
-                  tooltip: 'Quitar este día extra',
+                  tooltip: tr('Quitar este día extra'),
                   onPressed: () => _cambiarCalendario(() {
                     _extras.removeAt(i).nombre.dispose();
                   }),
@@ -1252,7 +1253,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              for (final String sugerencia in const <String>['Regalía', 'Bono', 'Doble sueldo'])
+              for (final String sugerencia in <String>[tr('Regalía'), tr('Bono'), tr('Doble sueldo')])
                 ActionChip(
                   label: Text(sugerencia),
                   onPressed: () => setState(() => e.nombre.text = sugerencia),
@@ -1333,28 +1334,28 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       });
 
   String get _frecuenciaTexto => switch (_frecuencia) {
-        Frecuencia.semanal => 'Semanal',
-        Frecuencia.quincenal => 'Quincenal',
-        Frecuencia.mensual => 'Mensual',
+        Frecuencia.semanal => tr('Semanal'),
+        Frecuencia.quincenal => tr('Quincenal'),
+        Frecuencia.mensual => tr('Mensual'),
       };
 
   /// «Quincenal · 15 y 30», «Semanal · vie», «Mensual · día 30».
   String get _cadaCuantoTexto => switch (_frecuencia) {
-        Frecuencia.semanal => 'Semanal · ${tr(_diasCorto[_diaSemana - 1])}',
-        Frecuencia.quincenal => 'Quincenal · ${_dias[0]} y ${_dias[1]}',
-        Frecuencia.mensual => 'Mensual · día $_diaMes',
+        Frecuencia.semanal => tr('Semanal · {tr}', {'tr': tr(_diasCorto[_diaSemana - 1])}),
+        Frecuencia.quincenal => tr('Quincenal · {dias} y {dias2}', {'dias': _dias[0], 'dias2': _dias[1]}),
+        Frecuencia.mensual => tr('Mensual · día {diaMes}', {'diaMes': _diaMes}),
       };
 
   /// El total del san en una línea (lo que cobra cada turno).
   String get _lineaCuentas {
     final DateTime ultimo = _fechasSan.last;
-    final String termina = 'termina el ${fechaCorta(ultimo)} ${ultimo.year}';
+    final String termina = tr('termina el {fechaCorta} {year}', {'fechaCorta': fechaCorta(ultimo), 'year': ultimo.year});
     if (_porNumeros) {
       final CuentasPorNumeros cu = _cuentas;
       return cu.cuadra ? fraseDeCuentas(cu) : '';
     }
     final int entrega = _cuotaValor * _participantes;
-    return entrega > 0 ? 'Cada turno recibe ${_moneda.escribe(entrega)} · $termina' : 'El san $termina';
+    return entrega > 0 ? tr('Cada turno recibe {dinero} · {termina}', {'dinero': _moneda.escribe(entrega), 'termina': termina}) : tr('El san {termina}', {'termina': termina});
   }
 
   // ---------- Qué validar en cada pregunta ----------
@@ -1367,22 +1368,22 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     switch (q) {
       case _Q.cuantas:
         if (_porNumeros) {
-          return _numeros >= 2 && _numeros <= numerosMaximos ? null : 'De 2 a $numerosMaximos números.';
+          return _numeros >= 2 && _numeros <= numerosMaximos ? null : tr('De 2 a {numerosMaximos} números.', {'numerosMaximos': numerosMaximos});
         }
         return _participantes >= _minPersonas && _participantes <= numerosMaximos
             ? null
-            : 'De $_minPersonas a $numerosMaximos personas.';
+            : tr('De {minPersonas} a {numerosMaximos} personas.', {'minPersonas': _minPersonas, 'numerosMaximos': numerosMaximos});
       case _Q.porFecha:
         if (_kFecha < 1 || _numeros % _kFecha != 0) {
-          return _kFecha < 1 ? 'Escribe cuántos números cobran en cada fecha.' : _noPareja;
+          return _kFecha < 1 ? tr('Escribe cuántos números cobran en cada fecha.') : _noPareja;
         }
-        if (_numeros ~/ _kFecha < 2) return 'Tiene que haber al menos 2 fechas: baja los números de cada fecha.';
+        if (_numeros ~/ _kFecha < 2) return tr('Tiene que haber al menos 2 fechas: baja los números de cada fecha.');
         if (_cupoGrande) {
-          return 'Un san puede tener de 2 a $numerosMaximos números. Baja las fechas o lo que se reparte en cada una.';
+          return tr('Un san puede tener de 2 a {numerosMaximos} números. Baja las fechas o lo que se reparte en cada una.', {'numerosMaximos': numerosMaximos});
         }
         return _cuentas.error;
       case _Q.cuota:
-        if (_porNumeros && _medios && _valorNumero.isOdd) return 'Con medio número, lo que paga cada número tiene que ser par.';
+        if (_porNumeros && _medios && _valorNumero.isOdd) return tr('Con medio número, lo que paga cada número tiene que ser par.');
         return null;
       default:
         return null;
@@ -1414,8 +1415,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       for (int d = 1; d <= _numeros ~/ 2; d++)
         if (_numeros % d == 0) d,
     ];
-    final String sug = prueba.isEmpty ? '' : ' Prueba con ${prueba.take(5).map((int d) => '$d').join(', ')}.';
-    return '$_numeros números no se reparten parejo de $_kFecha en $_kFecha.$sug';
+    final String sug = prueba.isEmpty ? '' : tr(' Prueba con {prueba}.', {'prueba': prueba.take(5).map((int d) => '$d').join(', ')});
+    return tr('{numeros} números no se reparten parejo de {kFecha} en {kFecha}.{sug}', {'numeros': _numeros, 'kFecha': _kFecha, 'sug': sug});
   }
 
   bool _okDe(_Q q) {
@@ -1445,14 +1446,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (_okDe(q)) return null;
     switch (q) {
       case _Q.nombre:
-        return 'Falta el nombre del san.';
+        return tr('Falta el nombre del san.');
       case _Q.cuota:
-        return _errorDe(q) ?? (_porNumeros ? 'Falta lo que paga cada número.' : 'Falta la cuota.');
+        return _errorDe(q) ?? (_porNumeros ? tr('Falta lo que paga cada número.') : tr('Falta la cuota.'));
       case _Q.frecuencia:
-        return _dias.isEmpty ? 'Falta elegir los días de cobro.' : 'Revisa los días de cobro.';
+        return _dias.isEmpty ? tr('Falta elegir los días de cobro.') : tr('Revisa los días de cobro.');
       case _Q.primero:
-        if (_diasOk && !_primeroListo) return 'Elige la fecha de la primera entrega.';
-        return _dias.isEmpty ? 'Falta elegir los días de cobro.' : 'Revisa los días de cobro.';
+        if (_diasOk && !_primeroListo) return tr('Elige la fecha de la primera entrega.');
+        return _dias.isEmpty ? tr('Falta elegir los días de cobro.') : tr('Revisa los días de cobro.');
       default:
         return _errorDe(q);
     }
@@ -1462,18 +1463,18 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Por qué «Crear san» está apagado (nulo si se puede): siempre se dice, junto al botón.
   String? get _razonDeCrear {
     if (_puedeCrear) return null;
-    if (_listaPerdida) return 'Se perdió tu lista: súbela otra vez.';
+    if (_listaPerdida) return tr('Se perdió tu lista: súbela otra vez.');
     if (_filaSinLugar != null) return _filaSinLugar;
     if (_porNumeros && _fechasPorNumeros < 2 && _paso1Ok && _diasOk) {
-      return 'Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.';
+      return tr('Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.');
     }
     final _Q falta = _primeraSinVer();
-    if (falta != _Q.resumen && _errorDe(falta) == null) return 'Falta responder una pregunta: vuelve con la flecha y termina las preguntas.';
-    if (_nombre.text.trim().isEmpty) return 'Falta el nombre del san.';
-    if (!_diasOk) return 'Revisa los días de pago.';
-    if (!_primeroListo) return 'Elige la fecha de la primera entrega.';
-    if (_errorDe(_Q.cuota) != null) return 'Corrige la cuota para poder crear el san.';
-    return _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? 'Revisa lo que falta antes de crear el san.';
+    if (falta != _Q.resumen && _errorDe(falta) == null) return tr('Falta responder una pregunta: vuelve con la flecha y termina las preguntas.');
+    if (_nombre.text.trim().isEmpty) return tr('Falta el nombre del san.');
+    if (!_diasOk) return tr('Revisa los días de pago.');
+    if (!_primeroListo) return tr('Elige la fecha de la primera entrega.');
+    if (_errorDe(_Q.cuota) != null) return tr('Corrige la cuota para poder crear el san.');
+    return _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? tr('Revisa lo que falta antes de crear el san.');
   }
 
   /// Antes de crear: la primera fila de Excel que no tiene lugar en este san (su fecha no es de su calendario);
@@ -1490,8 +1491,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final DateTime? d = f.fecha;
       if (d == null) continue;
       if (!fechas.any((DateTime x) => x.year == d.year && x.month == d.month && x.day == d.day)) {
-        return 'Fila ${i + 1} · ${f.nombre}: el ${fechaCorta(d)} ${d.year} no es una fecha de este san. '
-            'Vuelve a «Traer desde Excel» y corrígela o déjala vacía.';
+        return tr('Fila {v1} · {nombre}: el {fechaCorta} {year} no es una fecha de este san. '
+            'Vuelve a «Traer desde Excel» y corrígela o déjala vacía.', {'v1': i + 1, 'nombre': f.nombre, 'fechaCorta': fechaCorta(d), 'year': d.year});
       }
     }
     return null;
@@ -1612,7 +1613,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                       child: OutlinedButton.icon(
                         onPressed: _atras,
                         icon: const Icon(Icons.arrow_back_rounded),
-                        label: const Text('Atrás'),
+                        label: Text(tr('Atrás')),
                       ),
                     ),
                     if (conSeguir) ...<Widget>[
@@ -1656,23 +1657,23 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final List<_Q> l = _lista();
     final int aqui = l.indexOf(_q);
     bool antes(_Q q) => l.indexOf(q) >= 0 && l.indexOf(q) < aqui && _vistas.contains(q.name);
-    if (antes(_Q.nombre) && _nombre.text.trim().isNotEmpty) filas.add(('Nombre', _nombre.text.trim()));
+    if (antes(_Q.nombre) && _nombre.text.trim().isNotEmpty) filas.add((tr('Nombre'), _nombre.text.trim()));
     if (antes(_Q.modalidad)) {
-      filas.add(('Todos llevan', _porNumeros ? 'Los números que quieran' : 'Lo mismo'));
+      filas.add((tr('Todos llevan'), _porNumeros ? tr('Los números que quieran') : tr('Lo mismo')));
     }
     if (antes(_Q.cuota)) {
       final int c = _porNumeros ? _valorNumero : _cuotaValor;
-      if (c > 0) filas.add((_porNumeros ? 'Cada número' : 'Cuota', _moneda.escribe(c)));
+      if (c > 0) filas.add((_porNumeros ? tr('Cada número') : tr('Cuota'), _moneda.escribe(c)));
     }
     if (antes(_Q.frecuencia)) {
-      filas.add(('Se paga', _medida != null ? textoFechasAMedida(_medida!.length) : _frecuenciaTexto));
+      filas.add((tr('Se paga'), _medida != null ? textoFechasAMedida(_medida!.length) : _frecuenciaTexto));
     }
     if (antes(_Q.primero) && _diasOk) {
       final DateTime pp = _primerPago;
-      filas.add(('Primera fecha', '${fechaCorta(pp)} ${pp.year}'));
+      filas.add((tr('Primera fecha'), '${fechaCorta(pp)} ${pp.year}'));
     }
     if (antes(_Q.cuantas)) {
-      filas.add((_porNumeros ? 'Números' : 'Personas', '${_porNumeros ? _numeros : _participantes}'));
+      filas.add((_porNumeros ? tr('Números') : tr('Personas'), '${_porNumeros ? _numeros : _participantes}'));
     }
     if (filas.isEmpty) return const SizedBox.shrink();
     final ColorScheme c = t.colorScheme;
@@ -1691,7 +1692,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Text('Lo que llevas', style: t.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
+                Text(tr('Lo que llevas'), style: t.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 for (int i = 0; i < filas.length; i++) ...<Widget>[
                   if (i > 0) Divider(height: 1, thickness: 1, color: c.outlineVariant),
@@ -1723,7 +1724,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// «¿Cómo se decide quién cobra primero?» en un san por números (conectado, 0.33.0).
   ({String titulo, String? ayuda, List<Widget> cuerpo, bool seguir}) _preguntaOrdenPorNumeros() => (
-        titulo: '¿Cómo se decide quién cobra primero?',
+        titulo: tr('¿Cómo se decide quién cobra primero?'),
         ayuda: null,
         seguir: _marca(_Q.orden),
         cuerpo: <Widget>[
@@ -1733,7 +1734,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                _opcion('Que lo sortee la app', textoSubtituloSorteo(_porFecha),
+                _opcion(tr('Que lo sortee la app'), textoSubtituloSorteo(_porFecha),
                     !_aMano && _marca(_Q.orden), () {
                   // Solo marca: se sigue con «Seguir», para que se vea el interruptor de abajo antes de pasar.
                   setState(() {
@@ -1748,7 +1749,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                   ),
               ],
             ),
-            _opcion('Yo pongo las fechas', textoSubtituloAMano, _aMano && _marca(_Q.orden), () {
+            _opcion(tr('Yo pongo las fechas'), textoSubtituloAMano, _aMano && _marca(_Q.orden), () {
               _orden = OrdenSan.acuerdo;
               _avanzar();
             }),
@@ -1758,8 +1759,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   Widget _filaPideFecha() => MergeSemantics(
         child: Fila(
-          titulo: 'Dejar que cada quien diga cuándo prefiere cobrar',
-          subtitulo: 'No es seguro: si varios piden la misma fecha, se sortea entre ellos.',
+          titulo: tr('Dejar que cada quien diga cuándo prefiere cobrar'),
+          subtitulo: tr('No es seguro: si varios piden la misma fecha, se sortea entre ellos.'),
           alTocar: () => setState(() => _pideFecha = !_pideFecha),
           fin: Switch(value: _pideFecha, onChanged: (bool v) => setState(() => _pideFecha = v)),
         ),
@@ -1771,11 +1772,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           controller: _topePers,
           keyboardType: TextInputType.number,
           inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-          decoration: campo('Tope de personas (opcional)', errorText: _errorTopePersonas),
+          decoration: campo(tr('Tope de personas (opcional)'), errorText: _errorTopePersonas),
           onChanged: (String _) => setState(() {}),
         ),
         const SizedBox(height: 4),
-        Text('Si lo dejas vacío, el san se llena cuando se repartan todos los números.',
+        Text(tr('Si lo dejas vacío, el san se llena cuando se repartan todos los números.'),
             style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ];
 
@@ -1786,7 +1787,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (v.isEmpty) {
       return <Widget>[
         ErrorConIcono(
-            'Con $_numeros números no se puede repartir parejo en varias fechas. Cambia cuántos números tiene el san.'),
+            tr('Con {numeros} números no se puede repartir parejo en varias fechas. Cambia cuántos números tiene el san.', {'numeros': _numeros})),
       ];
     }
     final int d = _fechasPorNumeros;
@@ -1825,17 +1826,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
 
     final List<(String, String)> filas = <(String, String)>[
-      ('En cada fecha se reúnen', _moneda.escribe(_reparteValor)),
-      ('Cobran en cada fecha', contar(_porFecha, 'número', 'números')),
-      ('Cada número cobra', _moneda.escribe(cu.cadaNumeroCobra)),
-      if (ultimo != null) ('Termina', '${diaDelMesLargo(ultimo)} de ${ultimo.year}'),
+      (tr('En cada fecha se reúnen'), _moneda.escribe(_reparteValor)),
+      (tr('Cobran en cada fecha'), contar(_porFecha, tr('número'), tr('números'))),
+      (tr('Cada número cobra'), _moneda.escribe(cu.cadaNumeroCobra)),
+      if (ultimo != null) (tr('Termina'), tr('{diaDelMesLargo} de {year}', {'diaDelMesLargo': diaDelMesLargo(ultimo), 'year': ultimo.year})),
     ];
     return <Widget>[
       caja(
         k.tarjeta,
         Row(
           children: <Widget>[
-            boton(Icons.remove_rounded, 'Una fecha menos', const Key('menos-fechas'), i > 0 ? v[i - 1] : null),
+            boton(Icons.remove_rounded, tr('Una fecha menos'), const Key('menos-fechas'), i > 0 ? v[i - 1] : null),
             Expanded(
               child: Semantics(
                 liveRegion: true,
@@ -1844,13 +1845,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                     children: <Widget>[
                       Text('$d',
                           key: const Key('fechas-del-san'), style: estiloTitulo(48, altura: 1.1, color: k.tinta)),
-                      Text('fechas', style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
+                      Text(tr('fechas'), style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
                     ],
                   ),
                 ),
               ),
             ),
-            boton(Icons.add_rounded, 'Una fecha más', const Key('mas-fechas'),
+            boton(Icons.add_rounded, tr('Una fecha más'), const Key('mas-fechas'),
                 i >= 0 && i + 1 < v.length ? v[i + 1] : null),
           ],
         ),
@@ -1865,7 +1866,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('Tu san de ${contar(_numeros, 'número', 'números')} de ${_moneda.escribe(_valorNumero)}',
+              Text(tr('Tu san de {contar} de {dinero}', {'contar': contar(_numeros, tr('número'), tr('números')), 'dinero': _moneda.escribe(_valorNumero)}),
                   style: t.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               for (int f = 0; f < filas.length; f++) ...<Widget>[
@@ -1899,16 +1900,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   ({String titulo, String? ayuda, List<Widget> cuerpo, bool seguir}) _preguntaMaximoAMano(ThemeData t, ColorScheme c) {
     final int todos = _numeros < 1 ? 1 : _numeros;
     return (
-      titulo: '¿Cuántos números puede llevar una persona?',
+      titulo: tr('¿Cuántos números puede llevar una persona?'),
       ayuda: null,
       seguir: _topeAMano || _marca(_Q.maximo),
       cuerpo: <Widget>[
         _grupoOpciones(<Widget>[
-          _opcion('Sin tope', textoSubtituloSinTope, !_topeAMano && _marca(_Q.maximo), () {
+          _opcion(tr('Sin tope'), textoSubtituloSinTope, !_topeAMano && _marca(_Q.maximo), () {
             _topeAMano = false;
             _avanzar();
           }),
-          _opcion('Pongo un máximo', textoSubtituloMaximo, _topeAMano, () {
+          _opcion(tr('Pongo un máximo'), textoSubtituloMaximo, _topeAMano, () {
             setState(() {
               _topeAMano = true;
               if (_topeMano > todos) _topeMano = todos;
@@ -1921,7 +1922,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             margen: EdgeInsets.zero,
             hijos: <Widget>[
               Fila(
-                titulo: 'Tope de números por persona',
+                titulo: tr('Tope de números por persona'),
                 fin: PasoContador(
                   valor: _topeUsado,
                   minimo: _minimoTope,
@@ -1935,7 +1936,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Quien lleve más de ${contar(_porFecha, 'número', 'números')} cobra en varias fechas.',
+                tr('Quien lleve más de {contar} cobra en varias fechas.', {'contar': contar(_porFecha, tr('número'), tr('números'))}),
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
               ),
             ),
@@ -1950,30 +1951,30 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     switch (_q) {
       case _Q.queHacer:
         return (
-          titulo: '¿Qué quieres hacer?',
+          titulo: tr('¿Qué quieres hacer?'),
           ayuda: null,
           seguir: false,
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Crear un san', 'Te pregunto lo necesario, paso a paso', false, () => setState(() => _q = _Q.nombre), flecha: true),
+              _opcion(tr('Crear un san'), tr('Te pregunto lo necesario, paso a paso'), false, () => setState(() => _q = _Q.nombre), flecha: true),
               if (modoReal)
                 Fila(
-                  titulo: 'Pasar un san que ya empezó',
+                  titulo: tr('Pasar un san que ya empezó'),
                   etiquetaTitulo: etiquetaNuevoVisible(hoy) ? const EtiquetaNuevo() : null,
                   flecha: true,
-                  subtitulo: 'Libreta, Excel o WhatsApp',
+                  subtitulo: tr('Libreta, Excel o WhatsApp'),
                   alTocar: () => setState(() {
                     _migrar = true;
                     _q = _Q.dondeLoLlevas;
                   }),
                 ),
-              _opcion('Calcular un san primero', 'Pruebas números sin crear nada', false,
+              _opcion(tr('Calcular un san primero'), tr('Pruebas números sin crear nada'), false,
                   () => Navigator.of(context).pushNamed('/calculadora'), flecha: true),
               if (entradaVisible('excel'))
-                _opcion('Traerlo de Excel', 'Subes tu lista con nombres y números', false, () => setState(() => _q = _Q.excel),
+                _opcion(tr('Traerlo de Excel'), tr('Subes tu lista con nombres y números'), false, () => setState(() => _q = _Q.excel),
                     flecha: true),
               if (entradaVisible('plantilla'))
-                _opcion('Desde una plantilla', 'Un san que ya guardaste', false, () {
+                _opcion(tr('Desde una plantilla'), tr('Un san que ya guardaste'), false, () {
                   if (modoReal) {
                     hojaProximaEntrega(context);
                   } else {
@@ -1984,7 +1985,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                   }
                 }, flecha: true),
               if (entradaVisible('foto'))
-                _opcion('Desde una foto', 'Sacas los datos de una foto', false, () {
+                _opcion(tr('Desde una foto'), tr('Sacas los datos de una foto'), false, () {
                   if (modoReal) {
                     hojaProximaEntrega(context);
                   } else {
@@ -1996,31 +1997,31 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.dondeLoLlevas:
         return (
-          titulo: '¿Dónde lo llevas hoy?',
+          titulo: tr('¿Dónde lo llevas hoy?'),
           ayuda: null,
           seguir: false,
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('En Excel', 'Subes o pegas tu lista', false,
+              _opcion(tr('En Excel'), tr('Subes o pegas tu lista'), false,
                   () => Navigator.of(context).pushNamed('/importar', arguments: argumentoMigrar), flecha: true),
-              _opcion('En libreta o WhatsApp', 'Te pregunto paso a paso', false, () => setState(() => _q = _Q.nombre),
+              _opcion(tr('En libreta o WhatsApp'), tr('Te pregunto paso a paso'), false, () => setState(() => _q = _Q.nombre),
                   flecha: true),
             ]),
             Padding(
               padding: const EdgeInsets.only(top: 32),
-              child: const RondaConFrase(fuerte: 'Tu san sigue por donde va.', suave: 'No empiezas de cero.'),
+              child: RondaConFrase(fuerte: tr('Tu san sigue por donde va.'), suave: tr('No empiezas de cero.')),
             ),
           ],
         );
       case _Q.plantillas:
         final List<PlantillaSan> plantillas = estado.plantillas;
         return (
-          titulo: 'Desde una plantilla',
+          titulo: tr('Desde una plantilla'),
           ayuda: null,
           seguir: false,
           cuerpo: <Widget>[
             if (plantillas.isEmpty)
-              Text('Todavía no tienes plantillas. Guárdala desde el menú ⋮ de un san.', style: t.textTheme.bodyLarge)
+              Text(tr('Todavía no tienes plantillas. Guárdala desde el menú ⋮ de un san.'), style: t.textTheme.bodyLarge)
             else
               Grupo(
                 margen: EdgeInsets.zero,
@@ -2033,25 +2034,25 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.excel:
         return (
-          titulo: '¿Ya tienes tu lista en Excel?',
+          titulo: tr('¿Ya tienes tu lista en Excel?'),
           ayuda: null,
           seguir: false,
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Sí, la subo ahora', 'Subes el archivo con tu lista', false, () {
+              _opcion(tr('Sí, la subo ahora'), tr('Subes el archivo con tu lista'), false, () {
                 if (modoReal) {
                   Navigator.of(context).pushNamed('/importar');
                 } else {
                   requierePlus(context, () => Navigator.of(context).pushNamed('/importar'), sanId: 'nuevo');
                 }
               }),
-              _opcion('Todavía no: descargar la plantilla', 'Un archivo de ejemplo para llenar', _modeloBajado, _descargarModelo),
+              _opcion(tr('Todavía no: descargar la plantilla'), tr('Un archivo de ejemplo para llenar'), _modeloBajado, _descargarModelo),
             ]),
             if (_modeloBajado)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: Text(
-                  'Llénalo con Nombre, Números, Teléfono y Fecha de cobro. Cuando lo tengas, toca “Sí, la subo ahora”.',
+                  tr('Llénalo con Nombre, Números, Teléfono y Fecha de cobro. Cuando lo tengas, toca “Sí, la subo ahora”.'),
                   style: t.textTheme.bodyLarge,
                 ),
               ),
@@ -2059,7 +2060,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pushNamed('/importar'),
-                child: const Text('Pegar desde Excel'),
+                child: Text(tr('Pegar desde Excel')),
               ),
             ),
             const Padding(padding: EdgeInsets.only(top: 24), child: MuestraDeLista()),
@@ -2067,17 +2068,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.nombre:
         return (
-          titulo: '¿Cómo se llama tu san?',
-          ayuda: 'Así lo verá la gente que invites.',
+          titulo: tr('¿Cómo se llama tu san?'),
+          ayuda: tr('Así lo verá la gente que invites.'),
           seguir: true,
           cuerpo: <Widget>[
             _campoGrande(
-                controlador: _nombre, etiqueta: 'Nombre del san', alEnviar: () => _enviar(_Q.nombre)),
-            _sugeridos(t, 'Nombres sugeridos', <String>[
-              'San de la oficina',
-              'San de la familia',
-              'San del barrio',
-              'San de ${tr(_meses[cajaNegra.ahora().month - 1])}',
+                controlador: _nombre, etiqueta: tr('Nombre del san'), alEnviar: () => _enviar(_Q.nombre)),
+            _sugeridos(t, tr('Nombres sugeridos'), <String>[
+              tr('San de la oficina'),
+              tr('San de la familia'),
+              tr('San del barrio'),
+              tr('San de {tr}', {'tr': tr(_meses[cajaNegra.ahora().month - 1])}),
             ], (String s) {
               _nombre.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
               setState(() {});
@@ -2086,16 +2087,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.modalidad:
         return (
-          titulo: '¿Todos llevan lo mismo?',
+          titulo: tr('¿Todos llevan lo mismo?'),
           ayuda: null,
           seguir: _marca(_Q.modalidad),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Sí, todos pagan y cobran igual', 'Una persona, un turno', !_porNumeros && _marca(_Q.modalidad), () {
+              _opcion(tr('Sí, todos pagan y cobran igual'), tr('Una persona, un turno'), !_porNumeros && _marca(_Q.modalidad), () {
                 _modalidad = ModalidadSan.igual;
                 _avanzar();
               }, ayuda: Ayudas.igualParaTodos),
-              _opcion('No, cada quien lleva los números que quiera', 'Quien lleva 2 números paga doble y cobra doble',
+              _opcion(tr('No, cada quien lleva los números que quiera'), tr('Quien lleva 2 números paga doble y cobra doble'),
                   _porNumeros && _marca(_Q.modalidad), () {
                 _modalidad = ModalidadSan.porNumeros;
                 _avanzar();
@@ -2105,8 +2106,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.cuota:
         return (
-          titulo: _porNumeros ? '¿De cuánto es cada número?' : '¿De cuánto es la cuota de cada persona?',
-          ayuda: 'Lo que se paga en cada fecha.',
+          titulo: _porNumeros ? tr('¿De cuánto es cada número?') : tr('¿De cuánto es la cuota de cada persona?'),
+          ayuda: tr('Lo que se paga en cada fecha.'),
           seguir: true,
           cuerpo: <Widget>[
             SelectorMoneda(moneda: _moneda, alCambiar: (Moneda m) => setState(() => _moneda = m)),
@@ -2120,7 +2121,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             _campoGrande(
               llave: _porNumeros ? const Key('cuota-numero') : null,
               controlador: _porNumeros ? _valor : _cuota,
-              etiqueta: _porNumeros ? 'Cada número paga (${_moneda.simbolo})' : 'Cuota en ${_moneda.simbolo}',
+              etiqueta: _porNumeros ? tr('Cada número paga ({simbolo})', {'simbolo': _moneda.simbolo}) : tr('Cuota en {simbolo}', {'simbolo': _moneda.simbolo}),
               numero: true,
               error: _errorDe(_Q.cuota),
               alEnviar: () => _enviar(_Q.cuota),
@@ -2128,7 +2129,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 if (_porNumeros) _sincronizar();
               },
             ),
-            _sugeridos(t, 'Montos sugeridos', <String>[for (final int n in montosSugeridos(_moneda)) _moneda.escribe(n)], (String s) {
+            _sugeridos(t, tr('Montos sugeridos'), <String>[for (final int n in montosSugeridos(_moneda)) _moneda.escribe(n)], (String s) {
               final String monto = s.replaceAll(RegExp(r'\D'), '');
               final TextEditingController ctl = _porNumeros ? _valor : _cuota;
               ctl.value = TextEditingValue(text: monto, selection: TextSelection.collapsed(offset: monto.length));
@@ -2139,7 +2140,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.frecuencia:
         return (
-          titulo: '¿Cada cuánto se paga?',
+          titulo: tr('¿Cada cuánto se paga?'),
           ayuda: null,
           seguir: _frecTocada,
           cuerpo: _cuerpoFrecuencia(t),
@@ -2161,16 +2162,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           return extra == null ? fechaCorta(d) : '${fechaCorta(d)} ($extra)';
         }).join(', ');
         return (
-          titulo: _migrar ? '¿Cuándo fue la primera entrega?' : '¿Cuándo es el primer pago?',
-          ayuda: _migrar ? 'Búscala en tu libreta.' : null,
+          titulo: _migrar ? tr('¿Cuándo fue la primera entrega?') : tr('¿Cuándo es el primer pago?'),
+          ayuda: _migrar ? tr('Búscala en tu libreta.') : null,
           seguir: true,
           cuerpo: <Widget>[
             DropdownButtonFormField<int>(
               key: ValueKey<String>('primero-$_frecuencia-$_dias-$_primero-$sinElegir'),
               initialValue: sinElegir ? null : _primero.clamp(0, proximas.length - 1).toInt(),
               isExpanded: true,
-              decoration: campo(_migrar ? 'Primera entrega' : 'Primer pago'),
-              hint: sinElegir ? const Text('Elige la fecha') : null,
+              decoration: campo(_migrar ? tr('Primera entrega') : tr('Primer pago')),
+              hint: sinElegir ? Text(tr('Elige la fecha')) : null,
               items: <DropdownMenuItem<int>>[
                 for (int i = 0; i < proximas.length; i++)
                   DropdownMenuItem<int>(value: i, child: Text('${fechaCorta(proximas[i])} ${proximas[i].year}')),
@@ -2186,20 +2187,20 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ),
             const SizedBox(height: 8),
             if (_migrar && !sinElegir && fechas.isNotEmpty)
-              Text('Fechas: $listaFechas (hoy va por la ${fechas.length}).', style: t.textTheme.bodyMedium)
+              Text(tr('Fechas: {listaFechas} (hoy va por la {fechas}).', {'listaFechas': listaFechas, 'fechas': fechas.length}), style: t.textTheme.bodyMedium)
             else if (!_migrar)
-              Text('Fechas: $listaFechas…', style: t.textTheme.bodyMedium),
+              Text(tr('Fechas: {listaFechas}…', {'listaFechas': listaFechas}), style: t.textTheme.bodyMedium),
           ],
         );
       case _Q.cuantas:
         return (
-          titulo: _porNumeros ? '¿Cuántos números tiene el san?' : '¿Cuántas personas son?',
-          ayuda: _porNumeros ? 'De $_minNumeros a $numerosMaximos.' : 'Contándote a ti. De $_minNumeros a $numerosMaximos.',
+          titulo: _porNumeros ? tr('¿Cuántos números tiene el san?') : tr('¿Cuántas personas son?'),
+          ayuda: _porNumeros ? tr('De {minNumeros} a {numerosMaximos}.', {'minNumeros': _minNumeros, 'numerosMaximos': numerosMaximos}) : tr('Contándote a ti. De {minNumeros} a {numerosMaximos}.', {'minNumeros': _minNumeros, 'numerosMaximos': numerosMaximos}),
           seguir: true,
           cuerpo: <Widget>[
             _campoGrande(
               controlador: _porNumeros ? _numCtl : _cuantasCtl,
-              etiqueta: _porNumeros ? 'Números' : 'Personas',
+              etiqueta: _porNumeros ? tr('Números') : tr('Personas'),
               numero: true,
               error: _errorDe(_Q.cuantas),
               alEnviar: () => _enviar(_Q.cuantas),
@@ -2218,8 +2219,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.porFecha:
         _asegurarDuracion();
         return (
-          titulo: '¿Cuántas fechas dura el san?',
-          ayuda: 'La app te propone una. Cámbiala si quieres.',
+          titulo: tr('¿Cuántas fechas dura el san?'),
+          ayuda: tr('La app te propone una. Cámbiala si quieres.'),
           seguir: true,
           cuerpo: _cuerpoDuracion(t),
         );
@@ -2227,17 +2228,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         if (_aMano) return _preguntaMaximoAMano(t, c);
         final int tope = _porFecha >= 1 && _porFecha < 10 ? _porFecha : 10;
         return (
-          titulo: '¿Cuántos números puede llevar una persona?',
+          titulo: tr('¿Cuántos números puede llevar una persona?'),
           ayuda: null,
           seguir: _maxPongo || _marca(_Q.maximo),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Hasta ${contar(_topeUsado, 'número', 'números')}', _porFecha > 10 ? 'El máximo que se permite' : (modoReal ? 'Con sorteo, cada persona lleva hasta ${contar(_topeUsado, 'número', 'números')}.' : 'Lo que cobra una fecha'), !_maxPongo && !_topeTocado && _marca(_Q.maximo), () {
+              _opcion(tr('Hasta {contar}', {'contar': contar(_topeUsado, tr('número'), tr('números'))}), _porFecha > 10 ? tr('El máximo que se permite') : (modoReal ? tr('Con sorteo, cada persona lleva hasta {contar}.', {'contar': contar(_topeUsado, tr('número'), tr('números'))}) : tr('Lo que cobra una fecha')), !_maxPongo && !_topeTocado && _marca(_Q.maximo), () {
                 _maxPongo = false;
                 _topeTocado = false;
                 _avanzar();
               }),
-              _opcion('Pongo otro máximo', 'Tú decides hasta cuántos', _maxPongo, () {
+              _opcion(tr('Pongo otro máximo'), tr('Tú decides hasta cuántos'), _maxPongo, () {
                 setState(() {
                   _maxPongo = true;
                   _topeTocado = true;
@@ -2252,7 +2253,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 margen: EdgeInsets.zero,
                 hijos: <Widget>[
                   Fila(
-                    titulo: 'Tope de números por persona',
+                    titulo: tr('Tope de números por persona'),
                     fin: PasoContador(
                       valor: _topeUsado,
                       minimo: _minimoTope < tope ? _minimoTope : tope,
@@ -2270,8 +2271,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     modoReal
-                        ? 'Con sorteo, cada persona lleva hasta ${contar(_porFecha, 'número', 'números')}. Para que alguien lleve más, el san tiene que ser con fechas a mano.'
-                        : 'Una persona no puede llevar más números de los que se cobran en una fecha ($_porFecha).',
+                        ? tr('Con sorteo, cada persona lleva hasta {contar}. Para que alguien lleve más, el san tiene que ser con fechas a mano.', {'contar': contar(_porFecha, tr('número'), tr('números'))})
+                        : tr('Una persona no puede llevar más números de los que se cobran en una fecha ({porFecha}).', {'porFecha': _porFecha}),
                     style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                   ),
                 ),
@@ -2280,16 +2281,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.reparte:
         return (
-          titulo: '¿Quién reparte los números?',
+          titulo: tr('¿Quién reparte los números?'),
           ayuda: null,
           seguir: _marca(_Q.reparte),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Yo los asigno', 'Tú decides cuántos lleva cada quien', _asigna == AsignaNumeros.organizadora && _marca(_Q.reparte), () {
+              _opcion(tr('Yo los asigno'), tr('Tú decides cuántos lleva cada quien'), _asigna == AsignaNumeros.organizadora && _marca(_Q.reparte), () {
                 _asigna = AsignaNumeros.organizadora;
                 _avanzar();
               }),
-              _opcion('Cada quien elige al entrar', 'Con el enlace del san', _asigna == AsignaNumeros.cadaQuien && _marca(_Q.reparte), () {
+              _opcion(tr('Cada quien elige al entrar'), tr('Con el enlace del san'), _asigna == AsignaNumeros.cadaQuien && _marca(_Q.reparte), () {
                 _asigna = AsignaNumeros.cadaQuien;
                 _avanzar();
               }),
@@ -2299,21 +2300,21 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       case _Q.orden:
         if (_porNumeros) return _preguntaOrdenPorNumeros();
         return (
-          titulo: '¿Cómo se decide quién cobra primero?',
+          titulo: tr('¿Cómo se decide quién cobra primero?'),
           ayuda: null,
           seguir: _marca(_Q.orden),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Que lo sortee la app', 'Automático y parejo para todos', _orden == OrdenSan.sorteo && _marca(_Q.orden), () {
+              _opcion(tr('Que lo sortee la app'), tr('Automático y parejo para todos'), _orden == OrdenSan.sorteo && _marca(_Q.orden), () {
                 _orden = OrdenSan.sorteo;
                 _avanzar();
               }),
-              _opcion('Yo pongo las fechas', 'Ya tienen el orden hablado',
+              _opcion(tr('Yo pongo las fechas'), tr('Ya tienen el orden hablado'),
                   _orden == OrdenSan.acuerdo || _orden == OrdenSan.papelitos, () {
                 _orden = OrdenSan.acuerdo;
                 _avanzar();
               }),
-              _opcion('Se rifa en cada entrega', 'No hay orden fijo: en cada fecha se rifa entre los que faltan', _seRifa, () {
+              _opcion(tr('Se rifa en cada entrega'), tr('No hay orden fijo: en cada fecha se rifa entre los que faltan'), _seRifa, () {
                 _orden = OrdenSan.rifaCadaEntrega;
                 _avanzar();
               }, ayuda: Ayudas.seRifa),
@@ -2322,18 +2323,18 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.cuandoRifa:
         return (
-          titulo: '¿Cuándo se rifa?',
+          titulo: tr('¿Cuándo se rifa?'),
           ayuda: null,
           seguir: _marca(_Q.cuandoRifa) || (_cuando == CuandoRifa.diasAntes && !modoReal),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('Cuando se reúna el dinero', 'Todos le pagan a quien organiza, que después de la rifa le entrega al que salió',
+              _opcion(tr('Cuando se reúna el dinero'), tr('Todos le pagan a quien organiza, que después de la rifa le entrega al que salió'),
                   _cuando == CuandoRifa.alReunir && _marca(_Q.cuandoRifa), () {
                 _cuando = CuandoRifa.alReunir;
                 _avanzar();
               }),
               if (entradaVisible('rifaDiasAntes'))
-                _opcion('Unos días antes de cada fecha', 'Así cada quien le paga directo al que salió',
+                _opcion(tr('Unos días antes de cada fecha'), tr('Así cada quien le paga directo al que salió'),
                     _cuando == CuandoRifa.diasAntes, () {
                   // El servidor todavía no guarda cuándo se rifa: conectado, se queda «Cuando se reúna».
                   if (modoReal) {
@@ -2349,7 +2350,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 margen: EdgeInsets.zero,
                 hijos: <Widget>[
                   Fila(
-                    titulo: 'Días antes',
+                    titulo: tr('Días antes'),
                     fin: PasoContador(
                       valor: _diasAntes,
                       minimo: 1,
@@ -2364,16 +2365,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.aQuien:
         return (
-          titulo: '¿A quién se le paga la cuota?',
+          titulo: tr('¿A quién se le paga la cuota?'),
           ayuda: null,
           seguir: _marca(_Q.aQuien),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('A mí, y yo entrego', 'Tú recibes y le das a quien cobra', _pagoVia == PagoVia.organizadora && _marca(_Q.aQuien), () {
+              _opcion(tr('A mí, y yo entrego'), tr('Tú recibes y le das a quien cobra'), _pagoVia == PagoVia.organizadora && _marca(_Q.aQuien), () {
                 _pagoVia = PagoVia.organizadora;
                 _avanzar();
               }),
-              _opcion('Directo a quien cobra', 'Cada quien le paga a la persona del turno', _pagoVia == PagoVia.directo && _marca(_Q.aQuien), () {
+              _opcion(tr('Directo a quien cobra'), tr('Cada quien le paga a la persona del turno'), _pagoVia == PagoVia.directo && _marca(_Q.aQuien), () {
                 _pagoVia = PagoVia.directo;
                 _avanzar();
               }),
@@ -2382,16 +2383,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.comision:
         return (
-          titulo: '¿Cobras comisión por organizar?',
-          ayuda: 'Todo el mundo lo ve antes de entrar.',
+          titulo: tr('¿Cobras comisión por organizar?'),
+          ayuda: tr('Todo el mundo lo ve antes de entrar.'),
           seguir: _gananciaOn || _marca(_Q.comision),
           cuerpo: <Widget>[
             _grupoOpciones(<Widget>[
-              _opcion('No', 'Nadie cobra por organizar', !_gananciaOn && _marca(_Q.comision), () {
+              _opcion(tr('No'), tr('Nadie cobra por organizar'), !_gananciaOn && _marca(_Q.comision), () {
                 _gananciaOn = false;
                 _avanzar();
               }),
-              _opcion('Sí', 'Un porcentaje de cada entrega', _gananciaOn, () => setState(() => _gananciaOn = true),
+              _opcion(tr('Sí'), tr('Un porcentaje de cada entrega'), _gananciaOn, () => setState(() => _gananciaOn = true),
                   ayuda: Ayudas.ganancia),
             ]),
             if (_gananciaOn) ...<Widget>[
@@ -2400,7 +2401,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 margen: EdgeInsets.zero,
                 hijos: <Widget>[
                   Fila(
-                    titulo: 'Porcentaje de cada entrega',
+                    titulo: tr('Porcentaje de cada entrega'),
                     fin: PasoContador(
                       valor: _gananciaPct,
                       minimo: 1,
@@ -2417,14 +2418,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
       case _Q.topePersonas:
         return (
-          titulo: 'Cambiar el tope de personas',
+          titulo: tr('Cambiar el tope de personas'),
           ayuda: null,
           seguir: true,
           cuerpo: _campoTopePersonas(t),
         );
       case _Q.fechaPreferida:
         return (
-          titulo: 'Cambiar la fecha preferida',
+          titulo: tr('Cambiar la fecha preferida'),
           ayuda: null,
           seguir: true,
           cuerpo: <Widget>[_grupoOpciones(<Widget>[_filaPideFecha()])],
@@ -2433,7 +2434,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         return _preguntaMisNumeros();
       case _Q.resumen:
         return (
-          titulo: _modoEditar ? 'Editar el san' : 'Así queda tu san',
+          titulo: _modoEditar ? tr('Editar el san') : tr('Así queda tu san'),
           ayuda: null,
           seguir: false,
           cuerpo: _modoEditar ? _cuerpoEditar(t) : _cuerpoResumen(t)
@@ -2449,17 +2450,17 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final int mas = siguienteCantidad(llevo, escala);
     void poner(int u) => setState(() => _llevoMitades = u * 2 ~/ escala);
     return (
-      titulo: '¿Cuántos números llevas tú?',
-      ayuda: 'Lo que pagas y lo que cobras sale de aquí. Podrás cambiarlo mientras no se haya hecho la rifa.',
+      titulo: tr('¿Cuántos números llevas tú?'),
+      ayuda: tr('Lo que pagas y lo que cobras sale de aquí. Podrás cambiarlo mientras no se haya hecho la rifa.'),
       seguir: true,
       cuerpo: <Widget>[
         CajaTuLlevas(
           child: BotonesContador(
             texto: cantidadCorta(llevo, escala),
             escala: escala,
-            unidad: llevo <= escala ? 'número' : 'números',
-            tooltipMenos: 'Uno menos',
-            tooltipMas: 'Uno más',
+            unidad: llevo <= escala ? tr('número') : tr('números'),
+            tooltipMenos: tr('Uno menos'),
+            tooltipMas: tr('Uno más'),
             alMenos: menos >= 1 ? () => poner(menos) : null,
             alMas: mas <= _maxLlevo ? () => poner(mas) : null,
           ),
@@ -2481,29 +2482,29 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   String _tituloDeCambio(_Q q, String propio) {
     switch (q) {
       case _Q.nombre:
-        return 'Cambiar el nombre';
+        return tr('Cambiar el nombre');
       case _Q.modalidad:
-        return 'Cambiar el tipo de san';
+        return tr('Cambiar el tipo de san');
       case _Q.cuota:
-        return 'Cambiar la cuota';
+        return tr('Cambiar la cuota');
       case _Q.frecuencia:
-        return 'Cambiar cada cuánto se paga';
+        return tr('Cambiar cada cuánto se paga');
       case _Q.primero:
-        return _migrar ? 'Cambiar la primera entrega' : 'Cambiar el primer pago';
+        return _migrar ? tr('Cambiar la primera entrega') : tr('Cambiar el primer pago');
       case _Q.cuantas:
-        return _porNumeros ? 'Cambiar cuántos números' : 'Cambiar cuántas personas';
+        return _porNumeros ? tr('Cambiar cuántos números') : tr('Cambiar cuántas personas');
       case _Q.porFecha:
-        return 'Cambiar cuántas fechas dura';
+        return tr('Cambiar cuántas fechas dura');
       case _Q.maximo:
-        return 'Cambiar el máximo por persona';
+        return tr('Cambiar el máximo por persona');
       case _Q.reparte:
-        return 'Cambiar quién reparte los números';
+        return tr('Cambiar quién reparte los números');
       case _Q.orden:
-        return 'Cambiar quién cobra primero';
+        return tr('Cambiar quién cobra primero');
       case _Q.aQuien:
-        return 'Cambiar a quién se le paga';
+        return tr('Cambiar a quién se le paga');
       case _Q.comision:
-        return 'Cambiar la comisión';
+        return tr('Cambiar la comisión');
       default:
         return propio;
     }
@@ -2542,11 +2543,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         });
     return <Widget>[
       _grupoOpciones(<Widget>[
-        _opcion('Semanal', 'Un día fijo de la semana', _frecTocada && _frecuencia == Frecuencia.semanal,
+        _opcion(tr('Semanal'), tr('Un día fijo de la semana'), _frecTocada && _frecuencia == Frecuencia.semanal,
             () => elegir(Frecuencia.semanal)),
-        _opcion('Quincenal', 'Dos días fijos al mes', _frecTocada && _frecuencia == Frecuencia.quincenal,
+        _opcion(tr('Quincenal'), tr('Dos días fijos al mes'), _frecTocada && _frecuencia == Frecuencia.quincenal,
             () => elegir(Frecuencia.quincenal)),
-        _opcion('Mensual', 'Un día fijo del mes', _frecTocada && _frecuencia == Frecuencia.mensual,
+        _opcion(tr('Mensual'), tr('Un día fijo del mes'), _frecTocada && _frecuencia == Frecuencia.mensual,
             () => elegir(Frecuencia.mensual)),
       ]),
       if (_frecTocada) ...<Widget>[
@@ -2556,24 +2557,24 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              chip('15 y 30', _preset == 0, () => _cambiarCalendario(() => _preset = 0)),
-              chip('12 y 27', _preset == 1, () => _cambiarCalendario(() => _preset = 1)),
-              chip('Otros días', _preset == 2, () => _cambiarCalendario(() => _preset = 2)),
+              chip(tr('15 y 30'), _preset == 0, () => _cambiarCalendario(() => _preset = 0)),
+              chip(tr('12 y 27'), _preset == 1, () => _cambiarCalendario(() => _preset = 1)),
+              chip(tr('Otros días'), _preset == 2, () => _cambiarCalendario(() => _preset = 2)),
             ],
           ),
           if (_preset == 2) ...<Widget>[
             const SizedBox(height: 16),
             Row(
               children: <Widget>[
-                Expanded(child: _dropdownDia('Primer día', _otroA, (int v) => _cambiarCalendario(() => _otroA = v))),
+                Expanded(child: _dropdownDia(tr('Primer día'), _otroA, (int v) => _cambiarCalendario(() => _otroA = v))),
                 const SizedBox(width: 12),
-                Expanded(child: _dropdownDia('Segundo día', _otroB, (int v) => _cambiarCalendario(() => _otroB = v))),
+                Expanded(child: _dropdownDia(tr('Segundo día'), _otroB, (int v) => _cambiarCalendario(() => _otroB = v))),
               ],
             ),
-            if (!_diasOk) const ErrorConIcono('Los dos días deben ser distintos.'),
+            if (!_diasOk) ErrorConIcono(tr('Los dos días deben ser distintos.')),
           ],
           const SizedBox(height: 8),
-          Text('Si el mes no tiene ese día, se paga el último día del mes.', style: suave),
+          Text(tr('Si el mes no tiene ese día, se paga el último día del mes.'), style: suave),
         ] else if (_frecuencia == Frecuencia.semanal)
           Wrap(
             spacing: 8,
@@ -2584,9 +2585,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ],
           )
         else ...<Widget>[
-          _dropdownDia('Día del mes', _diaMes, (int v) => _cambiarCalendario(() => _diaMes = v)),
+          _dropdownDia(tr('Día del mes'), _diaMes, (int v) => _cambiarCalendario(() => _diaMes = v)),
           const SizedBox(height: 8),
-          Text('Si el mes no tiene ese día, se paga el último día del mes.', style: suave),
+          Text(tr('Si el mes no tiene ese día, se paga el último día del mes.'), style: suave),
         ],
       ],
     ];
@@ -2611,8 +2612,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   }
 
   String get _ordenTexto => _seRifa
-      ? 'Se rifa en cada entrega'
-      : (_orden == OrdenSan.sorteo ? 'Lo sortea la app' : 'Tú pones las fechas');
+      ? tr('Se rifa en cada entrega')
+      : (_orden == OrdenSan.sorteo ? tr('Lo sortea la app') : tr('Tú pones las fechas'));
 
   /// G10: lo que más importa antes de «Crear san», arriba y grande: lo que cobra cada turno (o número) y hasta cuándo dura.
   List<Widget> _cifraDelResumen(ThemeData t) {
@@ -2625,13 +2626,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (_porNumeros) {
       final CuentasPorNumeros cu = _cuentas;
       if (!cu.cuadra) return const <Widget>[];
-      grande = 'Cada número cobra ${_moneda.escribe(cu.cadaNumeroCobra)}';
-      debajo = '${contar(fechas.length, 'fecha', 'fechas')} · termina el ${f(fechas.last)}.';
+      grande = tr('Cada número cobra {dinero}', {'dinero': _moneda.escribe(cu.cadaNumeroCobra)});
+      debajo = tr('{contar} · termina el {f}.', {'contar': contar(fechas.length, tr('fecha'), tr('fechas')), 'f': f(fechas.last)});
     } else {
       final int entrega = _cuotaValor * _participantes;
       if (entrega <= 0) return const <Widget>[];
-      grande = 'Cada turno cobra ${_moneda.escribe(entrega)}';
-      debajo = 'Empieza el ${f(fechas.first)} y termina el ${f(fechas.last)}.';
+      grande = tr('Cada turno cobra {dinero}', {'dinero': _moneda.escribe(entrega)});
+      debajo = tr('Empieza el {f} y termina el {f2}.', {'f': f(fechas.first), 'f2': f(fechas.last)});
     }
     return <Widget>[
       Padding(
@@ -2646,7 +2647,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               Text(debajo, style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               if (_porNumeros && _cuentas.medios) ...<Widget>[
                 const SizedBox(height: 4),
-                Text('Medio número paga ${_moneda.escribe(_cuentas.pagaMedio)} por fecha y cobra ${_moneda.escribe(_cuentas.cobraMedio)}.',
+                Text(tr('Medio número paga {dinero} por fecha y cobra {dinero2}.', {'dinero': _moneda.escribe(_cuentas.pagaMedio), 'dinero2': _moneda.escribe(_cuentas.cobraMedio)}),
                     style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ],
             ],
@@ -2667,16 +2668,16 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(_avisoExcelVarios, style: t.textTheme.bodyLarge),
         ),
-      Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Toca una línea para cambiarla.', style: suave)),
+      Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(tr('Toca una línea para cambiarla.'), style: suave)),
       Grupo(
         margen: EdgeInsets.zero,
         hijos: <Widget>[
-          _filaResumen('Nombre', _nombre.text.trim(), _Q.nombre),
-          _filaResumen('Tipo de san', _porNumeros ? 'Por números' : 'Igual para todos', _Q.modalidad),
-          _filaResumen(_porNumeros ? 'Cada número' : 'Cuota por persona', _moneda.escribe(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
+          _filaResumen(tr('Nombre'), _nombre.text.trim(), _Q.nombre),
+          _filaResumen(tr('Tipo de san'), _porNumeros ? tr('Por números') : tr('Igual para todos'), _Q.modalidad),
+          _filaResumen(_porNumeros ? tr('Cada número') : tr('Cuota por persona'), _moneda.escribe(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
           if (_medida != null) ...<Widget>[
             Fila(
-              titulo: 'Se paga',
+              titulo: tr('Se paga'),
               alTocar: () => verFechasAMedida(context, _medida!),
               flecha: true,
               fin: ConstrainedBox(
@@ -2686,51 +2687,51 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               ),
             ),
             Fila(
-              titulo: 'Primer pago',
+              titulo: tr('Primer pago'),
               fin: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
                 child: Text('${fechaCorta(_medida!.first)} ${_medida!.first.year}',
                     textAlign: TextAlign.end, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600)),
               ),
             ),
-            const Fila(titulo: '¿Quién cobra primero?', subtitulo: 'Las fechas las trae tu lista.'),
+            Fila(titulo: tr('¿Quién cobra primero?'), subtitulo: tr('Las fechas las trae tu lista.')),
           ] else ...<Widget>[
-            _filaResumen('Se paga', _cadaCuantoTexto, _Q.frecuencia),
-            _filaResumen(_migrar ? 'Primera entrega' : 'Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
+            _filaResumen(tr('Se paga'), _cadaCuantoTexto, _Q.frecuencia),
+            _filaResumen(_migrar ? tr('Primera entrega') : tr('Primer pago'), pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
           ],
-          _filaResumen(_porNumeros ? 'Números' : 'Personas', '${_porNumeros ? _numeros : _participantes}', _Q.cuantas),
+          _filaResumen(_porNumeros ? tr('Números') : tr('Personas'), '${_porNumeros ? _numeros : _participantes}', _Q.cuantas),
           if (_porNumeros) ...<Widget>[
-            _filaResumen('Fechas', '${_fechasPorNumeros}', _Q.porFecha),
-            _filaResumen('Cobran por fecha', '${_porFecha > 0 ? _porFecha : _kFecha}', _Q.porFecha),
+            _filaResumen(tr('Fechas'), '${_fechasPorNumeros}', _Q.porFecha),
+            _filaResumen(tr('Cobran por fecha'), '${_porFecha > 0 ? _porFecha : _kFecha}', _Q.porFecha),
             if (_preguntaOrdenNumeros)
-              _filaResumen('¿Quién cobra primero?', _aMano ? 'Tú pones las fechas' : 'Lo sortea la app', _Q.orden),
+              _filaResumen(tr('¿Quién cobra primero?'), _aMano ? tr('Tú pones las fechas') : tr('Lo sortea la app'), _Q.orden),
             if (_preguntaOrdenNumeros && !_aMano)
-              _filaResumen('Fecha preferida', _pideFecha ? 'Cada quien la dice' : 'No se pregunta', _Q.orden),
-            _filaResumen('Máximo por persona', _sinTope ? 'Sin tope' : contar(_topeUsado, 'número', 'números'), _Q.maximo),
-            if (_ofreceLlevo) _filaResumen('Tú llevas', cantidadTexto(_llevo, _escalaLlevo), _Q.misNumeros),
-            _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
+              _filaResumen(tr('Fecha preferida'), _pideFecha ? tr('Cada quien la dice') : tr('No se pregunta'), _Q.orden),
+            _filaResumen(tr('Máximo por persona'), _sinTope ? tr('Sin tope') : contar(_topeUsado, tr('número'), tr('números')), _Q.maximo),
+            if (_ofreceLlevo) _filaResumen(tr('Tú llevas'), cantidadTexto(_llevo, _escalaLlevo), _Q.misNumeros),
+            _filaResumen(tr('Reparte los números'), _asigna == AsignaNumeros.organizadora ? tr('Tú') : tr('Cada quien al entrar'), _Q.reparte),
           ] else ...<Widget>[
             if (_migrar)
-              const Fila(titulo: '¿Quién cobra primero?', subtitulo: 'Tú pones a cada quien en su fecha.')
+              Fila(titulo: tr('¿Quién cobra primero?'), subtitulo: tr('Tú pones a cada quien en su fecha.'))
             else
-              _filaResumen('¿Quién cobra primero?', _ordenTexto, _Q.orden),
+              _filaResumen(tr('¿Quién cobra primero?'), _ordenTexto, _Q.orden),
             if (_seRifa && _rifaTieneOpciones)
-              _filaResumen('¿Cuándo se rifa?', _cuando == CuandoRifa.alReunir ? 'Al reunir el dinero' : '$_diasAntes días antes', _Q.cuandoRifa)
+              _filaResumen(tr('¿Cuándo se rifa?'), _cuando == CuandoRifa.alReunir ? tr('Al reunir el dinero') : tr('{diasAntes} días antes', {'diasAntes': _diasAntes}), _Q.cuandoRifa)
             else if (_seRifa)
-              const Fila(
-                titulo: '¿Cuándo se rifa?',
-                subtitulo: 'Cuando se reúna el dinero: todos le pagan a quien organiza, que después de la rifa le entrega al que salió.',
+              Fila(
+                titulo: tr('¿Cuándo se rifa?'),
+                subtitulo: tr('Cuando se reúna el dinero: todos le pagan a quien organiza, que después de la rifa le entrega al que salió.'),
               ),
           ],
           if (!(_seRifa && _cuando == CuandoRifa.alReunir))
-            _filaResumen('Se le paga', _pagoVia == PagoVia.organizadora ? 'A ti' : 'Directo a quien cobra', _Q.aQuien),
+            _filaResumen(tr('Se le paga'), _pagoVia == PagoVia.organizadora ? tr('A ti') : tr('Directo a quien cobra'), _Q.aQuien),
           if (_puedeCambiarGanancia)
-            _filaResumen('Comisión', _gananciaOn ? '$_gananciaPct %' : 'No', _Q.comision)
+            _filaResumen(tr('Comisión'), _gananciaOn ? '$_gananciaPct %' : tr('No'), _Q.comision)
           else
             Fila(
-              titulo: 'Comisión',
-              subtitulo: 'Ya hay gente dentro: no se puede cambiar.',
-              fin: Text(_gananciaOn ? '$_gananciaPct %' : 'Sin comisión', style: t.textTheme.bodyLarge),
+              titulo: tr('Comisión'),
+              subtitulo: tr('Ya hay gente dentro: no se puede cambiar.'),
+              fin: Text(_gananciaOn ? '$_gananciaPct %' : tr('Sin comisión'), style: t.textTheme.bodyLarge),
             ),
         ],
       ),
@@ -2743,7 +2744,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         margen: EdgeInsets.zero,
         hijos: <Widget>[
           Fila(
-            titulo: 'Más opciones',
+            titulo: tr('Más opciones'),
             fin: Icon(_mas ? Icons.expand_less_rounded : Icons.expand_more_rounded),
             alTocar: () => setState(() => _mas = !_mas),
           ),
@@ -2755,8 +2756,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           margen: EdgeInsets.zero,
           hijos: <Widget>[
             Fila(
-              titulo: 'Días de gracia',
-              subtitulo: 'Días después de la fecha antes de marcar a alguien como atrasado. 0 es sin gracia.',
+              titulo: tr('Días de gracia'),
+              subtitulo: tr('Días después de la fecha antes de marcar a alguien como atrasado. 0 es sin gracia.'),
               fin: PasoContador(valor: _gracia, minimo: 0, maximo: 7, alCambiar: (int v) => setState(() => _gracia = v)),
             ),
             if (_porNumeros)
@@ -2765,15 +2766,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('Lo mínimo que se puede llevar', style: t.textTheme.bodyLarge),
+                    Text(tr('Lo mínimo que se puede llevar'), style: t.textTheme.bodyLarge),
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
                       child: SegmentedButton<bool>(
                         key: const Key('minimo-numero'),
-                        segments: const <ButtonSegment<bool>>[
-                          ButtonSegment<bool>(value: false, label: Text('Un número')),
-                          ButtonSegment<bool>(value: true, label: Text('Medio número')),
+                        segments: <ButtonSegment<bool>>[
+                          ButtonSegment<bool>(value: false, label: Text(tr('Un número'))),
+                          ButtonSegment<bool>(value: true, label: Text(tr('Medio número'))),
                         ],
                         selected: <bool>{_medios},
                         showSelectedIcon: false,
@@ -2786,15 +2787,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             if (!modoReal)
               MergeSemantics(
                 child: Fila(
-                  titulo: 'Entran solos con el enlace',
-                  subtitulo: _entranSolos ? 'Cada persona entra con el enlace o el código.' : 'Tú apruebas a cada persona.',
+                  titulo: tr('Entran solos con el enlace'),
+                  subtitulo: _entranSolos ? tr('Cada persona entra con el enlace o el código.') : tr('Tú apruebas a cada persona.'),
                   fin: Switch(value: _entranSolos, onChanged: (bool v) => setState(() => _entranSolos = v)),
                 ),
               ),
             if (entradaVisible('pagosExtra'))
               MergeSemantics(
                 child: Fila(
-                  titulo: 'Hay meses con pagos extra',
+                  titulo: tr('Hay meses con pagos extra'),
                   // El servidor todavía no guarda los pagos extra: conectado, abre «llega en la próxima entrega».
                   fin: Switch(
                     value: _hayExtras,
@@ -2813,7 +2814,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           DropdownButtonFormField<int>(
             initialValue: _mesExtra,
             isExpanded: true,
-            decoration: campo('Mes'),
+            decoration: campo(tr('Mes')),
             items: <DropdownMenuItem<int>>[
               for (int m = 1; m <= 12; m++) DropdownMenuItem<int>(value: m, child: Text(tr(_meses[m - 1]))),
             ],
@@ -2828,12 +2829,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             child: TextButton.icon(
               onPressed: _extras.length >= 6 ? null : () => _cambiarCalendario(() => _extras.add(_ExtraEditable(10, ''))),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Agregar otro día extra'),
+              label: Text(tr('Agregar otro día extra')),
             ),
           ),
           if (_errorExtras != null) ErrorConIcono(_errorExtras!),
           const SizedBox(height: 4),
-          Text('Cada pago extra es una cuota más del mismo monto y un turno más.', style: suave),
+          Text(tr('Cada pago extra es una cuota más del mismo monto y un turno más.'), style: suave),
         ],
       ],
       if (_errorReal != null) ErrorConIcono(_errorReal!),
@@ -2899,22 +2900,22 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     switch (q) {
       case _Q.cuantas:
         if (_porNumeros && _numeros * escala < tomados) {
-          return 'Ya hay ${cantidadTexto(tomados, escala)} ${tomados == escala ? 'tomado' : 'tomados'}: '
-              'el san no puede tener menos.';
+          return tr('Ya hay {cantidadTexto} {v1}: '
+              'el san no puede tener menos.', {'cantidadTexto': cantidadTexto(tomados, escala), 'v1': tomados == escala ? tr('tomado') : tr('tomados')});
         }
         if (!_porNumeros && _participantes < tomados ~/ escala) {
-          return 'Ya son ${contar(tomados ~/ escala, 'persona', 'personas')}: el san no puede tener menos.';
+          return tr('Ya son {contar}: el san no puede tener menos.', {'contar': contar(tomados ~/ escala, tr('persona'), tr('personas'))});
         }
         return null;
       case _Q.porFecha:
         // Con el sorteo de la app, cada quien cobra todos sus números el mismo día.
         if (_porNumeros && !_aMano && _porFecha > 0 && _porFecha * escala < _maxLleva) {
-          return 'Con esos cambios el san ya no cuadra con los números que ya tomaron.';
+          return tr('Con esos cambios el san ya no cuadra con los números que ya tomaron.');
         }
         return null;
       case _Q.maximo:
         if (_porNumeros && !_sinTope && _topeUsado * escala < _maxLleva) {
-          return 'Alguien ya lleva ${cantidadTexto(_maxLleva, escala)}: el máximo no puede ser menor.';
+          return tr('Alguien ya lleva {cantidadTexto}: el máximo no puede ser menor.', {'cantidadTexto': cantidadTexto(_maxLleva, escala)});
         }
         return null;
       default:
@@ -3001,15 +3002,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// Por qué «Guardar cambios» está apagado habiendo cambios (nulo si se puede).
   String? get _razonDeGuardar {
-    if (_nombre.text.trim().isEmpty) return 'Falta el nombre del san.';
+    if (_nombre.text.trim().isEmpty) return tr('Falta el nombre del san.');
     final Map<String, Object?> c = _cambios;
     if (c.length == 1 && c.containsKey('nombre')) return null;
     final String? limite = _errorDe(_Q.cuantas) ?? _errorDe(_Q.porFecha) ?? _errorDe(_Q.maximo) ?? _errorTopePersonas;
     if (limite != null) return limite;
     if (_porNumeros && _fechasPorNumeros < 2) {
-      return 'Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.';
+      return tr('Así nadie ahorra: cada número cobraría lo mismo que paga. Elige cuántos cobran por fecha.');
     }
-    return _paso1Ok && _diasOk ? null : 'Revisa lo que falta antes de guardar.';
+    return _paso1Ok && _diasOk ? null : tr('Revisa lo que falta antes de guardar.');
   }
 
   Future<void> _atrasAlEditar() async {
@@ -3027,10 +3028,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       final bool? salir = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: const Text('¿Salir sin guardar los cambios?'),
+          title: Text(tr('¿Salir sin guardar los cambios?')),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Salir')),
-            FilledButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Seguir editando')),
+            TextButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Salir'))),
+            FilledButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Seguir editando'))),
           ],
         ),
       );
@@ -3050,11 +3051,11 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         context: context,
         builder: (BuildContext d) => AlertDialog(
           content: Text(
-              '${otros == 1 ? 'Le llegará un aviso a 1 persona' : 'Les llegará un aviso a $otros personas'}. '
-              '¿Guardar los cambios?'),
+              tr('{v1}. '
+              '¿Guardar los cambios?', {'v1': otros == 1 ? tr('Le llegará un aviso a 1 persona') : tr('Les llegará un aviso a {otros} personas', {'otros': otros})})),
           actions: <Widget>[
-            TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Guardar')),
+            TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
+            FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(tr('Guardar'))),
           ],
         ),
       );
@@ -3078,7 +3079,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       if (!mounted) return;
       setState(() {
         _creando = false;
-        _errorReal = 'No pudimos guardar los cambios. Revisa tu conexión e inténtalo de nuevo.';
+        _errorReal = tr('No pudimos guardar los cambios. Revisa tu conexión e inténtalo de nuevo.');
       });
       return;
     }
@@ -3086,7 +3087,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _terminado = true;
     // El aviso va después de volver: al cambiar de ruta se cierra el que esté a la vista.
     volver(context, '/san/${san.id}');
-    avisar(context, 'Cambios guardados.');
+    avisar(context, tr('Cambios guardados.'));
   }
 
   List<Widget> _cuerpoEditar(ThemeData t) {
@@ -3095,15 +3096,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final bool cerrado = _fechasRepartidas;
     final int otros = _otrosDentro;
     final String aviso = cerrado
-        ? 'Ya se repartieron las fechas: solo puedes cambiar el nombre.'
+        ? tr('Ya se repartieron las fechas: solo puedes cambiar el nombre.')
         : otros == 0
-            ? 'Todavía no ha entrado nadie más: puedes cambiar lo que quieras.'
+            ? tr('Todavía no ha entrado nadie más: puedes cambiar lo que quieras.')
             : otros == 1
-                ? 'Ya entró 1 persona. Si cambias la cuota o las fechas, le llega un aviso y puede salir si no está de acuerdo.'
-                : 'Ya entraron $otros personas. Si cambias la cuota o las fechas, les llega un aviso y pueden salir si no están de acuerdo.';
+                ? tr('Ya entró 1 persona. Si cambias la cuota o las fechas, le llega un aviso y puede salir si no está de acuerdo.')
+                : tr('Ya entraron {otros} personas. Si cambias la cuota o las fechas, les llega un aviso y pueden salir si no están de acuerdo.', {'otros': otros});
     final DateTime? pp = _diasOk ? _primerPago : null;
     final int tomados = san.totalNumeros;
-    final String yaHay = otros == 0 ? '' : ' · ya hay ${cantidadSola(tomados, san.escala)} ${tomados == san.escala ? 'tomado' : 'tomados'}';
+    final String yaHay = otros == 0 ? '' : tr(' · ya hay {cantidadSola} {v1}', {'cantidadSola': cantidadSola(tomados, san.escala), 'v1': tomados == san.escala ? tr('tomado') : tr('tomados')});
     // Un san con fechas a la medida no tiene calendario que cambiar.
     final bool aMedida = san.aMedida;
     Widget fija(String etiqueta, String valor) => Fila(
@@ -3123,36 +3124,36 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       const SizedBox(height: 16),
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text('Toca una línea para cambiarla.',
+        child: Text(tr('Toca una línea para cambiarla.'),
             style: t.textTheme.labelMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ),
       Grupo(
         margen: EdgeInsets.zero,
         hijos: <Widget>[
-          _filaResumen('Nombre', _nombre.text.trim(), _Q.nombre),
+          _filaResumen(tr('Nombre'), _nombre.text.trim(), _Q.nombre),
           if (!cerrado) ...<Widget>[
             _filaResumen(
-                _porNumeros ? 'Cada número' : 'Cuota por persona', _moneda.escribe(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
+                _porNumeros ? tr('Cada número') : tr('Cuota por persona'), _moneda.escribe(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
             if (aMedida)
-              fija('Se paga', textoEnFechasAMedida(san.fechasCobro.length))
+              fija(tr('Se paga'), textoEnFechasAMedida(san.fechasCobro.length))
             else ...<Widget>[
-              _filaResumen('Se paga', _cadaCuantoTexto, _Q.frecuencia),
-              _filaResumen('Primer pago', pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
+              _filaResumen(tr('Se paga'), _cadaCuantoTexto, _Q.frecuencia),
+              _filaResumen(tr('Primer pago'), pp == null ? '' : '${fechaCorta(pp)} ${pp.year}', _Q.primero),
             ],
             if (!aMedida)
-              _filaResumen(_porNumeros ? 'Números' : 'Personas',
+              _filaResumen(_porNumeros ? tr('Números') : tr('Personas'),
                   _porNumeros ? '$_numeros$yaHay' : '$_participantes', _Q.cuantas),
             if (_porNumeros) ...<Widget>[
-              if (!aMedida) _filaResumen('Fechas', '$_fechasPorNumeros', _Q.porFecha),
-              if (!_aMano) _filaResumen('Fecha preferida', _pideFecha ? 'Cada quien la dice' : 'No se pregunta', _Q.fechaPreferida),
-              _filaResumen('Máximo por persona', _sinTope ? 'Sin tope' : contar(_topeUsado, 'número', 'números'), _Q.maximo),
+              if (!aMedida) _filaResumen(tr('Fechas'), '$_fechasPorNumeros', _Q.porFecha),
+              if (!_aMano) _filaResumen(tr('Fecha preferida'), _pideFecha ? tr('Cada quien la dice') : tr('No se pregunta'), _Q.fechaPreferida),
+              _filaResumen(tr('Máximo por persona'), _sinTope ? tr('Sin tope') : contar(_topeUsado, tr('número'), tr('números')), _Q.maximo),
               if (san.sabePersonas)
-                _filaResumen('Tope de personas',
-                    _topePersonas == null ? 'Sin tope' : contar(_topePersonas!, 'persona', 'personas'), _Q.topePersonas),
+                _filaResumen(tr('Tope de personas'),
+                    _topePersonas == null ? tr('Sin tope') : contar(_topePersonas!, tr('persona'), tr('personas')), _Q.topePersonas),
             ],
             if (!(_seRifa && _cuando == CuandoRifa.alReunir))
-              _filaResumen('Se le paga', _pagoVia == PagoVia.organizadora ? 'A ti' : 'Directo a quien cobra', _Q.aQuien),
-            _filaResumen('Comisión', _gananciaOn ? '$_gananciaPct %' : 'No', _Q.comision),
+              _filaResumen(tr('Se le paga'), _pagoVia == PagoVia.organizadora ? tr('A ti') : tr('Directo a quien cobra'), _Q.aQuien),
+            _filaResumen(tr('Comisión'), _gananciaOn ? '$_gananciaPct %' : tr('No'), _Q.comision),
           ],
         ],
       ),
@@ -3179,14 +3180,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final Widget? barra;
     if (_q == _Q.resumen && _modoEditar) {
       barra = _barraSeguir(t,
-          texto: _creando ? 'Guardando…' : 'Guardar cambios',
+          texto: _creando ? tr('Guardando…') : tr('Guardar cambios'),
           puede: hayCambios && _razonDeGuardar == null,
           ocupado: _creando,
           alTocar: _guardarCambios,
           razon: _creando || !hayCambios ? null : _razonDeGuardar);
     } else if (_q == _Q.resumen) {
       barra = _barraSeguir(t,
-          texto: _creando ? 'Creando tu san…' : 'Crear san',
+          texto: _creando ? tr('Creando tu san…') : tr('Crear san'),
           puede: _puedeCrear,
           ocupado: _creando,
           alTocar: _crear,
@@ -3194,14 +3195,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           );
     } else if (k.seguir) {
       barra = _barraSeguir(t,
-          texto: cambiando ? 'Guardar y volver' : 'Seguir',
+          texto: cambiando ? tr('Guardar y volver') : tr('Seguir'),
           puede: _okDe(_q),
           alTocar: () => _enviar(_q),
           // El error de un campo ya se ve bajo el campo: no se repite junto al botón.
           razon: _errorDe(_q) != null ? null : _razonDe(_q),
           atras: conAtras);
     } else if (conAtras) {
-      barra = _barraSeguir(t, texto: 'Seguir', puede: false, alTocar: () {}, atras: true, conSeguir: false);
+      barra = _barraSeguir(t, texto: tr('Seguir'), puede: false, alTocar: () {}, atras: true, conSeguir: false);
     } else {
       barra = null;
     }
@@ -3211,20 +3212,20 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         if (!didPop) {
           _atras();
         } else if (!_modoEditar && !_terminado && sinTerminar.de('nuevo-$_codigo') != null) {
-          avisar(context, 'Quedó guardado. Lo sigues cuando quieras.');
+          avisar(context, tr('Quedó guardado. Lo sigues cuando quieras.'));
         }
       },
       child: Scaffold(
         appBar: AppBar(
           // F38: donde solo se elige («¿Qué quieres hacer?», «¿Dónde lo llevas hoy?»…) no hay nada que guardar.
           title: _modoEditar
-              ? const Text('Editar el san')
+              ? Text(tr('Editar el san'))
               : _q == _Q.queHacer || _q == _Q.dondeLoLlevas || _q == _Q.excel || _q == _Q.plantillas
-              ? const Text('Nuevo san')
-              : const TituloSeGuarda('Nuevo san'),
+              ? Text(tr('Nuevo san'))
+              : TituloSeGuarda(tr('Nuevo san')),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Volver',
+            tooltip: tr('Volver'),
             onPressed: _atras,
           ),
         ),
@@ -3238,7 +3239,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             CabezaRegistro(
               paso: numerada ? n + 1 : l.length,
               total: l.isEmpty ? 1 : l.length,
-              etiqueta: numerada && !cambiando ? (totalFijo ? 'Pregunta ${n + 1} de ${l.length}' : 'Pregunta ${n + 1}') : null,
+              etiqueta: numerada && !cambiando ? (totalFijo ? tr('Pregunta {v1} de {l}', {'v1': n + 1, 'l': l.length}) : tr('Pregunta {v1}', {'v1': n + 1})) : null,
               progreso: numerada && !cambiando && totalFijo,
               titulo: cambiando ? _tituloDeCambio(_q, k.titulo) : k.titulo,
               detalle: k.ayuda,
@@ -3268,7 +3269,7 @@ int duracionPropuesta(List<int> validas) =>
 
 /// La nota bajo el selector: hasta 5 duraciones, las más parecidas a la propuesta (en proporción), en orden.
 String notaDeDuraciones(int numeros, List<int> validas) {
-  if (validas.length == 1) return 'Con $numeros números solo puede durar ${validas.first} fechas.';
+  if (validas.length == 1) return tr('Con {numeros} números solo puede durar {validas} fechas.', {'numeros': numeros, 'validas': validas.first});
   final int p = duracionPropuesta(validas);
   double lejos(int d) => d > p ? d / p : p / d;
   final List<int> cerca = <int>[...validas]..sort((int a, int b) {
@@ -3276,18 +3277,18 @@ String notaDeDuraciones(int numeros, List<int> validas) {
       return c != 0 ? c : a.compareTo(b);
     });
   final List<int> v = cerca.take(5).toList()..sort();
-  final String lista = '${v.sublist(0, v.length - 1).join(', ')} o ${v.last}';
-  return 'Con $numeros números puede durar $lista fechas: son las que reparten parejo.';
+  final String lista = tr('{v} o {v2}', {'v': v.sublist(0, v.length - 1).join(', '), 'v2': v.last});
+  return tr('Con {numeros} números puede durar {lista} fechas: son las que reparten parejo.', {'numeros': numeros, 'lista': lista});
 }
 
 /// H8: lo que dice «Que lo sortee la app» en la pregunta del orden de un san por números.
 String textoSubtituloSorteo(int cobranPorFecha) => cobranPorFecha <= 1
-    ? 'MiSan sortea las fechas. Cada persona lleva 1 número.'
-    : 'MiSan sortea las fechas. Cada persona lleva hasta $cobranPorFecha números y los cobra todos el mismo día.';
+    ? tr('MiSan sortea las fechas. Cada persona lleva 1 número.')
+    : tr('MiSan sortea las fechas. Cada persona lleva hasta {cobranPorFecha} números y los cobra todos el mismo día.', {'cobranPorFecha': cobranPorFecha});
 
 /// H8: lo que dice «Yo pongo las fechas».
-const String textoSubtituloAMano = 'Tú decides quién cobra cuándo. Quien lleva 2 números cobra en 2 fechas distintas.';
+String get textoSubtituloAMano => tr('Tú decides quién cobra cuándo. Quien lleva 2 números cobra en 2 fechas distintas.');
 
 /// H9: «Sin tope» y «Pongo un máximo».
-const String textoSubtituloSinTope = 'Cada quien lleva los números que quiera. Cada número cobra en su propia fecha.';
-const String textoSubtituloMaximo = 'Tú decides hasta cuántos números puede llevar una persona.';
+String get textoSubtituloSinTope => tr('Cada quien lleva los números que quiera. Cada número cobra en su propia fecha.');
+String get textoSubtituloMaximo => tr('Tú decides hasta cuántos números puede llevar una persona.');

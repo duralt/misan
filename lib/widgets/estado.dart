@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import 'iconos.dart';
 
@@ -49,7 +50,7 @@ class EstadoTexto extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColoresMiSan k = context.col;
     if (esProximo) {
-      return _etiqueta('Próximo', k.primarioClaro, k.sobrePrimarioClaro);
+      return _etiqueta(tr('Próximo'), k.primarioClaro, k.sobrePrimarioClaro);
     }
     final ColorScheme c = Theme.of(context).colorScheme;
     switch (cuota!) {
@@ -62,7 +63,7 @@ class EstadoTexto extends StatelessWidget {
             const SizedBox(width: 4),
             Flexible(
               child: Text(
-                texto ?? (cuota == EstadoCuota.propia ? 'Tu cuota' : 'Confirmado'),
+                texto ?? (cuota == EstadoCuota.propia ? tr('Tu cuota') : tr('Confirmado')),
                 style: Theme.of(context)
                     .textTheme
                     .bodyMedium!
@@ -72,14 +73,14 @@ class EstadoTexto extends StatelessWidget {
           ],
         );
       case EstadoCuota.porConfirmar:
-        return _etiqueta(texto ?? 'Por confirmar', k.pendienteFondo, k.pendiente);
+        return _etiqueta(texto ?? tr('Por confirmar'), k.pendienteFondo, k.pendiente);
       case EstadoCuota.pendiente:
-        return _etiqueta(texto ?? 'Pendiente', k.pendienteFondo, k.pendiente);
+        return _etiqueta(texto ?? tr('Pendiente'), k.pendienteFondo, k.pendiente);
       case EstadoCuota.atrasado:
-        return _etiqueta(texto ?? 'Atrasado', k.errorFondo, k.error,
+        return _etiqueta(texto ?? tr('Atrasado'), k.errorFondo, k.error,
             conIcono: true);
       case EstadoCuota.noLlego:
-        return _etiqueta(texto ?? 'No llegó', k.errorFondo, k.error,
+        return _etiqueta(texto ?? tr('No llegó'), k.errorFondo, k.error,
             conIcono: true);
     }
   }

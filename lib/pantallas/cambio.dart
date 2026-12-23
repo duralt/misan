@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/grupo.dart';
 
@@ -53,13 +54,13 @@ class _HojaCambio extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('Cambio de turno', style: t.textTheme.titleLarge),
+              Text(tr('Cambio de turno'), style: t.textTheme.titleLarge),
               const SizedBox(height: 8),
-              Text('No tienes ningún pedido de cambio de turno.', style: t.textTheme.bodyLarge),
+              Text(tr('No tienes ningún pedido de cambio de turno.'), style: t.textTheme.bodyLarge),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Listo'),
+                child: Text(tr('Listo')),
               ),
             ],
           ),
@@ -80,18 +81,18 @@ class _HojaCambio extends StatelessWidget {
           borde: true,
           hijos: <Widget>[
             Fila(
-              titulo: 'Franklin Tavárez',
+              titulo: tr('Franklin Tavárez'),
               subtitulo: pendiente
-                  ? 'Ahora: turno 9 · 30 ene'
-                  : (aprobado ? 'Turno 8 · 15 ene' : 'Turno 9 · 30 ene'),
-              fin: pendiente ? Text('Pasa al 8 · 15 ene', style: fuerte) : null,
+                  ? tr('Ahora: turno 9 · 30 ene')
+                  : (aprobado ? tr('Turno 8 · 15 ene') : tr('Turno 9 · 30 ene')),
+              fin: pendiente ? Text(tr('Pasa al 8 · 15 ene'), style: fuerte) : null,
             ),
             Fila(
-              titulo: 'Yudelka Batista',
+              titulo: tr('Yudelka Batista'),
               subtitulo: pendiente
-                  ? 'Ahora: turno 8 · 15 ene'
-                  : (aprobado ? 'Turno 9 · 30 ene' : 'Turno 8 · 15 ene'),
-              fin: pendiente ? Text('Pasa al 9 · 30 ene', style: fuerte) : null,
+                  ? tr('Ahora: turno 8 · 15 ene')
+                  : (aprobado ? tr('Turno 9 · 30 ene') : tr('Turno 8 · 15 ene')),
+              fin: pendiente ? Text(tr('Pasa al 9 · 30 ene'), style: fuerte) : null,
             ),
           ],
         );
@@ -100,17 +101,17 @@ class _HojaCambio extends StatelessWidget {
         final List<Widget> botones;
         if (pendiente) {
           cuerpo = <Widget>[
-            _linea(context, Icons.check_circle_rounded, c.secondary, 'Yudelka ya aceptó'),
+            _linea(context, Icons.check_circle_rounded, c.secondary, tr('Yudelka ya aceptó')),
             _linea(context, Icons.hourglass_empty_rounded, context.col.pendiente,
-                'Falta tu aprobación como quien administra'),
+                tr('Falta tu aprobación como quien administra')),
             const SizedBox(height: 4),
             Text(
-              'Los dos siguen pagando igual; solo cambia la fecha en que reciben.',
+              tr('Los dos siguen pagando igual; solo cambia la fecha en que reciben.'),
               style: t.textTheme.bodyMedium,
             ),
             const SizedBox(height: 8),
             Text(
-              'Al aprobar, se actualiza la ronda y avisamos por WhatsApp a los miembros.',
+              tr('Al aprobar, se actualiza la ronda y avisamos por WhatsApp a los miembros.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ];
@@ -123,13 +124,13 @@ class _HojaCambio extends StatelessWidget {
                   if (padre.mounted) {
                     avisar(
                       padre,
-                      'Rechazaste el cambio. Le avisamos a Franklin T.',
-                      accion: 'Deshacer',
+                      tr('Rechazaste el cambio. Le avisamos a Franklin T.'),
+                      accion: tr('Deshacer'),
                       alTocar: estado.reponerCambio,
                     );
                   }
                 },
-                child: const Text('Rechazar'),
+                child: Text(tr('Rechazar')),
               ),
             ),
             const SizedBox(width: 12),
@@ -141,13 +142,13 @@ class _HojaCambio extends StatelessWidget {
                   if (padre.mounted) {
                     avisar(
                       padre,
-                      'Cambio aprobado. Avisamos a los miembros.',
-                      accion: 'Deshacer',
+                      tr('Cambio aprobado. Avisamos a los miembros.'),
+                      accion: tr('Deshacer'),
                       alTocar: estado.reponerCambio,
                     );
                   }
                 },
-                child: const Text('Aprobar cambio'),
+                child: Text(tr('Aprobar cambio')),
               ),
             ),
           ];
@@ -155,15 +156,15 @@ class _HojaCambio extends StatelessWidget {
           cuerpo = <Widget>[
             aprobado
                 ? _linea(context, Icons.check_circle_rounded, c.secondary,
-                    'Aprobaste el cambio. La ronda ya está actualizada.')
+                    tr('Aprobaste el cambio. La ronda ya está actualizada.'))
                 : _linea(context, Icons.cancel_outlined, c.error,
-                    'Rechazaste el cambio. Los turnos siguen igual.'),
+                    tr('Rechazaste el cambio. Los turnos siguen igual.')),
           ];
           botones = <Widget>[
             Expanded(
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Listo'),
+                child: Text(tr('Listo')),
               ),
             ),
           ];
@@ -177,10 +178,10 @@ class _HojaCambio extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text('Solicitud de cambio de turno', style: t.textTheme.titleLarge),
+                Text(tr('Solicitud de cambio de turno'), style: t.textTheme.titleLarge),
                 const SizedBox(height: 4),
                 Text(
-                  'San de la oficina · la pidió Franklin T. ayer',
+                  tr('San de la oficina · la pidió Franklin T. ayer'),
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),

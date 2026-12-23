@@ -1,3 +1,4 @@
+import '../../idioma.dart';
 import '../../widgets/abrir_una_vez.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -15,7 +16,7 @@ void invitarPorWhatsApp(BuildContext context, PorInvitar p, String san) {
   if (p.telefono.trim().isEmpty) {
     // Sin celular no hay a quién abrirle WhatsApp: se copia el mismo mensaje, con su motivo.
     Clipboard.setData(ClipboardData(text: p.mensaje));
-    avisar(context, 'Copiamos el mensaje con el enlace.');
+    avisar(context, tr('Copiamos el mensaje con el enlace.'));
     return;
   }
   abrirEnlaceUnaVez(urlWhatsApp(p.telefono, texto: p.mensaje));
@@ -34,7 +35,7 @@ class BotonInvitar extends StatelessWidget {
     final bool conCelular = persona.telefono.trim().isNotEmpty;
     return TextButton.icon(
       icon: Icon(conCelular ? Icons.chat_rounded : Icons.link_rounded),
-      label: Text(conCelular ? 'Invitar por WhatsApp' : 'Copiar su mensaje'),
+      label: Text(conCelular ? tr('Invitar por WhatsApp') : tr('Copiar su mensaje')),
       onPressed: () => unaVez('invitar-${persona.fila}', () async {
         invitarPorWhatsApp(context, persona, san);
         alTocar();

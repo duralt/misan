@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/acciones_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../servidor/servidor.dart';
@@ -70,7 +71,7 @@ class _EstadoTomarMas extends State<PantallaTomarMasReal> {
       await tomarMasReal(san.id, unidades, san.escala);
       if (!mounted) return;
       nav.pushReplacementNamed('/san/${san.id}');
-      avisar(context, 'Listo: ahora llevas ${cantidadTexto(total, san.escala)}.');
+      avisar(context, tr('Listo: ahora llevas {cantidadTexto}.', {'cantidadTexto': cantidadTexto(total, san.escala)}));
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
       // Puede haber cambiado lo que queda.
@@ -94,30 +95,30 @@ class _EstadoTomarMas extends State<PantallaTomarMasReal> {
     final int? elegida = cantidades.length == 1 ? cantidades.first : (cantidades.contains(_elegida) ? _elegida : null);
     final List<Widget> hijos = <Widget>[];
     if (_cargando) {
-      hijos.add(const Padding(
-        padding: EdgeInsets.only(top: 48),
-        child: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+      hijos.add(Padding(
+        padding: const EdgeInsets.only(top: 48),
+        child: Center(child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))),
       ));
     } else if (san == null) {
-      hijos.add(Text('No encontramos este san.', style: t.textTheme.bodyLarge));
+      hijos.add(Text(tr('No encontramos este san.'), style: t.textTheme.bodyLarge));
     } else if (libres <= 0) {
-      hijos.add(Text('Ya no quedan números libres en este san.', style: t.textTheme.bodyLarge));
+      hijos.add(Text(tr('Ya no quedan números libres en este san.'), style: t.textTheme.bodyLarge));
     } else {
       hijos.addAll(<Widget>[
         Semantics(
           header: true,
           child: Text(
             libres <= san.escala
-                ? 'Queda ${cantidadTexto(libres, san.escala)} libre'
-                : 'Quedan ${cantidadTexto(libres, san.escala)} libres',
+                ? tr('Queda {cantidadTexto} libre', {'cantidadTexto': cantidadTexto(libres, san.escala)})
+                : tr('Quedan {cantidadTexto} libres', {'cantidadTexto': cantidadTexto(libres, san.escala)}),
             style: t.textTheme.titleLarge,
           ),
         ),
         const SizedBox(height: 8),
         if (cantidades.isEmpty)
-          Text('Ya llevas lo más que se puede.', style: t.textTheme.bodyLarge)
+          Text(tr('Ya llevas lo más que se puede.'), style: t.textTheme.bodyLarge)
         else ...<Widget>[
-          Text('¿Cuántos más quieres?', style: t.textTheme.bodyLarge),
+          Text(tr('¿Cuántos más quieres?'), style: t.textTheme.bodyLarge),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -146,7 +147,7 @@ class _EstadoTomarMas extends State<PantallaTomarMasReal> {
               Expanded(
                 child: FilledButton(
                   onPressed: elegida == null || _tomando ? null : () => _tomar(san!, elegida),
-                  child: const Text('Tomar'),
+                  child: Text(tr('Tomar')),
                 ),
               ),
             ]),

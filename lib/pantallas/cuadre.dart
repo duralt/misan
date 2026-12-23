@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../ayudas.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import '../libro.dart';
 import '../salidas.dart';
 import '../tema.dart';
@@ -54,28 +55,28 @@ class PantallaCuadre extends StatelessWidget {
                                   estado.cubrirCuota(c.san, d.entrega, f.miembro);
                                   Navigator.of(hoja).pop();
                                   avisar(context,
-                                      'Cubriste la cuota de ${f.miembro.corto} del ${fechaSinDia(d.fecha)}.');
+                                      tr('Cubriste la cuota de {corto} del {fechaSinDia}.', {'corto': f.miembro.corto, 'fechaSinDia': fechaSinDia(d.fecha)}));
                                 },
-                                child: const Text('La cubro yo'),
+                                child: Text(tr('La cubro yo')),
                               )
                             : TextButton(
                                 onPressed: () {
                                   estado.cubiertaPagada(d.cubierta!.id);
                                   Navigator.of(hoja).pop();
                                 },
-                                child: const Text('Ya me la pagó'),
+                                child: Text(tr('Ya me la pagó')),
                               ),
                       ),
                   ],
                 ],
                 const SizedBox(height: 12),
-                Text('Ha pagado ${c.san.dinero(f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
-                Text('Ha cobrado ${c.san.dinero(f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
+                Text(tr('Ha pagado {dinero} (confirmado)', {'dinero': c.san.dinero(f.pagado)}), style: t.textTheme.bodyLarge),
+                Text(tr('Ha cobrado {dinero} (confirmado)', {'dinero': c.san.dinero(f.cobrado)}), style: t.textTheme.bodyLarge),
                 const SizedBox(height: 16),
-                Semantics(header: true, child: Text('Movimientos', style: t.textTheme.titleMedium)),
+                Semantics(header: true, child: Text(tr('Movimientos'), style: t.textTheme.titleMedium)),
                 const SizedBox(height: 8),
                 if (f.movimientos.isEmpty)
-                  Text('Todavía no hay movimientos.', style: t.textTheme.bodyMedium),
+                  Text(tr('Todavía no hay movimientos.'), style: t.textTheme.bodyMedium),
                 for (final Movimiento x in f.movimientos)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -85,7 +86,7 @@ class PantallaCuadre extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => Navigator.of(hoja).pop(),
-                  child: const Text('Entendido'),
+                  child: Text(tr('Entendido')),
                 ),
               ],
             ),
@@ -103,10 +104,10 @@ class PantallaCuadre extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(admin ? 'Cuadre del san' : 'Mi cuadre'),
+        title: Text(admin ? tr('Cuadre del san') : tr('Mi cuadre')),
         leading: BotonVolver(rutaDeSan(san)),
-        actions: const <Widget>[
-          BotonAyuda(Ayudas.cuadre, etiqueta: '¿Qué es el cuadre?'),
+        actions: <Widget>[
+          BotonAyuda(Ayudas.cuadre, etiqueta: tr('¿Qué es el cuadre?')),
         ],
       ),
       body: ListenableBuilder(
@@ -148,10 +149,10 @@ class PantallaCuadre extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: OutlinedButton(
                     onPressed: () {
-                      final String nombre = 'Cuadre de ${san.nombre}.xlsx';
+                      final String nombre = tr('Cuadre de {nombre}.xlsx', {'nombre': san.nombre});
                       descargarConAviso(context, nombre, cuadreXlsx(c));
                     },
-                    child: const Text('Descargar este cuadre (Excel)'),
+                    child: Text(tr('Descargar este cuadre (Excel)')),
                   ),
                 ),
             ],

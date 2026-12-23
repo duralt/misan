@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../idioma.dart';
 import '../tema.dart';
 import 'grupo.dart' show SeparadorGrupo;
 
@@ -94,12 +95,12 @@ class CabeceraPestana extends StatelessWidget {
     final Widget textos = saludo
         ? Semantics(
             header: true,
-            label: 'Hola, $titulo',
+            label: tr('Hola, {titulo}', {'titulo': titulo}),
             excludeSemantics: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('Hola,', style: apoyo),
+                Text(tr('Hola,'), style: apoyo),
                 Text(titulo,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

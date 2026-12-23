@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import '../tema.dart';
 
 /// Flecha de volver de todas las pantallas: un solo nombre, «Volver», que el lector lee una vez.
@@ -14,7 +15,7 @@ class BotonVolver extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       icon: const Icon(Icons.arrow_back_rounded),
-      tooltip: 'Volver',
+      tooltip: tr('Volver'),
       onPressed: () => volver(context, destino),
     );
   }

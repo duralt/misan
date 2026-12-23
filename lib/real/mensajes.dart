@@ -1,4 +1,5 @@
 import '../datos.dart';
+import '../idioma.dart';
 import '../servidor/modo.dart' show misanApp;
 import 'divisiones_reales.dart' show DivisionReal;
 
@@ -36,19 +37,19 @@ String mensajeEnlaceGeneral({
     if (eligen && topeUnidades != null) {
       if (escala == 2) {
         llevar = topeUnidades <= 1
-            ? ', medio número por persona'
-            : ', y puedes llevar desde medio número hasta ${cantidadSola(topeUnidades, escala)}';
+            ? tr(', medio número por persona')
+            : tr(', y puedes llevar desde medio número hasta {cantidadSola}', {'cantidadSola': cantidadSola(topeUnidades, escala)});
       } else {
-        llevar = topeUnidades <= 1 ? ', un número por persona' : ', y puedes llevar hasta $topeUnidades números';
+        llevar = topeUnidades <= 1 ? tr(', un número por persona') : tr(', y puedes llevar hasta {topeUnidades} números', {'topeUnidades': topeUnidades});
       }
     }
-    detalle = 'Es de ${moneda.escribe(cuota)} por número, $cada$llevar. ${cobra == null ? '' : 'Cada número cobra ${moneda.escribe(cobra)} una vez. '}';
+    detalle = tr('Es de {dinero} por número, {cada}{llevar}. {v1}', {'dinero': moneda.escribe(cuota), 'cada': cada, 'llevar': llevar, 'v1': cobra == null ? '' : tr('Cada número cobra {dinero} una vez. ', {'dinero': moneda.escribe(cobra)})});
   } else {
     detalle = personas == null
-        ? 'Es de ${moneda.escribe(cuota)} $cada. '
-        : 'Es de ${moneda.escribe(cuota)} $cada entre $personas personas: cada quien cobra ${moneda.escribe(cuota * personas)} una vez. ';
+        ? tr('Es de {dinero} {cada}. ', {'dinero': moneda.escribe(cuota), 'cada': cada})
+        : tr('Es de {dinero} {cada} entre {personas} personas: cada quien cobra {dinero2} una vez. ', {'dinero': moneda.escribe(cuota), 'cada': cada, 'personas': personas, 'dinero2': moneda.escribe(cuota * personas)});
   }
-  return '$organiza te invita a su san “$san” en MiSan. ${detalle}Entra aquí para ver los detalles y aceptar: $enlace';
+  return tr('{organiza} te invita a su san “{san}” en MiSan. {detalle}Entra aquí para ver los detalles y aceptar: {enlace}', {'organiza': organiza, 'san': san, 'detalle': detalle, 'enlace': enlace});
 }
 
 /// A2. La invitación personal a quien se agregó con la app. [unidades] y [escala] son los de `Armado`
@@ -79,42 +80,42 @@ String mensajeInvitacionPersonal({
   if (cobroPorTurno != null && cadaTexto != null && fechasSuyas.isNotEmpty) {
     final int pagas = (cuota * unidades / escala).round();
     final bool sinNombre0 = nombre.trim().isEmpty || RegExp(r'^Invitación \d+$').hasMatch(nombre.trim());
-    final String dias = <String>[for (final DateTime d in fechasSuyas) 'el ${fechaLarga(d).toLowerCase()}']
-        .reduce((String a, String b) => '$a y $b');
+    final String dias = <String>[for (final DateTime d in fechasSuyas) tr('el {fechaLarga}', {'fechaLarga': fechaLarga(d).toLowerCase()})]
+        .reduce((String a, String b) => tr('{a} y {b}', {'a': a, 'b': b}));
     final String cobras = fechasSuyas.length > 1
-        ? 'Cobras ${fechasSuyas.length} veces, ${moneda.escribe(cobroPorTurno)} cada vez: $dias.'
-        : 'Cobras ${moneda.escribe(cobroPorTurno)} $dias.';
-    return '${sinNombre0 ? 'Hola' : 'Hola $nombre'}, $organiza te invita a su san “$san” en MiSan: '
-        'llevas ${cantidadTexto(unidades, escala)} y pagas ${moneda.escribe(pagas)} $cadaTexto. $cobras '
-        'Entra aquí para ver los detalles y aceptar o no: $enlace';
+        ? tr('Cobras {fechasSuyas} veces, {dinero} cada vez: {dias}.', {'fechasSuyas': fechasSuyas.length, 'dinero': moneda.escribe(cobroPorTurno), 'dias': dias})
+        : tr('Cobras {dinero} {dias}.', {'dinero': moneda.escribe(cobroPorTurno), 'dias': dias});
+    return tr('{v1}, {organiza} te invita a su san “{san}” en MiSan: '
+        'llevas {cantidadTexto} y pagas {dinero} {cadaTexto}. {cobras} '
+        'Entra aquí para ver los detalles y aceptar o no: {enlace}', {'v1': sinNombre0 ? tr('Hola') : tr('Hola {nombre}', {'nombre': nombre}), 'organiza': organiza, 'san': san, 'cantidadTexto': cantidadTexto(unidades, escala), 'dinero': moneda.escribe(pagas), 'cadaTexto': cadaTexto, 'cobras': cobras, 'enlace': enlace});
   }
   final String turno = fechasCobro.length > 1
-      ? 'Cobras ${frasePuestos(fechasCobro)}. '
+      ? tr('Cobras {frasePuestos}. ', {'frasePuestos': frasePuestos(fechasCobro)})
       : fechaCobro != null
-          ? 'Cobras el ${fechaLarga(fechaCobro).toLowerCase()}. '
-          : (porSorteo ? 'El turno sale por sorteo. ' : '');
+          ? tr('Cobras el {fechaLarga}. ', {'fechaLarga': fechaLarga(fechaCobro).toLowerCase()})
+          : (porSorteo ? tr('El turno sale por sorteo. ') : '');
   final int total = (cuota * unidades / escala).round();
   // Sin nombre, o con «Invitación 2» (lo que pone el servidor), no se saluda por nombre.
   final bool sinNombre = nombre.trim().isEmpty || RegExp(r'^Invitación \d+$').hasMatch(nombre.trim());
-  return '${sinNombre ? 'Hola' : 'Hola $nombre'}, $organiza te invita a su san “$san” en MiSan: '
-      '${cantidadTexto(unidades, escala)}, ${moneda.escribe(total)} $frecuencia. '
-      '${turno}Entra aquí para ver los detalles y aceptar o no: $enlace';
+  return tr('{v1}, {organiza} te invita a su san “{san}” en MiSan: '
+      '{cantidadTexto}, {dinero} {frecuencia}. '
+      '{turno}Entra aquí para ver los detalles y aceptar o no: {enlace}', {'v1': sinNombre ? tr('Hola') : tr('Hola {nombre}', {'nombre': nombre}), 'organiza': organiza, 'san': san, 'cantidadTexto': cantidadTexto(unidades, escala), 'dinero': moneda.escribe(total), 'frecuencia': frecuencia, 'turno': turno, 'enlace': enlace});
 }
 
 /// Lo que lleva quien recibe la división: «medio número», «1 número» o «2 de sus 5 números» (en un san por números).
 String parteDeDivisionTexto(double numeros, double numerosQuedan) {
-  if (numeros < 1) return 'medio número';
+  if (numeros < 1) return tr('medio número');
   String entero(double x) => x == x.roundToDouble() ? '${x.round()}' : '$x';
   // Sin lo que le queda a quien divide, «1 de sus 1 números» sonaba a que se quedaba sin nada.
-  if (numerosQuedan <= 0) return numeros == 1 ? '1 número' : '${entero(numeros)} números';
-  return '${entero(numeros)} de sus ${entero(numeros + numerosQuedan)} números';
+  if (numerosQuedan <= 0) return numeros == 1 ? tr('1 número') : tr('{entero} números', {'entero': entero(numeros)});
+  return tr('{entero} de sus {entero2} números', {'entero': entero(numeros), 'entero2': entero(numeros + numerosQuedan)});
 }
 
 /// «medio número», «1 número», «2 números».
 String numerosTexto(double x) {
-  if (x < 1) return 'medio número';
+  if (x < 1) return tr('medio número');
   final String n = x == x.roundToDouble() ? '${x.round()}' : '$x';
-  return x == 1 ? '1 número' : '$n números';
+  return x == 1 ? tr('1 número') : tr('{n} números', {'n': n});
 }
 
 /// A3. Lo que se le manda a quien le dividen un número. Sin [llegaB] no dice lo que recibiría; sin
@@ -129,10 +130,10 @@ String mensajeDivision({
   required String enlace,
   required Moneda moneda,
 }) =>
-    '$de quiere dividir su número del san “$san” contigo en MiSan: tú llevarías $parte'
-    '${cuotaB == null ? '' : ', pagarías ${moneda.escribe(cuotaB)} cada fecha'}'
-    '${cuotaB == null || llegaB == null ? '' : ' y recibirías ${moneda.escribe(llegaB)}${fechaCobro == null ? '' : ' el ${fechaLarga(fechaCobro).toLowerCase()}'}'}. '
-    'Entra aquí para aceptar o decir que no: $enlace';
+    tr('{de} quiere dividir su número del san “{san}” contigo en MiSan: tú llevarías {parte}'
+    '{v1}'
+    '{v2}. '
+    'Entra aquí para aceptar o decir que no: {enlace}', {'de': de, 'san': san, 'parte': parte, 'v1': cuotaB == null ? '' : tr(', pagarías {dinero} cada fecha', {'dinero': moneda.escribe(cuotaB)}), 'v2': cuotaB == null || llegaB == null ? '' : tr(' y recibirías {dinero}{v1}', {'dinero': moneda.escribe(llegaB), 'v1': fechaCobro == null ? '' : tr(' el {fechaLarga}', {'fechaLarga': fechaLarga(fechaCobro).toLowerCase()})}), 'enlace': enlace});
 
 /// A4. El recordatorio de pago por WhatsApp a alguien con la app. Con [cuotas] de 2 en adelante junta
 /// las cuotas pendientes del san y dice el [total]; si no, el [monto] y la [fecha] de la cuota.
@@ -147,13 +148,13 @@ String mensajeRecordatorioDePago({
   required Moneda moneda,
 }) =>
     cuotas > 1
-        ? 'Hola $nombre, te recuerdo tus $cuotas cuotas del san “$san”: ${moneda.escribe(total ?? monto)}. '
-            'Puedes pagarlas aquí: $enlace'
-        : 'Hola $nombre, te recuerdo tu cuota de ${moneda.escribe(monto)} del san “$san” ($fecha). '
-            'Puedes pagarla aquí: $enlace';
+        ? tr('Hola {nombre}, te recuerdo tus {cuotas} cuotas del san “{san}”: {dinero}. '
+            'Puedes pagarlas aquí: {enlace}', {'nombre': nombre, 'cuotas': cuotas, 'san': san, 'dinero': moneda.escribe(total ?? monto), 'enlace': enlace})
+        : tr('Hola {nombre}, te recuerdo tu cuota de {dinero} del san “{san}” ({fecha}). '
+            'Puedes pagarla aquí: {enlace}', {'nombre': nombre, 'dinero': moneda.escribe(monto), 'san': san, 'fecha': fecha, 'enlace': enlace});
 
 /// A5. «Avisarle por WhatsApp» de la forma de cobro: el aviso de siempre y el enlace a sus sanes.
-String mensajeFormaDeCobro({required String aviso, required String enlace}) => '$aviso Entra aquí: $enlace';
+String mensajeFormaDeCobro({required String aviso, required String enlace}) => tr('{aviso} Entra aquí: {enlace}', {'aviso': aviso, 'enlace': enlace});
 
 // ---------- Armados con los datos de un san ----------
 
@@ -167,7 +168,7 @@ String _frecuenciaDe(San san) => san.aMedida
 String _cadaDe(San san) => san.aMedida ? cadaFechaAMedida(san.fechasCobro) : cadaDeFrecuencia(_frecuenciaDe(san));
 
 /// Quién organiza, como se nombra en los mensajes.
-String _organizaDe(San san) => san.quienOrganiza?.corto ?? 'Quien organiza';
+String _organizaDe(San san) => san.quienOrganiza?.corto ?? tr('Quien organiza');
 
 /// A1 con los datos de [san].
 String mensajeEnlaceDelSan(San san, String enlace) {
@@ -273,7 +274,7 @@ String mensajeDeRecordatorio(
         required String san,
         required String dia,
         required Moneda moneda}) =>
-    'Hola, $nombre. Te recuerdo tu cuota de ${moneda.escribe(monto)} del san $san (fecha $dia).';
+    tr('Hola, {nombre}. Te recuerdo tu cuota de {dinero} del san {san} (fecha {dia}).', {'nombre': nombre, 'dinero': moneda.escribe(monto), 'san': san, 'dia': dia});
 
 /// A2 para alguien con enlace que se agregó en Armar: con los números y el turno tal como están en [a].
 String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required String enlace}) {

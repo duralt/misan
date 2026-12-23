@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import 'avatar.dart';
 import 'estado.dart';
 import 'grupo.dart';
@@ -28,13 +29,13 @@ class FilaMiembro extends StatelessWidget {
     return Fila(
       inicio: AvatarPersona(miembro),
       titulo: miembro.nombre,
-      marca: miembro == yo ? 'Tú' : null,
+      marca: miembro == yo ? tr('Tú') : null,
       subtitulo: subtitulo,
       flecha: alTocar != null,
       alTocar: alTocar,
       fin: (!avisarSinWhatsApp || miembro.aceptoWhatsApp)
           ? null
-          : const EstadoTexto.cuota(EstadoCuota.pendiente, texto: 'Sin WhatsApp'),
+          : EstadoTexto.cuota(EstadoCuota.pendiente, texto: tr('Sin WhatsApp')),
     );
   }
 }

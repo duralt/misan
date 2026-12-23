@@ -1,3 +1,4 @@
+import '../idioma.dart';
 import '../servidor/servidor.dart' show ErrorDeServidor;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -96,12 +97,12 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
 
   String? _validarNumero(String? v) {
     final String d = (v ?? '').trim();
-    if (d.length < 6 || d.length > 20) return 'Escribe el número de cuenta, solo los números';
+    if (d.length < 6 || d.length > 20) return tr('Escribe el número de cuenta, solo los números');
     return null;
   }
 
   String? _validarTitular(String? v) {
-    if ((v ?? '').trim().isEmpty) return 'Escribe el nombre como aparece en el banco';
+    if ((v ?? '').trim().isEmpty) return tr('Escribe el nombre como aparece en el banco');
     return null;
   }
 
@@ -111,18 +112,18 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
 
   String? _validarCedula(String? v) {
     final String d = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-    if (d.length != 11) return 'La cédula tiene 11 dígitos';
+    if (d.length != 11) return tr('La cédula tiene 11 dígitos');
     return null;
   }
 
   String? _validarPais(String? v) {
-    if ((v ?? '').trim().isEmpty) return 'Escribe el país';
+    if ((v ?? '').trim().isEmpty) return tr('Escribe el país');
     return null;
   }
 
   String? _validarPasaporte(String? v) {
     final String d = (v ?? '').trim();
-    if (!RegExp(r'^[A-Za-z0-9]{6,12}$').hasMatch(d)) return 'Revisa el número de pasaporte';
+    if (!RegExp(r'^[A-Za-z0-9]{6,12}$').hasMatch(d)) return tr('Revisa el número de pasaporte');
     return null;
   }
 
@@ -182,7 +183,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     } else {
       nav.pushReplacementNamed('/perfil');
     }
-    avisar(context, 'Cuenta guardada');
+    avisar(context, tr('Cuenta guardada'));
   }
 
   @override
@@ -192,7 +193,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     final bool esCedula = _documento == TipoDocumento.cedula;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.registro ? '' : 'Cuenta de cobro'),
+        title: Text(widget.registro ? '' : tr('Cuenta de cobro')),
         leading: BotonVolver(widget.registro ? '/bienvenida' : '/perfil'),
       ),
       body: Form(
@@ -207,17 +208,17 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
               CabezaRegistro(
                 paso: estado.registro.numeroDe(PasoDeRegistro.cuenta),
                 total: estado.registro.totalPasos,
-                titulo: '¿Dónde quieres recibir tu turno?',
+                titulo: tr('¿Dónde quieres recibir tu turno?'),
               ),
             Text(
-              'Aquí te pagan cuando te toca recibir. MiSan no mueve dinero: solo le muestra esta cuenta a quien te tiene que pagar.',
+              tr('Aquí te pagan cuando te toca recibir. MiSan no mueve dinero: solo le muestra esta cuenta a quien te tiene que pagar.'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<String>(
               initialValue: _banco,
               isExpanded: true,
-              decoration: campo('Banco'),
+              decoration: campo(tr('Banco')),
               items: <DropdownMenuItem<String>>[
                 for (final String b in _bancos)
                   DropdownMenuItem<String>(value: b, child: Text(b)),
@@ -227,16 +228,16 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
               },
             ),
             const SizedBox(height: 16),
-            Text('Tipo de cuenta', style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+            Text(tr('Tipo de cuenta'), style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
             const SizedBox(height: 8),
             SegmentedButton<String>(
-              segments: const <ButtonSegment<String>>[
+              segments: <ButtonSegment<String>>[
                 ButtonSegment<String>(
                     value: 'Ahorro', // idiomas: no
-                    label: Text('Ahorro')),
+                    label: Text(tr('Ahorro'))),
                 ButtonSegment<String>(
                     value: 'Corriente', // idiomas: no
-                    label: Text('Corriente')),
+                    label: Text(tr('Corriente'))),
               ],
               selected: <String>{_tipo},
               showSelectedIcon: false,
@@ -247,22 +248,22 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
               controller: _numero,
               keyboardType: TextInputType.number,
               inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-              decoration: campo('Número de cuenta'),
+              decoration: campo(tr('Número de cuenta')),
               validator: _validarNumero,
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _titular,
               textCapitalization: TextCapitalization.words,
-              decoration: campo('Titular'),
+              decoration: campo(tr('Titular')),
               validator: _validarTitular,
             ),
             const SizedBox(height: 16),
             SegmentedButton<TipoDocumento>(
-              segments: const <ButtonSegment<TipoDocumento>>[
-                ButtonSegment<TipoDocumento>(value: TipoDocumento.cedula, label: Text('Cédula')),
+              segments: <ButtonSegment<TipoDocumento>>[
+                ButtonSegment<TipoDocumento>(value: TipoDocumento.cedula, label: Text(tr('Cédula'))),
                 ButtonSegment<TipoDocumento>(
-                    value: TipoDocumento.pasaporte, label: Text('Pasaporte')),
+                    value: TipoDocumento.pasaporte, label: Text(tr('Pasaporte'))),
               ],
               selected: <TipoDocumento>{_documento},
               showSelectedIcon: false,
@@ -274,19 +275,19 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
                 controller: _cedula,
                 keyboardType: TextInputType.number,
                 inputFormatters: <TextInputFormatter>[FormatoCedula()],
-                decoration: campo('Cédula'),
+                decoration: campo(tr('Cédula')),
                 validator: _validarCedula,
                 onChanged: (String _) {
                   if (_cedulaFalla) setState(() => _cedulaFalla = false);
                 },
               ),
-              if (_cedulaFalla) const ErrorConIcono('No pudimos validar esa cédula. Verifícala.'),
+              if (_cedulaFalla) ErrorConIcono(tr('No pudimos validar esa cédula. Verifícala.')),
             ]
             else ...<Widget>[
               TextFormField(
                 controller: _pais,
                 textCapitalization: TextCapitalization.words,
-                decoration: campo('País del pasaporte'),
+                decoration: campo(tr('País del pasaporte')),
                 validator: _validarPais,
               ),
               const SizedBox(height: 16),
@@ -298,13 +299,13 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
                   FormatoMayusculas(),
                   LengthLimitingTextInputFormatter(12),
                 ],
-                decoration: campo('Número de pasaporte'),
+                decoration: campo(tr('Número de pasaporte')),
                 validator: _validarPasaporte,
               ),
             ],
             const SizedBox(height: 8),
             Text(
-              'Si eres extranjero, puedes usar tu pasaporte.',
+              tr('Si eres extranjero, puedes usar tu pasaporte.'),
               style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
             ),
           ],
@@ -315,7 +316,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
           Expanded(
             child: FilledButton(
               onPressed: widget.registro && !_listo ? null : _guardar,
-              child: Text(widget.registro ? 'Seguir' : 'Guardar cuenta'),
+              child: Text(widget.registro ? tr('Seguir') : tr('Guardar cuenta')),
             ),
           ),
         ],

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
+
 /// Burbuja de un mensaje de WhatsApp de MiSan (vista previa de recordatorios).
 class BurbujaMensaje extends StatelessWidget {
   const BurbujaMensaje({super.key, required this.texto, this.hora});

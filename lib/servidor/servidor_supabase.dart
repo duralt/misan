@@ -1,3 +1,4 @@
+import '../idioma.dart';
 import '../version/version.dart';
 import 'dart:async';
 import 'dart:math' show Random;
@@ -59,7 +60,7 @@ class ServidorSupabase implements Servidor {
           type: OtpType.email,
         );
         final SesionReal? s = _aSesion(r.session);
-        if (s == null) throw ErrorDeServidor('No se pudo abrir la sesión. Inténtalo otra vez.');
+        if (s == null) throw ErrorDeServidor(tr('No se pudo abrir la sesión. Inténtalo otra vez.'));
         return s;
       });
 
@@ -131,7 +132,7 @@ class ServidorSupabase implements Servidor {
   @override
   Future<void> guardarCuentaCobro(Map<String, Object?> fila) => _proteger<void>(() async {
         final String? yo = _cliente.auth.currentUser?.id;
-        if (yo == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+        if (yo == null) throw ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
         await _cliente.from('cuentas_cobro').upsert(<String, Object?>{...fila, 'persona_id': yo});
       });
 
@@ -141,7 +142,7 @@ class ServidorSupabase implements Servidor {
   @override
   Future<String> subirCaptura(Uint8List bytes, String extension) => _proteger<String>(() async {
         final String? yo = _cliente.auth.currentUser?.id;
-        if (yo == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+        if (yo == null) throw ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
         final Random r = Random.secure();
         final String nombre = List<String>.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
         final String ruta = '$yo/${DateTime.now().millisecondsSinceEpoch}-$nombre.$extension';
@@ -159,12 +160,12 @@ class ServidorSupabase implements Servidor {
 }
 
 /// Lo único que se le dice a la persona cuando no hay internet.
-const String textoSinConexion = 'No hay conexión a internet. Revisa tu señal e inténtalo de nuevo.';
-const String _sinConexion = textoSinConexion;
-const String _falloDelServidor = 'No pudimos enviar el código. Inténtalo en un momento.';
+String get textoSinConexion => tr('No hay conexión a internet. Revisa tu señal e inténtalo de nuevo.');
+String get _sinConexion => textoSinConexion;
+String get _falloDelServidor => tr('No pudimos enviar el código. Inténtalo en un momento.');
 
 ErrorDeServidor _frenado() =>
-    ErrorDeServidor('Vas muy rápido. Espera un momento e inténtalo otra vez.', frenado: true);
+    ErrorDeServidor(tr('Vas muy rápido. Espera un momento e inténtalo otra vez.'), frenado: true);
 
 /// Traduce lo que lance la librería a un [ErrorDeServidor] en español.
 /// Los códigos son los de Supabase Auth (gotrue `ErrorCode`) y los de PostgREST.
@@ -184,39 +185,39 @@ ErrorDeServidor traducirError(Object e, {bool haySesion = true}) {
         codigo == 'session_not_found' ||
         codigo == 'refresh_token_not_found' ||
         codigo == 'bad_jwt') {
-      return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+      return ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
     }
     if (codigo == 'otp_expired' || codigo == 'invalid_credentials') {
-      return ErrorDeServidor('El código no es correcto o ya venció. Pide otro.');
+      return ErrorDeServidor(tr('El código no es correcto o ya venció. Pide otro.'));
     }
     if (estado == '429' || codigo == 'over_email_send_rate_limit' || codigo == 'over_request_rate_limit') {
-      return ErrorDeServidor('Espera un momento antes de pedir otro código.');
+      return ErrorDeServidor(tr('Espera un momento antes de pedir otro código.'));
     }
     if (codigo == 'email_address_not_authorized' ||
         codigo == 'signup_disabled' ||
         codigo == 'email_address_invalid') {
-      return ErrorDeServidor('No pudimos enviar el código a ese correo.');
+      return ErrorDeServidor(tr('No pudimos enviar el código a ese correo.'));
     }
     if ((int.tryParse(estado ?? '') ?? 0) >= 500) return ErrorDeServidor(_falloDelServidor, esRegla: false);
     if (estado == '401' || estado == '403') {
-      return ErrorDeServidor('El código no es correcto o ya venció. Pide otro.');
+      return ErrorDeServidor(tr('El código no es correcto o ya venció. Pide otro.'));
     }
-    return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', esRegla: false, codigo: codigo);
+    return ErrorDeServidor(tr('Algo salió mal. Inténtalo otra vez.'), esRegla: false, codigo: codigo);
   }
   if (e is PostgrestException) {
     // 429: la puerta del servidor frenó por pedir demasiado seguido.
     if (e.code == '429') return _frenado();
     // Sin sesión, «sin permiso» (42501) es que la sesión terminó, no un fallo.
     if (!haySesion && e.code == '42501') {
-      return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+      return ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
     }
     // PGRST301 y PGRST303: JWT vencido o inválido; 401: la base no reconoce la sesión.
     if (e.code == 'PGRST301' || e.code == 'PGRST303' || e.code == '401') {
-      return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+      return ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
     }
     // PGRST202 y 42883: la función (o esa forma de llamarla) no existe todavía en el servidor.
     if (e.code == 'PGRST202' || e.code == '42883') {
-      return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', funcionNoExiste: true);
+      return ErrorDeServidor(tr('Algo salió mal. Inténtalo otra vez.'), funcionNoExiste: true);
     }
     // Las funciones nuestras (P0001 y los demás) ya mandan su mensaje en español.
     return ErrorDeServidor(e.message, esRegla: e.code == 'P0001', codigo: e.code);
@@ -225,15 +226,15 @@ ErrorDeServidor traducirError(Object e, {bool haySesion = true}) {
     final String estado = e.statusCode ?? '';
     if (estado == '429') return _frenado();
     if (!haySesion && (estado == '401' || estado == '403')) {
-      return ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
+      return ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
     }
     if (estado == '401' || estado == '403') {
-      return ErrorDeServidor('No se pudo subir o ver el comprobante con tu sesión. Entra otra vez.', esRegla: false, codigo: estado);
+      return ErrorDeServidor(tr('No se pudo subir o ver el comprobante con tu sesión. Entra otra vez.'), esRegla: false, codigo: estado);
     }
     if (estado == '413' || e.message.toLowerCase().contains('size')) {
-      return ErrorDeServidor('Ese comprobante pesa mucho. Prueba con otra foto.');
+      return ErrorDeServidor(tr('Ese comprobante pesa mucho. Prueba con otra foto.'));
     }
-    return ErrorDeServidor('No se pudo subir el comprobante. Inténtalo otra vez.', esRegla: false, codigo: estado);
+    return ErrorDeServidor(tr('No se pudo subir el comprobante. Inténtalo otra vez.'), esRegla: false, codigo: estado);
   }
   if (e is TimeoutException) return ErrorDeServidor(_sinConexion, sinRed: true);
   // Solo los fallos de red se dicen «sin conexión»; lo demás es un fallo nuestro y no se esconde.
@@ -246,5 +247,5 @@ ErrorDeServidor traducirError(Object e, {bool haySesion = true}) {
   if (tipo.contains('SocketException') || tipo.contains('ClientException')) {
     return ErrorDeServidor(_sinConexion, sinRed: true);
   }
-  return ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', esRegla: false, codigo: tipo);
+  return ErrorDeServidor(tr('Algo salió mal. Inténtalo otra vez.'), esRegla: false, codigo: tipo);
 }

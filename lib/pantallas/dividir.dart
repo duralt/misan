@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../archivos/archivos.dart';
 import '../ayudas.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import '../paises.dart';
 import '../tema.dart';
 import '../widgets/ayuda.dart';
@@ -53,7 +54,7 @@ class BotonDividir extends StatelessWidget {
             children: <Widget>[
               TextButton(
                 onPressed: () => dividirMiNumero(context, c),
-                child: Text(enEspera ? 'División en espera' : c.etiqueta),
+                child: Text(enEspera ? tr('División en espera') : c.etiqueta),
               ),
               const BotonAyuda(Ayudas.dividirNumero),
             ],
@@ -66,7 +67,7 @@ class BotonDividir extends StatelessWidget {
 
 /// El texto de la entrada del menú ⋮.
 String etiquetaDeDividir(ContextoDivision c) =>
-    estado.divisionActiva(c.clave) != null ? 'División en espera' : c.etiqueta;
+    estado.divisionActiva(c.clave) != null ? tr('División en espera') : c.etiqueta;
 
 /// Si el menú ⋮ ofrece la entrada: se puede dividir, o ya hay una en espera.
 bool ofreceDividir(ContextoDivision? c) =>
@@ -163,8 +164,8 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
     final String titulo = _paso == 0
-        ? '¿Con quién lo divides?'
-        : (_paso == 1 ? '¿Cuánto le pasas?' : 'Así queda la división');
+        ? tr('¿Con quién lo divides?')
+        : (_paso == 1 ? tr('¿Cuánto le pasas?') : tr('Así queda la división'));
     final List<Widget> cuerpo;
     final Widget boton;
     if (_paso == 0) {
@@ -172,13 +173,13 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
         TextField(
           controller: _nombre,
           textCapitalization: TextCapitalization.words,
-          decoration: campo('Nombre'),
+          decoration: campo(tr('Nombre')),
           onChanged: (String _) => setState(() {}),
         ),
         const SizedBox(height: 12),
         CampoCelular(
           controlador: _celular,
-          decoracion: campo('Celular', errorText: _celular.error ? _celular.textoDeError : null),
+          decoracion: campo(tr('Celular'), errorText: _celular.error ? _celular.textoDeError : null),
           alCambiar: (String _) => setState(() {}),
         ),
         if (_yaEsta != null)
@@ -186,12 +187,12 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text('${_yaEsta!.corto} ya está en este san.',
+              child: Text(tr('{corto} ya está en este san.', {'corto': _yaEsta!.corto}),
                   style: t.textTheme.bodyMedium!.copyWith(color: c.error)),
             ),
           ),
       ];
-      boton = FilledButton(onPressed: _paso1Listo ? _seguir : null, child: const Text('Seguir'));
+      boton = FilledButton(onPressed: _paso1Listo ? _seguir : null, child: Text(tr('Seguir')));
     } else if (_paso == 1) {
       final int max = _c.mitades - 2;
       cuerpo = <Widget>[
@@ -199,7 +200,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             IconButton.outlined(
-              tooltip: 'Menos',
+              tooltip: tr('Menos'),
               onPressed: _pasa > 2 ? () => setState(() => _pasa -= 2) : null,
               icon: const Icon(Icons.remove_rounded),
             ),
@@ -208,7 +209,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
               child: Text(cantidadTexto(_pasa, 2), style: t.textTheme.titleLarge),
             ),
             IconButton.outlined(
-              tooltip: 'Más',
+              tooltip: tr('Más'),
               onPressed: _pasa < max ? () => setState(() => _pasa += 2) : null,
               icon: const Icon(Icons.add_rounded),
             ),
@@ -216,12 +217,12 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Te quedas con ${cantidadTexto(_c.mitades - _pasa, 2)}.',
+          tr('Te quedas con {cantidadTexto}.', {'cantidadTexto': cantidadTexto(_c.mitades - _pasa, 2)}),
           textAlign: TextAlign.center,
           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ];
-      boton = FilledButton(onPressed: _seguir, child: const Text('Seguir'));
+      boton = FilledButton(onPressed: _seguir, child: Text(tr('Seguir')));
     } else {
       final DivisionDeNumero v = _vista;
       cuerpo = <Widget>[
@@ -229,18 +230,18 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
         const SizedBox(height: 8),
         Text(v.lineaDeLaOtra, style: t.textTheme.bodyLarge),
         const SizedBox(height: 8),
-        Text('Cobran en la misma fecha.', style: t.textTheme.bodyLarge),
+        Text(tr('Cobran en la misma fecha.'), style: t.textTheme.bodyLarge),
         const SizedBox(height: 12),
         Text(
           _c.empezo
-              ? 'El san ya empezó. Se lo pedimos a quien organiza, que revisa las cuentas antes de aceptar.'
-              : 'Quien organiza tiene que aceptar a ${conPunto(v.nombre)}',
+              ? tr('El san ya empezó. Se lo pedimos a quien organiza, que revisa las cuentas antes de aceptar.')
+              : tr('Quien organiza tiene que aceptar a {conPunto}', {'conPunto': conPunto(v.nombre)}),
           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ];
       boton = FilledButton(
         onPressed: _enviar,
-        child: Text(_c.empezo ? 'Pedir la división' : 'Enviar invitación'),
+        child: Text(_c.empezo ? tr('Pedir la división') : tr('Enviar invitación')),
       );
     }
     return SafeArea(
@@ -257,7 +258,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
             const SizedBox(height: 16),
             boton,
             if (_paso > 0)
-              TextButton(onPressed: _atras, child: const Text('Atrás')),
+              TextButton(onPressed: _atras, child: Text(tr('Atrás'))),
           ],
         ),
       ),
@@ -267,7 +268,7 @@ class _EstadoHojaDividir extends State<_HojaDividir> {
 
 /// El enlace que abre WhatsApp con el mensaje de la invitación, para que lo mande la persona.
 String enlaceDeWhatsApp(DivisionDeNumero d) {
-  final String texto = '${d.lineaInvitacion} Entra aquí: ${d.contexto.enlace}';
+  final String texto = tr('{lineaInvitacion} Entra aquí: {enlace}', {'lineaInvitacion': d.lineaInvitacion, 'enlace': d.contexto.enlace});
   return urlWhatsApp(d.celular, texto: texto);
 }
 
@@ -299,10 +300,10 @@ class _SinDivision extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dividir mi número'), leading: BotonVolver('/inicio')),
+      appBar: AppBar(title: Text(tr('Dividir mi número')), leading: BotonVolver('/inicio')),
       body: Padding(
         padding: const EdgeInsets.all(16),
-        child: Text('Esto lo hace quien organiza este san.',
+        child: Text(tr('Esto lo hace quien organiza este san.'),
             style: Theme.of(context).textTheme.titleMedium),
       ),
     );
@@ -319,7 +320,7 @@ List<Widget> _cuentas(BuildContext context, DivisionDeNumero d) {
     const SizedBox(height: 8),
     Text(d.lineaDeLaOtra, style: t.textTheme.bodyLarge),
     const SizedBox(height: 8),
-    Text('Cobran en la misma fecha.', style: t.textTheme.bodyLarge),
+    Text(tr('Cobran en la misma fecha.'), style: t.textTheme.bodyLarge),
   ];
 }
 
@@ -333,7 +334,7 @@ class _EstadoPropio extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     final DivisionDeNumero d = division;
     return Scaffold(
-      appBar: AppBar(title: const Text('Dividir mi número'), leading: BotonVolver('/inicio')),
+      appBar: AppBar(title: Text(tr('Dividir mi número')), leading: BotonVolver('/inicio')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: <Widget>[
@@ -347,17 +348,17 @@ class _EstadoPropio extends StatelessWidget {
             const SizedBox(height: 12),
             Text(d.textoDelPago, style: t.textTheme.bodyLarge),
             if (d.pagoComprobante)
-              Fila(inicio: const MiniaturaCaptura(), titulo: 'Comprobante de ${d.nombre}'),
+              Fila(inicio: const MiniaturaCaptura(), titulo: tr('Comprobante de {nombre}', {'nombre': d.nombre})),
             if (d.pagoEstado == EstadoPagoDivision.enviado)
               Wrap(
                 children: <Widget>[
                   TextButton(
                     onPressed: () => estado.confirmarPagoDivision(d.id, llego: true),
-                    child: const Text('Me llegó'),
+                    child: Text(tr('Me llegó')),
                   ),
                   TextButton(
                     onPressed: () => estado.confirmarPagoDivision(d.id, llego: false),
-                    child: const Text('No me llegó'),
+                    child: Text(tr('No me llegó')),
                   ),
                 ],
               ),
@@ -369,27 +370,27 @@ class _EstadoPropio extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton(
                   onPressed: () => abrirEnlace(enlaceDeWhatsApp(d)),
-                  child: const Text('Enviar invitación'),
+                  child: Text(tr('Enviar invitación')),
                 ),
               ),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 onPressed: () => estado.cancelarDivision(d.id),
-                child: const Text('Cancelar'),
+                child: Text(tr('Cancelar')),
               ),
             ),
             DemoDePantalla(
               id: 'division-acepta-otra',
-              titulo: 'Hacer que la otra persona acepte la división',
-              detalle: 'Marca que ${d.nombre} aceptó la invitación.',
+              titulo: tr('Hacer que la otra persona acepte la división'),
+              detalle: tr('Marca que {nombre} aceptó la invitación.', {'nombre': d.nombre}),
               alTocar: () => estado.respondeLaOtra(d.id, acepta: true),
             ),
             DemoDePantalla(
               id: 'division-acepta-organiza',
-              titulo: 'Hacer que quien organiza acepte la división',
+              titulo: tr('Hacer que quien organiza acepte la división'),
               detalle:
-                  'Simula a quien organiza este san, que es otra persona. Con el san ya empezado, queda pendiente.',
+                  tr('Simula a quien organiza este san, que es otra persona. Con el san ya empezado, queda pendiente.'),
               alTocar: () => estado.simulaQuienOrganiza(d.id, acepta: true),
             ),
           ],
@@ -412,17 +413,17 @@ class _ParaOrganizar extends StatelessWidget {
       avisar(
           context,
           d.contexto.empezo
-              ? conPunto('Aceptaste. Falta que ${d.nombre} le pague a ${d.contexto.de.corto}')
-              : 'Aceptaste la división.');
+              ? conPunto(tr('Aceptaste. Falta que {nombre} le pague a {corto}', {'nombre': d.nombre, 'corto': d.contexto.de.corto}))
+              : tr('Aceptaste la división.'));
     } else if (d.contexto.empezo && estado.yaCobroQuienDivide(d)) {
-      avisar(context, '${d.contexto.de.corto} ya cobró: ese número ya no se puede dividir.');
+      avisar(context, tr('{corto} ya cobró: ese número ya no se puede dividir.', {'corto': d.contexto.de.corto}));
     }
   }
 
   void _noAceptar(BuildContext context) {
     estado.respondeQuienOrganiza(division.id, acepta: false);
     Navigator.of(context).pop();
-    avisar(context, 'No aceptaste la división.');
+    avisar(context, tr('No aceptaste la división.'));
   }
 
   @override
@@ -430,7 +431,7 @@ class _ParaOrganizar extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     final DivisionDeNumero d = division;
     return Scaffold(
-      appBar: AppBar(title: const Text('Aceptar una división'), leading: BotonVolver('/inicio')),
+      appBar: AppBar(title: Text(tr('Aceptar una división')), leading: BotonVolver('/inicio')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: <Widget>[
@@ -441,23 +442,23 @@ class _ParaOrganizar extends StatelessWidget {
           const SizedBox(height: 12),
           ..._cuentas(context, d),
           const SizedBox(height: 8),
-          Text('Celular de ${d.nombre}: ${celularBonito(d.celular)}', style: t.textTheme.bodyLarge),
+          Text(tr('Celular de {nombre}: {celularBonito}', {'nombre': d.nombre, 'celularBonito': celularBonito(d.celular)}), style: t.textTheme.bodyLarge),
           if (d.contexto.empezo) ...<Widget>[
             const SizedBox(height: 8),
             Text(
                 estado.yaCobroQuienDivide(d)
-                    ? '${d.contexto.de.corto} ya cobró: ese número ya no se puede dividir.'
+                    ? tr('{corto} ya cobró: ese número ya no se puede dividir.', {'corto': d.contexto.de.corto})
                     : (d.orgAcepto ? d : estado.conPagoCalculado(d)).textoDelPago,
                 style: t.textTheme.bodyLarge),
             const SizedBox(height: 4),
-            Text('Cuando le llegue ese pago, la división se aplica desde la fecha siguiente.',
+            Text(tr('Cuando le llegue ese pago, la división se aplica desde la fecha siguiente.'),
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ],
           const SizedBox(height: 16),
           if (!(d.contexto.empezo && estado.yaCobroQuienDivide(d)))
-            FilledButton(onPressed: () => _aceptar(context), child: const Text('Aceptar')),
+            FilledButton(onPressed: () => _aceptar(context), child: Text(tr('Aceptar'))),
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: () => _noAceptar(context), child: const Text('No aceptar')),
+          OutlinedButton(onPressed: () => _noAceptar(context), child: Text(tr('No aceptar'))),
         ],
       ),
     );
@@ -490,29 +491,29 @@ class PantallaDivisionInvitada extends StatelessWidget {
               Semantics(
                   header: true, child: Text(d.lineaInvitacion, style: t.textTheme.titleMedium)),
               const SizedBox(height: 12),
-              Text('Tu parte: ${cantidadTexto(m, 2)}', style: t.textTheme.bodyLarge),
+              Text(tr('Tu parte: {cantidadTexto}', {'cantidadTexto': cantidadTexto(m, 2)}), style: t.textTheme.bodyLarge),
               const SizedBox(height: 8),
-              Text('Pagas ${d.contexto.dinero(d.cuotaDe(m))} por fecha', style: t.textTheme.bodyLarge),
+              Text(tr('Pagas {dinero} por fecha', {'dinero': d.contexto.dinero(d.cuotaDe(m))}), style: t.textTheme.bodyLarge),
               const SizedBox(height: 8),
-              Text('Te llegan ${d.contexto.dinero(d.netoDe(m))}', style: t.textTheme.bodyLarge),
+              Text(tr('Te llegan {dinero}', {'dinero': d.contexto.dinero(d.netoDe(m))}), style: t.textTheme.bodyLarge),
               if (d.contexto.fecha != null) ...<Widget>[
                 const SizedBox(height: 8),
-                Text('Cobras el ${d.contexto.fecha}', style: t.textTheme.bodyLarge),
+                Text(tr('Cobras el {fecha}', {'fecha': d.contexto.fecha}), style: t.textTheme.bodyLarge),
               ],
               const SizedBox(height: 16),
               if (d.abierta && !d.otraAcepto) ...<Widget>[
                 FilledButton(
                   onPressed: () => estado.respondeLaOtra(d.id, acepta: true),
-                  child: const Text('Aceptar'),
+                  child: Text(tr('Aceptar')),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: () => estado.respondeLaOtra(d.id, acepta: false),
-                  child: const Text('No aceptar'),
+                  child: Text(tr('No aceptar')),
                 ),
               ] else
                 Text(
-                  d.otraAcepto && !d.otraRechazo ? 'Aceptaste.' : 'No aceptaste.',
+                  d.otraAcepto && !d.otraRechazo ? tr('Aceptaste.') : tr('No aceptaste.'),
                   style: t.textTheme.bodyLarge,
                 ),
             ],

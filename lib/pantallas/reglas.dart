@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import 'comprobar.dart';
 
@@ -19,15 +20,15 @@ Future<void> mostrarReglas(BuildContext context, San san, {bool general = false}
 
 String _gracia(San san) {
   if (san.gracia == 0) {
-    return 'Sin días de gracia: si alguien no paga el sábado, queda atrasado.';
+    return tr('Sin días de gracia: si alguien no paga el sábado, queda atrasado.');
   }
   final int g = san.gracia;
   if (san.frecuencia != 'quincenal') {
-    return 'Hay $g días de gracia: si alguien no paga a los $g días del sábado, queda atrasado.';
+    return tr('Hay {g} días de gracia: si alguien no paga a los {g} días del sábado, queda atrasado.', {'g': g});
   }
   // Los límites salen de los días de gracia: el 15 + g, y el 30 + g (ya en el mes siguiente).
-  return 'Hay $g días de gracia: si alguien no paga para el ${15 + g}, queda atrasado. '
-      'Para la cuota del 30, para el $g.';
+  return tr('Hay {g} días de gracia: si alguien no paga para el {v1}, queda atrasado. '
+      'Para la cuota del 30, para el {g}.', {'g': g, 'v1': 15 + g});
 }
 
 class _HojaReglas extends StatelessWidget {
@@ -42,17 +43,17 @@ class _HojaReglas extends StatelessWidget {
     final bool quincenal = san.frecuencia == 'quincenal';
     final List<String> reglas = <String>[
       quincenal
-          ? 'Cada quincena, el 15 y el 30, cada miembro aporta ${san.dinero(san.cuota)}.'
-          : 'Cada sábado, cada miembro aporta ${san.dinero(san.cuota)}.',
-      'En cada fecha, el turno que toca recibe ${san.dinero(san.entrega)}.',
+          ? tr('Cada quincena, el 15 y el 30, cada miembro aporta {dinero}.', {'dinero': san.dinero(san.cuota)})
+          : tr('Cada sábado, cada miembro aporta {dinero}.', {'dinero': san.dinero(san.cuota)}),
+      tr('En cada fecha, el turno que toca recibe {dinero}.', {'dinero': san.dinero(san.entrega)}),
       san.seRifa
-          ? 'El orden no se decide al empezar: en cada entrega se rifa entre los que faltan por cobrar.'
-          : 'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si quien administra lo aprueba.',
-      'MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.',
+          ? tr('El orden no se decide al empezar: en cada entrega se rifa entre los que faltan por cobrar.')
+          : tr('El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si quien administra lo aprueba.'),
+      tr('MiSan no mueve dinero: cada quien transfiere a la cuenta de quien recibe, y quien recibe confirma.'),
       if (san.gananciaPct == 0)
-        'Sin comisión: nadie cobra comisión.'
+        tr('Sin comisión: nadie cobra comisión.')
       else ...<String>[
-        'Comisión de quien organiza: ${san.gananciaPct} % de cada entrega.',
+        tr('Comisión de quien organiza: {comisionPct} % de cada entrega.', {'comisionPct': san.gananciaPct}),
         DesgloseCobro.notaGanancia,
       ],
       _gracia(san),
@@ -65,7 +66,7 @@ class _HojaReglas extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('¿Cómo funciona este san?', style: t.textTheme.titleLarge),
+            Text(tr('¿Cómo funciona este san?'), style: t.textTheme.titleLarge),
             const SizedBox(height: 16),
             for (int i = 0; i < reglas.length; i++)
               Padding(
@@ -84,50 +85,50 @@ class _HojaReglas extends StatelessWidget {
             const SizedBox(height: 4),
             Semantics(
               header: true,
-              child: Text('Sanes por números', style: t.textTheme.titleMedium),
+              child: Text(tr('Sanes por números'), style: t.textTheme.titleMedium),
             ),
             const SizedBox(height: 8),
             Text(
-              'En un san por números, cada quien lleva los números que quiera y cada número tiene un valor fijo. '
+              tr('En un san por números, cada quien lleva los números que quiera y cada número tiene un valor fijo. '
               'Con 4 números de RD\$1,000 durante 10 meses, pagas RD\$4,000 cada fecha. Si cobras los 4 el mismo día, '
-              'tu turno es de RD\$40,000 y te llegan RD\$36,000: tu propia cuota de esa fecha no se paga a ti misma.',
+              'tu turno es de RD\$40,000 y te llegan RD\$36,000: tu propia cuota de esa fecha no se paga a ti misma.'),
               style: t.textTheme.bodyLarge,
             ),
             const SizedBox(height: 8),
             Text(
-              'En una misma fecha pueden cobrar varias personas hasta completar lo que se recogió: por ejemplo, '
-              'RD\$100,000 entre tres personas, 40,000 + 40,000 + 20,000. MiSan arma solo quién le paga a quién.',
+              tr('En una misma fecha pueden cobrar varias personas hasta completar lo que se recogió: por ejemplo, '
+              'RD\$100,000 entre tres personas, 40,000 + 40,000 + 20,000. MiSan arma solo quién le paga a quién.'),
               style: t.textTheme.bodyLarge,
             ),
             if (san.seRifa || general) ...<Widget>[
               const SizedBox(height: 16),
               Semantics(
                 header: true,
-                child: Text('Rifa en cada entrega', style: t.textTheme.titleMedium),
+                child: Text(tr('Rifa en cada entrega'), style: t.textTheme.titleMedium),
               ),
               const SizedBox(height: 8),
               Text(
-                'En un san que se rifa en cada entrega no hay orden fijo: hay una bolsa con un boleto por número '
-                'y, en cada entrega, se rifa entre los que faltan por cobrar. Quien sale queda tachado hasta que todos hayan cobrado.',
+                tr('En un san que se rifa en cada entrega no hay orden fijo: hay una bolsa con un boleto por número '
+                'y, en cada entrega, se rifa entre los que faltan por cobrar. Quien sale queda tachado hasta que todos hayan cobrado.'),
                 style: t.textTheme.bodyLarge,
               ),
               const SizedBox(height: 8),
               Text(
-                'Se rifa cuando se reúne el dinero (todos le pagan a quien organiza, que le entrega al que salió) '
-                'o unos días antes de cada fecha (cada quien le paga directo al que salió).',
+                tr('Se rifa cuando se reúne el dinero (todos le pagan a quien organiza, que le entrega al que salió) '
+                'o unos días antes de cada fecha (cada quien le paga directo al que salió).'),
                 style: t.textTheme.bodyLarge,
               ),
               const SizedBox(height: 8),
               Text(
-                'La rifa no se repite ni se deshace: queda en la libreta. Con la clave de la rifa, cualquiera puede comprobarla. '
-                'Si se rifa con papelito, queda anotado quién lo anotó.',
+                tr('La rifa no se repite ni se deshace: queda en la libreta. Con la clave de la rifa, cualquiera puede comprobarla. '
+                'Si se rifa con papelito, queda anotado quién lo anotó.'),
                 style: t.textTheme.bodyLarge,
               ),
             ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Entendido'),
+              child: Text(tr('Entendido')),
             ),
           ],
         ),
@@ -179,7 +180,7 @@ class _EstadoHojaOrden extends State<_HojaOrden> {
     final List<Widget> cuerpo = <Widget>[];
     if (sorteo) {
       cuerpo.addAll(<Widget>[
-        Text('${san.ordenPor} hizo el sorteo en la app el ${san.ordenFecha}.',
+        Text(tr('{ordenPor} hizo el sorteo en la app el {ordenFecha}.', {'ordenPor': san.ordenPor, 'ordenFecha': san.ordenFecha}),
             style: t.textTheme.bodyLarge),
         const SizedBox(height: 12),
         Row(
@@ -189,7 +190,7 @@ class _EstadoHojaOrden extends State<_HojaOrden> {
             ),
             IconButton(
               icon: Icon(_copiada ? Icons.check_rounded : Icons.copy_rounded),
-              tooltip: 'Copiar clave',
+              tooltip: tr('Copiar clave'),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: clave));
                 setState(() => _copiada = true);
@@ -198,17 +199,17 @@ class _EstadoHojaOrden extends State<_HojaOrden> {
           ],
         ),
         if (_copiada)
-          Text('Clave copiada',
+          Text(tr('Clave copiada'),
               style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
         const SizedBox(height: 12),
         Text(
-          'Con esta clave, el sorteo siempre da el mismo orden. Cualquiera puede repetirlo para comprobar que nadie lo cambió.',
+          tr('Con esta clave, el sorteo siempre da el mismo orden. Cualquiera puede repetirlo para comprobar que nadie lo cambió.'),
           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
         ),
       ]);
     } else {
       cuerpo.add(Text(
-        '${san.ordenPor} sacó los papelitos en persona el ${san.ordenFecha} y anotó el orden que salió.',
+        tr('{ordenPor} sacó los papelitos en persona el {ordenFecha} y anotó el orden que salió.', {'ordenPor': san.ordenPor, 'ordenFecha': san.ordenFecha}),
         style: t.textTheme.bodyLarge,
       ));
     }
@@ -220,13 +221,13 @@ class _EstadoHojaOrden extends State<_HojaOrden> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('¿Cómo se eligió el orden?', style: t.textTheme.titleLarge),
+            Text(tr('¿Cómo se eligió el orden?'), style: t.textTheme.titleLarge),
             const SizedBox(height: 16),
             ...cuerpo,
             const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Entendido'),
+              child: Text(tr('Entendido')),
             ),
           ],
         ),

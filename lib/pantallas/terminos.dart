@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/iconos.dart';
@@ -114,7 +115,7 @@ class PantallaTerminos extends StatelessWidget {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Términos y privacidad'),
+        title: Text(tr('Términos y privacidad')),
         leading: BotonVolver('/perfil'),
       ),
       body: ListView(
@@ -134,7 +135,7 @@ class PantallaTerminos extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Borrador. Falta la revisión de un abogado.',
+                    tr('Borrador. Falta la revisión de un abogado.'),
                     style: t.textTheme.bodyMedium!
                         .copyWith(color: context.col.pendiente, fontWeight: FontWeight.w600),
                   ),
@@ -144,11 +145,11 @@ class PantallaTerminos extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-            child: _seccion(context, 'Términos de uso', _terminos),
+            child: _seccion(context, tr('Términos de uso'), _terminos),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: _seccion(context, 'Política de privacidad', _privacidad),
+            child: _seccion(context, tr('Política de privacidad'), _privacidad),
           ),
         ],
       ),

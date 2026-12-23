@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../../idioma.dart';
 import '../../real/sesion_real.dart';
 import '../../servidor/modo.dart';
 import '../../servidor/servidor.dart';
@@ -85,7 +86,7 @@ class _EstadoArranqueReal extends State<ArranqueReal> {
                       Semantics(
                         liveRegion: true,
                         child: Text(
-                          'No pudimos conectar. Revisa tu conexión.',
+                          tr('No pudimos conectar. Revisa tu conexión.'),
                           textAlign: TextAlign.center,
                           style: tt.bodyLarge!.copyWith(color: k.sobreBanda),
                         ),
@@ -97,7 +98,7 @@ class _EstadoArranqueReal extends State<ArranqueReal> {
                           foregroundColor: k.secundario,
                         ),
                         onPressed: _intentar,
-                        child: const Text('Reintentar'),
+                        child: Text(tr('Reintentar')),
                       ),
                     ] else
                       const SizedBox(height: 56),

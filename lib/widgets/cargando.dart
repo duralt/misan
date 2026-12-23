@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import 'marca.dart';
 
 /// La ronda como animación de carga: los 10 asientos de la marca giran. Una «cabeza» de acento
@@ -57,7 +58,7 @@ class _EstadoCargandoRonda extends State<CargandoRonda> with SingleTickerProvide
     final ThemeData t = Theme.of(context);
     return Semantics(
       liveRegion: true,
-      label: widget.texto ?? 'Cargando',
+      label: widget.texto ?? tr('Cargando'),
       child: ExcludeSemantics(
         child: Column(
           mainAxisSize: MainAxisSize.min,

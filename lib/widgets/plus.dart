@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import 'cerrar_hoja.dart';
 
 /// La etiqueta pequeña «Plus» de las funciones de MiSan Plus.
@@ -18,7 +19,7 @@ class EtiquetaPlus extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        'Plus',
+        tr('Plus'),
         style: t.textTheme.labelSmall!.copyWith(
           color: c.onSecondaryContainer,
           fontWeight: FontWeight.w600,
@@ -70,11 +71,11 @@ void requierePlus(BuildContext context, VoidCallback siguiente,
           children: <Widget>[
             Semantics(
               header: true,
-              child: Semantics(header: true, child: Text('Esto es de MiSan Plus', style: t.textTheme.titleLarge)),
+              child: Semantics(header: true, child: Text(tr('Esto es de MiSan Plus'), style: t.textTheme.titleLarge)),
             ),
             const SizedBox(height: 8),
             Text(
-              'Excel y los mensajes que MiSan manda solo por WhatsApp o SMS. RD\$199 al mes por san.',
+              tr('Excel y los mensajes que MiSan manda solo por WhatsApp o SMS. RD\$199 al mes por san.'),
               style: t.textTheme.bodyLarge,
             ),
             const SizedBox(height: 16),
@@ -83,12 +84,12 @@ void requierePlus(BuildContext context, VoidCallback siguiente,
                 estado.activarPlus(sanId);
                 if (!cerrarUnaVez(hoja, true)) return;
               },
-              child: const Text('Activar Plus'),
+              child: Text(tr('Activar Plus')),
             ),
             const SizedBox(height: 4),
             TextButton(
               onPressed: () => cerrarUnaVez(hoja, false),
-              child: const Text('Ahora no'),
+              child: Text(tr('Ahora no')),
             ),
           ],
         ),
@@ -120,22 +121,22 @@ void ofrecerPlusParaTi(BuildContext context) {
           children: <Widget>[
             Semantics(
               header: true,
-              child: Semantics(header: true, child: Text('Esto es de MiSan Plus', style: t.textTheme.titleLarge)),
+              child: Semantics(header: true, child: Text(tr('Esto es de MiSan Plus'), style: t.textTheme.titleLarge)),
             ),
             const SizedBox(height: 8),
             Text(
-              'Los avisos a ti por WhatsApp o SMS vienen con Plus en cualquiera de tus sanes.',
+              tr('Los avisos a ti por WhatsApp o SMS vienen con Plus en cualquiera de tus sanes.'),
               style: t.textTheme.bodyLarge,
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => cerrarUnaVez(hoja, true),
-              child: const Text('Ver MiSan Plus'),
+              child: Text(tr('Ver MiSan Plus')),
             ),
             const SizedBox(height: 4),
             TextButton(
               onPressed: () => cerrarUnaVez(hoja, false),
-              child: const Text('Ahora no'),
+              child: Text(tr('Ahora no')),
             ),
           ],
         ),

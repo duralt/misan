@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../datos.dart';
+import '../../idioma.dart';
 import '../../real/cambios_reales.dart';
 import '../../real/pagos_reales.dart' show LibroReal;
 import '../../real/sanes_reales.dart';
@@ -20,16 +21,16 @@ String _corto(String n) => n.trim().split(' ').first;
 String _dia(DateTime? d) => d == null ? '' : fechaCorta(d);
 
 /// «Viernes 18 de diciembre de 2026».
-String _diaLargo(DateTime d) => '${fechaLarga(d)} de ${d.year}';
+String _diaLargo(DateTime d) => tr('{fechaLarga} de {year}', {'fechaLarga': fechaLarga(d), 'year': d.year});
 
 /// Qué pasa después de «Pedir el cambio» con [b]: [otro] y [organiza] son como se nombran esas dos personas.
 String explicacionDeCambio(String sanId, TurnoParaCambiar b, {required String otro, required String organiza}) {
   final LibroReal l = sanesReales.libro;
   final String? fila = l.filaOrganiza(sanId);
-  if (l.esSinAppFila(b.miembroId)) return '$otro no tiene la app: lo aprueba quien organiza ($organiza).';
+  if (l.esSinAppFila(b.miembroId)) return tr('{otro} no tiene la app: lo aprueba quien organiza ({organiza}).', {'otro': otro, 'organiza': organiza});
   final bool soyYo = fila != null && l.misFilas.contains(fila);
-  if (soyYo || fila == b.miembroId) return 'Le pediremos a $otro que acepte.';
-  return 'Le pediremos a $otro que acepte. Después lo aprueba quien organiza ($organiza).';
+  if (soyYo || fila == b.miembroId) return tr('Le pediremos a {otro} que acepte.', {'otro': otro});
+  return tr('Le pediremos a {otro} que acepte. Después lo aprueba quien organiza ({organiza}).', {'otro': otro, 'organiza': organiza});
 }
 
 /// Los turnos míos que todavía no llegan: sus posiciones en la lista de fechas del san.
@@ -65,7 +66,7 @@ class EnlaceCambiarMiTurno extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () => mostrarCambiarTurno(context, san, indice),
-            child: const Text('Cambiar mi turno'),
+            child: Text(tr('Cambiar mi turno')),
           ),
         );
       },
@@ -94,7 +95,7 @@ class EnlaceTuFechaDeCobro extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: TextButton(
         onPressed: () => Navigator.of(context).pushNamed('/mi-fecha/${san.id}'),
-        child: const Text('Tu fecha de cobro'),
+        child: Text(tr('Tu fecha de cobro')),
       ),
     );
   }
@@ -113,7 +114,7 @@ Future<void> cambiarDeTurnoDesdeMenu(BuildContext context, San san) async {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: <Widget>[
-          Semantics(header: true, child: Text('¿Cuál turno quieres cambiar?', style: Theme.of(hoja).textTheme.titleLarge)),
+          Semantics(header: true, child: Text(tr('¿Cuál turno quieres cambiar?'), style: Theme.of(hoja).textTheme.titleLarge)),
           const SizedBox(height: 8),
           Grupo(margen: EdgeInsets.zero, hijos: <Widget>[
             for (final int k in mios)
@@ -183,7 +184,7 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
   ({String nombre, bool soyYo}) get _organiza {
     final LibroReal l = sanesReales.libro;
     final String? fila = l.filaOrganiza(widget.san.id);
-    return (nombre: fila == null ? 'quien organiza' : _corto(l.nombreDe(fila)), soyYo: fila != null && l.misFilas.contains(fila));
+    return (nombre: fila == null ? tr('quien organiza') : _corto(l.nombreDe(fila)), soyYo: fila != null && l.misFilas.contains(fila));
   }
 
   String _explicacion(TurnoParaCambiar b) => explicacionDeCambio(widget.san.id, b, otro: b.nombre, organiza: _organiza.nombre);
@@ -201,7 +202,7 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
         if (!mounted) return;
         final BuildContext donde = widget.avisarEn;
         if (!cerrarUnaVez(context)) return;
-        if (donde.mounted) avisar(donde, conPunto('Listo: le avisamos a ${b.nombre}'));
+        if (donde.mounted) avisar(donde, conPunto(tr('Listo: le avisamos a {nombre}', {'nombre': b.nombre})));
       } on ErrorDeServidor catch (e) {
         if (mounted && !e.sesionVencida) setState(() => _error = e.mensaje);
       }
@@ -215,9 +216,9 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
         .where((CambioReal c) => c.puedoCancelar && c.miPapel == 'pido')
         .firstOrNull;
     final String texto = mio == null
-        ? 'No hay turnos con los que puedas cambiar. Solo se cambia con fechas que no han llegado y que no tienen pagos.'
-        : 'Ya pediste cambiar con ${mio.conNombre} (${_dia(mio.fechaCon)}). Espera a que '
-            '${mio.estado == 'por_aprobar' ? _organiza.nombre : mio.conNombre} lo ${mio.estado == 'por_aprobar' ? 'apruebe' : 'acepte'} o retira el pedido.';
+        ? tr('No hay turnos con los que puedas cambiar. Solo se cambia con fechas que no han llegado y que no tienen pagos.')
+        : tr('Ya pediste cambiar con {conNombre} ({dia}). Espera a que '
+            '{v1} lo {v2} o retira el pedido.', {'conNombre': mio.conNombre, 'dia': _dia(mio.fechaCon), 'v1': mio.estado == 'por_aprobar' ? _organiza.nombre : mio.conNombre, 'v2': mio.estado == 'por_aprobar' ? tr('apruebe') : tr('acepte')});
     // La clave de [unaVez] de «Retirar el pedido» (la misma apaga el botón mientras envía).
     final String claveRetira = 'retira-hoja-${mio?.id}';
     return <Widget>[
@@ -239,11 +240,11 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
                       }
                     });
                   },
-            child: const Text('Retirar el pedido'),
+            child: Text(tr('Retirar el pedido')),
           ),
         ),
       if (mio != null) const SizedBox(height: 8),
-      FilledButton(onPressed: () => cerrarUnaVez(context), child: const Text('Cerrar')),
+      FilledButton(onPressed: () => cerrarUnaVez(context), child: Text(tr('Cerrar'))),
     ];
   }
 
@@ -256,14 +257,14 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: <Widget>[
-          Semantics(header: true, child: Text('Cambiar tu turno', style: t.textTheme.titleLarge)),
+          Semantics(header: true, child: Text(tr('Cambiar tu turno'), style: t.textTheme.titleLarge)),
           const SizedBox(height: 4),
-          Text('Tu turno: ${_diaLargo(mia)}', style: t.textTheme.bodyLarge),
+          Text(tr('Tu turno: {diaLargo}', {'diaLargo': _diaLargo(mia)}), style: t.textTheme.bodyLarge),
           const SizedBox(height: 16),
-          Text('¿Con quién quieres cambiar?', style: t.textTheme.titleMedium),
+          Text(tr('¿Con quién quieres cambiar?'), style: t.textTheme.titleMedium),
           const SizedBox(height: 8),
           if (_turnos == null && _error == null)
-            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(semanticsLabel: 'Cargando')))
+            Center(child: Padding(padding: const EdgeInsets.all(16), child: CircularProgressIndicator(semanticsLabel: tr('Cargando'))))
           else if (_turnos != null && _turnos!.isEmpty)
             ..._sinTurnos(t)
           else if (_turnos != null)
@@ -271,7 +272,7 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
               for (final TurnoParaCambiar x in _turnos!)
                 Fila(
                   titulo: '${x.nombre} · ${_dia(x.fecha)}',
-                  marca: identical(x, _elegido) ? 'Elegido' : null,
+                  marca: identical(x, _elegido) ? tr('Elegido') : null,
                   alTocar: () => setState(() {
                     _elegido = x;
                     _error = null;
@@ -289,7 +290,7 @@ class _EstadoHojaCambiar extends State<_HojaCambiarTurno> {
             MientrasUnaVez(
               clave: _clavePedir,
               builder: (BuildContext _, bool ocupado) =>
-                  FilledButton(onPressed: ocupado ? null : _pedir, child: const Text('Pedir el cambio')),
+                  FilledButton(onPressed: ocupado ? null : _pedir, child: Text(tr('Pedir el cambio'))),
             ),
           ],
         ],
@@ -314,7 +315,7 @@ class TarjetaCambiosDeTurno extends StatelessWidget {
       builder: (BuildContext context, Widget? _) {
         final List<CambioReal> lista = cambiosReales.de(san.id);
         if (cambiosReales.disponible != true || lista.isEmpty) return const SizedBox.shrink();
-        return Grupo(titulo: 'Cambios de turno', margen: margen, borde: margen == EdgeInsets.zero, hijos: <Widget>[
+        return Grupo(titulo: tr('Cambios de turno'), margen: margen, borde: margen == EdgeInsets.zero, hijos: <Widget>[
           for (final CambioReal c in lista) _FilaCambio(key: ValueKey<String>('cambio-${c.id}'), cambio: c),
         ]);
       },
@@ -330,7 +331,7 @@ class _FilaCambio extends StatelessWidget {
   String get _organiza {
     final LibroReal l = sanesReales.libro;
     final String? fila = l.filaOrganiza(cambio.sanId);
-    return fila == null ? 'quien organiza' : _corto(l.nombreDe(fila));
+    return fila == null ? tr('quien organiza') : _corto(l.nombreDe(fila));
   }
 
   String get _texto {
@@ -339,25 +340,25 @@ class _FilaCambio extends StatelessWidget {
     final String b = _dia(c.fechaCon);
     switch (c.estado) {
       case 'pedido':
-        if (c.puedoResponder) return '${c.deNombre} quiere cambiar su turno del $a por el tuyo del $b.';
+        if (c.puedoResponder) return tr('{deNombre} quiere cambiar su turno del {a} por el tuyo del {b}.', {'deNombre': c.deNombre, 'a': a, 'b': b});
         if (c.miPapel == 'pido') {
-          return 'Pediste cambiar tu $a por el $b de ${c.conNombre}. Esperando a que ${c.conNombre} acepte.';
+          return tr('Pediste cambiar tu {a} por el {b} de {conNombre}. Esperando a que {conNombre} acepte.', {'a': a, 'b': b, 'conNombre': c.conNombre});
         }
-        return '${c.deNombre} pidió cambiar su turno del $a por el de ${c.conNombre} del $b. Falta que ${c.conNombre} acepte.';
+        return tr('{deNombre} pidió cambiar su turno del {a} por el de {conNombre} del {b}. Falta que {conNombre} acepte.', {'deNombre': c.deNombre, 'a': a, 'conNombre': c.conNombre, 'b': b});
       case 'por_aprobar':
-        if (c.puedoAprobar) return '${c.deNombre} ($a) y ${c.conNombre} ($b) quieren cambiar sus turnos.';
+        if (c.puedoAprobar) return tr('{deNombre} ({a}) y {conNombre} ({b}) quieren cambiar sus turnos.', {'deNombre': c.deNombre, 'a': a, 'conNombre': c.conNombre, 'b': b});
         if (c.miPapel == 'pido') {
-          return 'Pediste cambiar tu $a por el $b de ${c.conNombre}. Esperando a que $_organiza lo apruebe.';
+          return tr('Pediste cambiar tu {a} por el {b} de {conNombre}. Esperando a que {organiza} lo apruebe.', {'a': a, 'b': b, 'conNombre': c.conNombre, 'organiza': _organiza});
         }
-        return 'Esperando a que $_organiza lo apruebe.';
+        return tr('Esperando a que {organiza} lo apruebe.', {'organiza': _organiza});
       case 'aceptado':
-        if (c.miPapel == 'pido') return 'Cambio aprobado: ahora cobras el $b.';
-        if (c.miPapel == 'me_piden') return 'Cambio aprobado: ahora cobras el $a.';
-        return 'Cambio aprobado: ${c.deNombre} cobra el $b y ${c.conNombre} el $a.';
+        if (c.miPapel == 'pido') return tr('Cambio aprobado: ahora cobras el {b}.', {'b': b});
+        if (c.miPapel == 'me_piden') return tr('Cambio aprobado: ahora cobras el {a}.', {'a': a});
+        return tr('Cambio aprobado: {deNombre} cobra el {b} y {conNombre} el {a}.', {'deNombre': c.deNombre, 'b': b, 'conNombre': c.conNombre, 'a': a});
       case 'rechazado':
-        return 'No se aceptó el cambio.';
+        return tr('No se aceptó el cambio.');
       case 'cancelado':
-        return c.miPapel == 'pido' ? 'Retiraste el pedido.' : '${c.deNombre} retiró el pedido.';
+        return c.miPapel == 'pido' ? tr('Retiraste el pedido.') : tr('{deNombre} retiró el pedido.', {'deNombre': c.deNombre});
     }
     return '';
   }
@@ -381,7 +382,7 @@ class _FilaCambio extends StatelessWidget {
       builder: (BuildContext d) => AlertDialog(
         content: Text(texto),
         actions: <Widget>[
-          TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => cerrarUnaVez(d, false), child: Text(tr('Cancelar'))),
           FilledButton(onPressed: () => cerrarUnaVez(d, true), child: Text(boton)),
         ],
       ),
@@ -402,26 +403,26 @@ class _FilaCambio extends StatelessWidget {
             onPressed: ocupado
                 ? null
                 : () async {
-                    if (!await _confirmar(context, 'Si aceptas, pasas a cobrar el $a en vez del $b.', 'Aceptar')) return;
+                    if (!await _confirmar(context, tr('Si aceptas, pasas a cobrar el {a} en vez del {b}.', {'a': a, 'b': b}), tr('Aceptar'))) return;
                     if (!context.mounted) return;
                     await _accion(context, 'acepta', () async {
                       final String? r = await responderCambioReal(c, true);
                       if (!context.mounted) return;
                       if (r == 'por_aprobar') {
-                        avisar(context, 'Listo: falta que $_organiza lo apruebe.');
+                        avisar(context, tr('Listo: falta que {organiza} lo apruebe.', {'organiza': _organiza}));
                       } else if (r == 'aceptado') {
-                        avisar(context, 'Listo: ya se cambiaron los turnos.');
+                        avisar(context, tr('Listo: ya se cambiaron los turnos.'));
                       }
                     });
                   },
-            child: const Text('Aceptar'),
+            child: Text(tr('Aceptar')),
           ),
         ),
         MientrasUnaVez(
           clave: _claveDe('noacepta'),
           builder: (BuildContext _, bool ocupado) => TextButton(
             onPressed: ocupado ? null : () => _accion(context, 'noacepta', () => responderCambioReal(c, false)),
-            child: const Text('No aceptar'),
+            child: Text(tr('No aceptar')),
           ),
         ),
       ],
@@ -432,19 +433,19 @@ class _FilaCambio extends StatelessWidget {
             onPressed: ocupado
                 ? null
                 : () async {
-                    if (!await _confirmar(context, '${c.deNombre} cobrará el $b y ${c.conNombre} el $a.', 'Aprobar')) {
+                    if (!await _confirmar(context, tr('{deNombre} cobrará el {b} y {conNombre} el {a}.', {'deNombre': c.deNombre, 'b': b, 'conNombre': c.conNombre, 'a': a}), tr('Aprobar'))) {
                       return;
                     }
                     if (context.mounted) await _accion(context, 'aprueba', () => resolverCambioReal(c, true));
                   },
-            child: const Text('Aprobar el cambio'),
+            child: Text(tr('Aprobar el cambio')),
           ),
         ),
         MientrasUnaVez(
           clave: _claveDe('noaprueba'),
           builder: (BuildContext _, bool ocupado) => OutlinedButton(
             onPressed: ocupado ? null : () => _accion(context, 'noaprueba', () => resolverCambioReal(c, false)),
-            child: const Text('No aprobar'),
+            child: Text(tr('No aprobar')),
           ),
         ),
       ],
@@ -453,7 +454,7 @@ class _FilaCambio extends StatelessWidget {
           clave: _claveDe('retira'),
           builder: (BuildContext _, bool ocupado) => TextButton(
             onPressed: ocupado ? null : () => _accion(context, 'retira', () => cancelarCambioReal(c)),
-            child: const Text('Retirar el pedido'),
+            child: Text(tr('Retirar el pedido')),
           ),
         ),
     ];

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ayudas.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import '../sin_terminar.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/banda.dart';
@@ -25,7 +26,7 @@ void seguirSinTerminar(BuildContext context, SinTerminar s) {
 void borrarSinTerminar(BuildContext context, SinTerminar s) {
   final SinTerminar? q = sinTerminar.borrar(s.id);
   if (q == null) return;
-  avisar(context, 'Borré “${q.titulo}”', accion: 'Deshacer', alTocar: () => sinTerminar.devolver(q));
+  avisar(context, tr('Borré “{titulo}”', {'titulo': q.titulo}), accion: tr('Deshacer'), alTocar: () => sinTerminar.devolver(q));
 }
 
 class PantallaSanes extends StatefulWidget {
@@ -48,17 +49,17 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
     final Widget nuevo = OutlinedButton.icon(
       onPressed: () => Navigator.of(context).pushNamed('/nuevo'),
       icon: const Icon(Icons.add_rounded),
-      label: const Text('Nuevo san'),
+      label: Text(tr('Nuevo san')),
     );
     final Widget unirme = OutlinedButton.icon(
       onPressed: () => Navigator.of(context).pushNamed('/unirme'),
       icon: IconoMS(IconoMiSan.invitacion, tam: 22, color: context.col.secundario),
-      label: const Text('Unirme con un código'),
+      label: Text(tr('Unirme con un código')),
     );
     final Widget calculadora = OutlinedButton.icon(
       onPressed: () => Navigator.of(context).pushNamed('/calculadora'),
       icon: const Icon(Icons.calculate_outlined),
-      label: const Text('Calculadora'),
+      label: Text(tr('Calculadora')),
     );
     if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
       return Column(
@@ -99,9 +100,9 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
           Fila(
             titulo: s.nombre,
             tituloFuerte: true,
-            subtitulo: 'Pendiente de que te acepten',
+            subtitulo: tr('Pendiente de que te acepten'),
             fin: Text(
-              'Pediste ${cantidadTexto(estado.pedidoPropio(s.codigo)!.unidades, s.escala)}',
+              tr('Pediste {cantidadTexto}', {'cantidadTexto': cantidadTexto(estado.pedidoPropio(s.codigo)!.unidades, s.escala)}),
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
             flecha: true,
@@ -120,7 +121,7 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Grupo(
-          titulo: 'Sin terminar',
+          titulo: tr('Sin terminar'),
           accion: const BotonAyuda(Ayudas.sanSinTerminar),
           hijos: <Widget>[
             for (final SinTerminar s in lista) ...<Widget>[
@@ -146,11 +147,11 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
                     children: <Widget>[
                       FilledButton.tonal(
                         onPressed: () => seguirSinTerminar(context, s),
-                        child: const Text('Seguir'),
+                        child: Text(tr('Seguir')),
                       ),
                       TextButton(
                         onPressed: () => borrarSinTerminar(context, s),
-                        child: const Text('Borrar'),
+                        child: Text(tr('Borrar')),
                       ),
                     ],
                   ),
@@ -173,7 +174,7 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
           titulo: san.nombre,
           tituloFuerte: true,
           fin: Text(
-            puedeOrganizar(san) ? 'Administras' : 'Participas',
+            puedeOrganizar(san) ? tr('Administras') : tr('Participas'),
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
           ),
           flecha: true,
@@ -201,7 +202,7 @@ class _EstadoPantallaSanes extends State<PantallaSanes> {
     return Scaffold(
       body: Column(
         children: <Widget>[
-          BandaPestana(titulo: 'Sanes', subtitulo: resumenSanes),
+          BandaPestana(titulo: tr('Sanes'), subtitulo: resumenSanes),
           Expanded(
             child: ListenableBuilder(
               listenable: Listenable.merge(<Listenable>[sinTerminar, estado]),

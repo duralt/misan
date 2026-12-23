@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../ayudas.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/avatar.dart';
 import '../widgets/ayuda.dart';
@@ -26,7 +27,7 @@ class PantallaValidar extends StatefulWidget {
   State<PantallaValidar> createState() => _EstadoPantallaValidar();
 }
 
-String _pagosTexto(int n) => n == 1 ? '1 pago' : '$n pagos';
+String _pagosTexto(int n) => n == 1 ? tr('1 pago') : tr('{n} pagos', {'n': n});
 
 class _EstadoPantallaValidar extends State<PantallaValidar> {
   /// Marcas provisionales («llegó» / «no llegó») por nombre: valen hasta confirmar al final.
@@ -41,19 +42,19 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     final San s = _san;
     if (s.seRifa) {
       final DateTime? f = estado.proximaEntrega(s);
-      return f == null ? s.nombre : '${s.nombre} · entrega del ${fechaCorta(f)}';
+      return f == null ? s.nombre : tr('{nombre} · entrega del {fechaCorta}', {'nombre': s.nombre, 'fechaCorta': fechaCorta(f)});
     }
     if (s.porNumeros) {
-      return '${s.nombre} · cuota del ${fechaCorta(s.fechasCobro[s.proximaFecha])}';
+      return tr('{nombre} · cuota del {fechaCorta}', {'nombre': s.nombre, 'fechaCorta': fechaCorta(s.fechasCobro[s.proximaFecha])});
     }
-    return '${s.nombre} · cuota del ${fechaConDia(s.fechaCuota)}';
+    return tr('{nombre} · cuota del {fechaConDia}', {'nombre': s.nombre, 'fechaConDia': fechaConDia(s.fechaCuota)});
   }
 
   /// Quien recibe, para el aviso de solo lectura.
   String get _quienRecibe {
     final San s = _san;
     if (s.porNumeros) {
-      return <String>[for (final Cobro x in s.cobros[s.proximaFecha]) x.miembro.corto].join(' y ');
+      return <String>[for (final Cobro x in s.cobros[s.proximaFecha]) x.miembro.corto].join(tr(' y '));
     }
     return s.turnoProximo.miembro.corto;
   }
@@ -129,8 +130,8 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     avisar(
       context,
       llegaron.isNotEmpty
-          ? 'Confirmaste ${_pagosTexto(llegaron.length)}.'
-          : 'Marcaste ${noLlegaron.length == 1 ? '1 pago' : '${noLlegaron.length} pagos'} como no llegados.',
+          ? tr('Confirmaste {pagosTexto}.', {'pagosTexto': _pagosTexto(llegaron.length)})
+          : tr('Marcaste {v1} como no llegados.', {'v1': noLlegaron.length == 1 ? tr('1 pago') : tr('{noLlegaron} pagos', {'noLlegaron': noLlegaron.length})}),
     );
   }
 
@@ -145,18 +146,18 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         title: Text(n == 1
-            ? 'Tienes 1 pago marcado sin confirmar.'
-            : 'Tienes $n pagos marcados sin confirmar.'),
+            ? tr('Tienes 1 pago marcado sin confirmar.')
+            : tr('Tienes {n} pagos marcados sin confirmar.', {'n': n})),
         actions: <Widget>[
           TextButton(
               onPressed: () => Navigator.of(ctx).pop('seguir'),
-              child: const Text('Seguir aquí')),
+              child: Text(tr('Seguir aquí'))),
           TextButton(
               onPressed: () => Navigator.of(ctx).pop('salir'),
-              child: const Text('Salir sin confirmar')),
+              child: Text(tr('Salir sin confirmar'))),
           FilledButton(
               onPressed: () => Navigator.of(ctx).pop('confirmar'),
-              child: const Text('Confirmar ahora')),
+              child: Text(tr('Confirmar ahora'))),
         ],
       ),
     );
@@ -189,7 +190,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Solo $quien puede confirmar estos pagos, porque es quien los recibe.',
+              tr('Solo {quien} puede confirmar estos pagos, porque es quien los recibe.', {'quien': quien}),
               style: t.textTheme.bodyMedium,
             ),
           ),
@@ -205,17 +206,17 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
     final MarcaPago? m = _marcas[p.de.clave];
     if (p.estado == EstadoRevision.confirmado) {
       return _marcaEstado(t, IconoMS(IconoMiSan.candado, tam: 16, color: c.onSurfaceVariant),
-          'Confirmado', c.onSurfaceVariant);
+          tr('Confirmado'), c.onSurfaceVariant);
     }
     if (m == MarcaPago.llego) {
       return _marcaEstado(
-          t, IconoMS(IconoMiSan.verificado, tam: 16, color: c.secondary), 'Llegó', c.secondary);
+          t, IconoMS(IconoMiSan.verificado, tam: 16, color: c.secondary), tr('Llegó'), c.secondary);
     }
     if (m == MarcaPago.noLlego || p.estado == EstadoRevision.noLlego) {
       return _marcaEstado(t, Icon(Icons.error_outline_rounded, size: 16, color: context.col.error),
-          'No llegó', context.col.error);
+          tr('No llegó'), context.col.error);
     }
-    return Text('Por revisar',
+    return Text(tr('Por revisar'),
         style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant));
   }
 
@@ -239,7 +240,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
         Fila(
           inicio: AvatarPersona(v.de),
           titulo: v.de.nombre,
-          subtitulo: '${v.etiqueta} · ${_san.dinero(v.monto)}${noLlego ? ' · no llegó' : ''}',
+          subtitulo: '${v.etiqueta} · ${_san.dinero(v.monto)}${noLlego ? tr(' · no llegó') : ''}',
         ),
         Padding(
           padding: const EdgeInsets.only(left: 56),
@@ -249,13 +250,13 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
               TextButton(
                 onPressed: () => estado.confirmarRevision(_san,
                     llegaron: <Miembro>[v.de], noLlegaron: const <Miembro>[], entrega: v.entrega),
-                child: const Text('Confirmar'),
+                child: Text(tr('Confirmar')),
               ),
               if (!noLlego)
                 TextButton(
                   onPressed: () => estado.confirmarRevision(_san,
                       llegaron: const <Miembro>[], noLlegaron: <Miembro>[v.de], entrega: v.entrega),
-                  child: Text('No llegó', style: t.textTheme.labelLarge),
+                  child: Text(tr('No llegó'), style: t.textTheme.labelLarge),
                 ),
             ],
           ),
@@ -271,13 +272,13 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
       return Fila(
         inicio: AvatarPersona(p.de),
         titulo: p.de.nombre,
-        subtitulo: '${_san.dinero(p.monto)} · tu propia cuota',
+        subtitulo: tr('{dinero} · tu propia cuota', {'dinero': _san.dinero(p.monto)}),
       );
     }
     return Fila(
       inicio: AvatarPersona(p.de),
       titulo: p.de.nombre,
-      subtitulo: p.pidioOtro ? '${_san.dinero(p.monto)} · pediste otro comprobante' : _san.dinero(p.monto),
+      subtitulo: p.pidioOtro ? tr('{dinero} · pediste otro comprobante', {'dinero': _san.dinero(p.monto)}) : _san.dinero(p.monto),
       fin: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
@@ -285,7 +286,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
           if (p.tieneComprobante)
             const MiniaturaCaptura(ancho: 28, alto: 36)
           else
-            Text('Sin comprobante',
+            Text(tr('Sin comprobante'),
                 style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
           const SizedBox(height: 4),
           _estadoRenglon(context, p),
@@ -306,10 +307,10 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Confirmar pagos'),
+          title: Text(tr('Confirmar pagos')),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Volver',
+            tooltip: tr('Volver'),
             onPressed: _salir,
           ),
         ),
@@ -326,7 +327,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
             final Widget deFechasPasadas = viejos.isEmpty
                 ? const SizedBox.shrink()
                 : Grupo(
-                    titulo: 'De fechas pasadas',
+                    titulo: tr('De fechas pasadas'),
                     hijos: <Widget>[for (final PagoRevisable v in viejos) _renglonPasado(context, v)],
                   );
             if (!_puede && viejos.isEmpty) {
@@ -342,10 +343,10 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text('No tienes pagos por confirmar.',
+                      Text(tr('No tienes pagos por confirmar.'),
                           textAlign: TextAlign.center, style: t.textTheme.bodyLarge),
                       const SizedBox(height: 4),
-                      Text('Cuando alguien te envíe su cuota, aparece aquí.',
+                      Text(tr('Cuando alguien te envíe su cuota, aparece aquí.'),
                           textAlign: TextAlign.center,
                           style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
                     ],
@@ -373,8 +374,8 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                     liveRegion: true,
                     child: Text(
                         desglose != null
-                            ? 'Te deben llegar ${_san.dinero(desglose.neto)} en ${_pagosTexto(pagadoresDe(_san))}.'
-                            : 'Te deben llegar ${_san.dinero(r.monto)} en ${_pagosTexto(r.pagos)}.',
+                            ? tr('Te deben llegar {dinero} en {pagosTexto}.', {'dinero': _san.dinero(desglose.neto), 'pagosTexto': _pagosTexto(pagadoresDe(_san))})
+                            : tr('Te deben llegar {dinero} en {pagosTexto}.', {'dinero': _san.dinero(r.monto), 'pagosTexto': _pagosTexto(r.pagos)}),
                         style: t.textTheme.titleMedium),
                   ),
                 ),
@@ -394,9 +395,9 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                       padding: const EdgeInsets.only(left: 8),
                       child: TextButton(
                         onPressed: () => mostrarDesglose(context, desglose,
-                            titulo: 'Las cuentas de tu turno'),
+                            titulo: tr('Las cuentas de tu turno')),
                         child: Text(
-                            'Ver las cuentas: ${_san.dinero(desglose.turno)} menos tu cuota${desglose.ganancia > 0 ? ' y la ganancia de quien organiza' : ''}'),
+                            tr('Ver las cuentas: {dinero} menos tu cuota{v1}', {'dinero': _san.dinero(desglose.turno), 'v1': desglose.ganancia > 0 ? tr(' y la ganancia de quien organiza') : ''})),
                       ),
                     ),
                   ),
@@ -404,7 +405,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                     child: Text(
-                      'Ya confirmaste ${r.confirmados} · marcaste ${r.marcados} · faltan ${r.sinRevisar} por revisar',
+                      tr('Ya confirmaste {confirmados} · marcaste {marcados} · faltan {sinRevisar} por revisar', {'confirmados': r.confirmados, 'marcados': r.marcados, 'sinRevisar': r.sinRevisar}),
                       style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                     ),
                   ),
@@ -417,11 +418,11 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                     children: <Widget>[
                       FilledButton(
                         onPressed: r.sinRevisar > 0 ? _revisarUnoPorUno : null,
-                        child: const Text('Revisar uno por uno'),
+                        child: Text(tr('Revisar uno por uno')),
                       ),
                       TextButton(
                         onPressed: r.sinRevisar > 0 ? _marcarTodos : null,
-                        child: const Text('Marcar todos como llegados'),
+                        child: Text(tr('Marcar todos como llegados')),
                       ),
                     ],
                   ),
@@ -459,7 +460,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
           Expanded(
             child: FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(rifar ? 'Listo, a rifar' : 'Listo'),
+              child: Text(rifar ? tr('Listo, a rifar') : tr('Listo')),
             ),
           ),
         ],
@@ -483,15 +484,15 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
                       r.sinRevisar == 1
-                          ? 'Falta 1 por revisar.'
-                          : 'Faltan ${r.sinRevisar} por revisar.',
+                          ? tr('Falta 1 por revisar.')
+                          : tr('Faltan {sinRevisar} por revisar.', {'sinRevisar': r.sinRevisar}),
                       style: t.textTheme.bodyMedium!
                           .copyWith(color: t.colorScheme.onSurfaceVariant),
                     ),
                   ),
                 FilledButton(
                   onPressed: r.marcados > 0 ? _abrirHoja : null,
-                  child: Text('Confirmar (${r.marcados})'),
+                  child: Text(tr('Confirmar ({marcados})', {'marcados': r.marcados})),
                 ),
               ],
             ),
@@ -514,10 +515,10 @@ class _HojaConfirmar extends StatelessWidget {
     final String cuantos = '${resumen.noLlegaron}';
     final String lista = n.length <= 3
         ? n.join(', ')
-        : '${n.take(3).join(', ')} … y ${n.length - 3} más';
+        : tr('{n} … y {v1} más', {'n': n.take(3).join(', '), 'v1': n.length - 3});
     return resumen.noLlegaron == 1
-        ? '$cuantos que no te llegó: $lista'
-        : '$cuantos que no te llegaron: $lista';
+        ? tr('{cuantos} que no te llegó: {lista}', {'cuantos': cuantos, 'lista': lista})
+        : tr('{cuantos} que no te llegaron: {lista}', {'cuantos': cuantos, 'lista': lista});
   }
 
   @override
@@ -533,13 +534,13 @@ class _HojaConfirmar extends StatelessWidget {
           children: <Widget>[
             Semantics(
                 header: true,
-                child: Text('¿Confirmar estos pagos?', style: t.textTheme.titleLarge)),
+                child: Text(tr('¿Confirmar estos pagos?'), style: t.textTheme.titleLarge)),
             const SizedBox(height: 12),
             if (r.llegaron > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  '${r.llegaron} ${r.llegaron == 1 ? 'pago que te llegó' : 'pagos que te llegaron'} · ${san.dinero(r.llegaronMonto)}',
+                  '${r.llegaron} ${r.llegaron == 1 ? tr('pago que te llegó') : tr('pagos que te llegaron')} · ${san.dinero(r.llegaronMonto)}',
                   style: t.textTheme.bodyLarge,
                 ),
               ),
@@ -551,18 +552,18 @@ class _HojaConfirmar extends StatelessWidget {
             if (r.sinRevisar > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text('${r.sinRevisar} sin revisar: se quedan pendientes.',
+                child: Text(tr('{sinRevisar} sin revisar: se quedan pendientes.', {'sinRevisar': r.sinRevisar}),
                     style: t.textTheme.bodyLarge),
               ),
-            Text('Le avisamos a cada persona. Después no se puede cambiar.',
+            Text(tr('Le avisamos a cada persona. Después no se puede cambiar.'),
                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 16),
             FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Sí, confirmar')),
+                child: Text(tr('Sí, confirmar'))),
             TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Seguir revisando')),
+                child: Text(tr('Seguir revisando'))),
           ],
         ),
       ),
@@ -655,7 +656,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
     widget.marcas.remove(p.de.clave);
     widget.alCambiar();
     estado.pedirOtroComprobante(widget.san, p.de);
-    avisar(context, 'Le avisamos a ${p.de.corto}');
+    avisar(context, tr('Le avisamos a {corto}', {'corto': p.de.corto}));
     setState(() {});
   }
 
@@ -687,7 +688,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Este comprobante ya se usó en otro pago${p.usadaEn.isEmpty ? '' : ' (cuota del ${p.usadaEn})'}. Revisa bien en tu banco antes de confirmar.',
+                    tr('Este comprobante ya se usó en otro pago{v1}. Revisa bien en tu banco antes de confirmar.', {'v1': p.usadaEn.isEmpty ? '' : tr(' (cuota del {usadaEn})', {'usadaEn': p.usadaEn})}),
                     style: t.textTheme.bodyMedium!.copyWith(color: context.col.pendiente),
                   ),
                 ),
@@ -713,7 +714,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              '${p.de.nombre} no subió comprobante. Busca en tu banco una transferencia de ${widget.san.dinero(p.monto)}.',
+              tr('{nombre} no subió comprobante. Busca en tu banco una transferencia de {dinero}.', {'nombre': p.de.nombre, 'dinero': widget.san.dinero(p.monto)}),
               style: t.textTheme.bodyLarge,
             ),
           ),
@@ -731,19 +732,19 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
             MontoRD(p.monto, moneda: widget.san.moneda, tam: 32),
             const Spacer(),
             TextButton(
-                onPressed: () => _copiar('${p.monto}', 'Monto copiado'),
-                child: const Text('Copiar')),
+                onPressed: () => _copiar('${p.monto}', tr('Monto copiado')),
+                child: Text(tr('Copiar'))),
           ],
         ),
-        Text('Enviado el ${p.cuando}',
+        Text(tr('Enviado el {cuando}', {'cuando': p.cuando}),
             style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
         Row(
           children: <Widget>[
             Text(p.referencia, style: t.textTheme.bodyLarge),
             const Spacer(),
             TextButton(
-                onPressed: () => _copiar(p.referencia.replaceFirst('Ref. ', ''), 'Referencia copiada'),
-                child: const Text('Copiar')),
+                onPressed: () => _copiar(p.referencia.replaceFirst('Ref. ', ''), tr('Referencia copiada')),
+                child: Text(tr('Copiar'))),
           ],
         ),
         if (p.estado == EstadoRevision.confirmado)
@@ -751,14 +752,14 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
             children: <Widget>[
               IconoMS(IconoMiSan.candado, tam: 16, color: c.onSurfaceVariant),
               const SizedBox(width: 6),
-              Text('Confirmado', style: t.textTheme.bodyMedium),
+              Text(tr('Confirmado'), style: t.textTheme.bodyMedium),
             ],
           )
         else if (m == MarcaPago.llego)
-          Text('Marcado: llegó',
+          Text(tr('Marcado: llegó'),
               style: t.textTheme.bodyMedium!.copyWith(color: c.secondary, fontWeight: FontWeight.w600))
         else if (m == MarcaPago.noLlego || p.estado == EstadoRevision.noLlego)
-          Text('Marcado: no llegó',
+          Text(tr('Marcado: no llegó'),
               style: t.textTheme.bodyMedium!
                   .copyWith(color: context.col.error, fontWeight: FontWeight.w600)),
       ],
@@ -776,10 +777,10 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
         final bool confirmado = actual.estado == EstadoRevision.confirmado;
         return Scaffold(
           appBar: AppBar(
-            title: Text('${_i + 1} de $n'),
+            title: Text(tr('{v1} de {n}', {'v1': _i + 1, 'n': n})),
             leading: IconButton(
               icon: const Icon(Icons.close_rounded),
-              tooltip: 'Volver a la lista',
+              tooltip: tr('Volver a la lista'),
               onPressed: () => Navigator.of(context).pop(false),
             ),
           ),
@@ -808,7 +809,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: () => _marcar(MarcaPago.noLlego),
-                                child: const Text('No me llegó'),
+                                child: Text(tr('No me llegó')),
                               ),
                             ),
                             const BotonAyuda(Ayudas.noMeLlego),
@@ -816,7 +817,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
                             Expanded(
                               child: FilledButton(
                                 onPressed: () => _marcar(MarcaPago.llego),
-                                child: const Text('Me llegó'),
+                                child: Text(tr('Me llegó')),
                               ),
                             ),
                           ],
@@ -827,22 +828,22 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
                           TextButton.icon(
                             onPressed: _i > 0 ? () => _ir(_i - 1) : null,
                             icon: const Icon(Icons.chevron_left_rounded),
-                            label: const Text('Anterior'),
+                            label: Text(tr('Anterior')),
                           ),
                           if (!confirmado) ...<Widget>[
-                            TextButton(onPressed: _saltar, child: const Text('Saltar')),
+                            TextButton(onPressed: _saltar, child: Text(tr('Saltar'))),
                             TextButton(
                                 onPressed: _pedirOtro,
-                                child: const Text('Pedir otro comprobante')),
+                                child: Text(tr('Pedir otro comprobante'))),
                             const BotonAyuda(Ayudas.pedirOtroComprobante),
                           ],
                           TextButton(
                             onPressed: _i < n - 1 ? () => _ir(_i + 1) : null,
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                Text('Siguiente'),
-                                Icon(Icons.chevron_right_rounded),
+                                Text(tr('Siguiente')),
+                                const Icon(Icons.chevron_right_rounded),
                               ],
                             ),
                           ),

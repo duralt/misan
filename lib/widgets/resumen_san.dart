@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../servidor/modo.dart';
 import 'cargando.dart';
 import '../tema.dart';
@@ -47,21 +48,21 @@ class ResumenSanNumeros extends StatelessWidget {
         ? ''
         : <String>[
             for (final Cobro x in san.cobros[prox]) x.miembro.corto,
-          ].join(' y ');
+          ].join(tr(' y '));
     final String rol = puedeOrganizar(san) ? tr('administras') : tr('participas');
     // F14: un san clásico (un turno cada quien) dice «la cuota», no «el número».
-    final String precio = modoReal && esSanClasico(san) ? '${san.dinero(san.valorNumero)} la cuota' : '${san.dinero(san.valorNumero)} el número';
+    final String precio = modoReal && esSanClasico(san) ? tr('{dinero} la cuota', {'dinero': san.dinero(san.valorNumero)}) : tr('{dinero} el número', {'dinero': san.dinero(san.valorNumero)});
     final String linea = f == null
-        ? (prox < 0 && san.fechasCobro.isNotEmpty ? '$precio · ya pasaron todas las fechas' : '$precio · todavía sin fechas')
+        ? (prox < 0 && san.fechasCobro.isNotEmpty ? tr('{precio} · ya pasaron todas las fechas', {'precio': precio}) : tr('{precio} · todavía sin fechas', {'precio': precio}))
         : (quienes.isEmpty
-            ? '$precio · próxima fecha ${fechaCorta(f)}'
-            : '$precio · próxima fecha ${fechaCorta(f)} · ${quienesN == 1 ? 'cobra' : 'cobran'} $quienes');
+            ? tr('{precio} · próxima fecha {fechaCorta}', {'precio': precio, 'fechaCorta': fechaCorta(f)})
+            : tr('{precio} · próxima fecha {fechaCorta} · {v1} {quienes}', {'precio': precio, 'fechaCorta': fechaCorta(f), 'v1': quienesN == 1 ? tr('cobra') : tr('cobran'), 'quienes': quienes}));
     // F52/F53: «Lo administras» o «Participas» (sin «Por números»), y el estado solo si pide algo (no «en marcha»).
     final bool conEstado = estadoTexto != null && estadoTexto!.isNotEmpty && estadoTexto != tr('en marcha');
     final String lineaRol = modoReal
-        ? <String>[puedeOrganizar(san) ? 'Lo administras' : 'Participas', if (conEstado) estadoTexto!].join(' · ')
+        ? <String>[puedeOrganizar(san) ? tr('Lo administras') : tr('Participas'), if (conEstado) estadoTexto!].join(' · ')
         : <String>[
-            san.porNumeros ? 'Por números · $rol' : (puedeOrganizar(san) ? 'Administras' : 'Participas'),
+            san.porNumeros ? tr('Por números · {rol}', {'rol': rol}) : (puedeOrganizar(san) ? tr('Administras') : tr('Participas')),
             if (estadoTexto != null && estadoTexto!.isNotEmpty) estadoTexto!,
           ].join(' · ');
     final String? gente = modoReal ? textoGenteDelSan(san) : null;
@@ -136,14 +137,14 @@ class ResumenSanNumeros extends StatelessWidget {
           fin: modoReal
               ? null
               : Text(
-                  'Por números · $rol',
+                  tr('Por números · {rol}', {'rol': rol}),
                   style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
           flecha: true,
           alTocar: () => modoReal
               ? Navigator.of(context).pushNamed(rutaDeSan(san))
               : abrirConEspera(context, '/san/contabilidad',
-              mensaje: 'Armando quién le paga a quién…',
+              mensaje: tr('Armando quién le paga a quién…'),
               duracion: const Duration(milliseconds: 900),
               soloLaPrimeraVez: true),
         ),
@@ -204,7 +205,7 @@ class ResumenSanBarrio extends StatelessWidget {
               titulo: san.nombre,
               tituloFuerte: true,
               fin: Text(
-                'Se rifa · ${puedeOrganizar(san) ? 'administras' : 'participas'}',
+                tr('Se rifa · {v1}', {'v1': puedeOrganizar(san) ? tr('administras') : tr('participas')}),
                 style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
               ),
               flecha: true,
@@ -217,8 +218,8 @@ class ResumenSanBarrio extends StatelessWidget {
                   width: double.infinity,
                   child: Text(
                     f == null
-                        ? 'Ya cobraron todos'
-                        : 'Faltan $faltan por cobrar · próxima entrega ${fechaCorta(f)}',
+                        ? tr('Ya cobraron todos')
+                        : tr('Faltan {faltan} por cobrar · próxima entrega {fechaCorta}', {'faltan': faltan, 'fechaCorta': fechaCorta(f)}),
                     textAlign: TextAlign.start,
                     style: t.textTheme.bodyMedium,
                   ),

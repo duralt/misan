@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'almacen/almacen_base.dart';
+import 'idioma.dart';
 
 /// Los colores de MiSan como tokens. Todo widget los toma del tema: `context.col`.
 @immutable
@@ -833,13 +834,13 @@ class PreferenciasApariencia extends ChangeNotifier {
       case ThemeMode.dark:
         return tr('oscuro');
       case ThemeMode.system:
-        return 'como el teléfono';
+        return tr('como el teléfono');
     }
   }
 
   /// «Flamboyán · como el teléfono».
   String get resumen =>
-      paleta.soloOscuro ? '${paleta.nombre} · solo oscuro' : '${paleta.nombre} · $modoTexto';
+      paleta.soloOscuro ? tr('{nombre} · solo oscuro', {'nombre': paleta.nombre}) : '${paleta.nombre} · $modoTexto';
 }
 
 final PreferenciasApariencia apariencia = PreferenciasApariencia();

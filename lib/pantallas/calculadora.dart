@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../calculadora.dart';
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
@@ -131,19 +132,19 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
   /// «Las cuentas al cobrar»: Tu turno, menos tu cuota, menos la comisión y lo que te llega (una sola cifra manda).
   List<Widget> _cuentasAlCobrar(ThemeData t, ResultadoCalculadora r) {
     return <Widget>[
-      Semantics(header: true, child: Text('Las cuentas al cobrar', style: t.textTheme.titleMedium)),
+      Semantics(header: true, child: Text(tr('Las cuentas al cobrar'), style: t.textTheme.titleMedium)),
       const SizedBox(height: 4),
-      _renglonCuenta(t, 'Tu turno', r.turno),
-      _renglonCuenta(t, 'Menos tu cuota de esa fecha', r.cuotaDeEsaFecha, resta: true),
-      if (r.hayComision) _renglonCuenta(t, 'Menos la comisión', r.comisionPorFecha, resta: true),
+      _renglonCuenta(t, tr('Tu turno'), r.turno),
+      _renglonCuenta(t, tr('Menos tu cuota de esa fecha'), r.cuotaDeEsaFecha, resta: true),
+      if (r.hayComision) _renglonCuenta(t, tr('Menos la comisión'), r.comisionPorFecha, resta: true),
       const Divider(height: 12),
-      _renglonCuenta(t, 'Te llegan', r.teLlegan, fuerte: true),
+      _renglonCuenta(t, tr('Te llegan'), r.teLlegan, fuerte: true),
       if (r.hayComision)
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Quien organiza no cobra comisión en su propio turno: '
-            '${_moneda.escribe(r.comisionPorFecha)} × ${r.san.participantes - 1} = ${_moneda.escribe(r.comisionTotal)}.',
+            tr('Quien organiza no cobra comisión en su propio turno: '
+            '{dinero} × {v1} = {dinero2}.', {'dinero': _moneda.escribe(r.comisionPorFecha), 'v1': r.san.participantes - 1, 'dinero2': _moneda.escribe(r.comisionTotal)}),
             style: t.textTheme.bodyMedium!.copyWith(color: context.col.tintaSuave),
           ),
         ),
@@ -156,22 +157,22 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
     final List<DateTime> fechas = r.fechas;
     final List<DateTime> vistas = _todas || fechas.length <= 6 ? fechas : fechas.take(6).toList();
     return <Widget>[
-      _dato(t, 'En cada fecha se recoge', _moneda.escribe(r.seRecoge)),
+      _dato(t, tr('En cada fecha se recoge'), _moneda.escribe(r.seRecoge)),
       ..._cuentasAlCobrar(t, r),
-      _dato(t, 'Cada persona aporta en total', _moneda.escribe(r.aporteTotal), '${d.numeros} cuotas de ${_moneda.escribe(d.cuota)}'),
-      _dato(t, 'Dura',
-          '${fechas.length} fechas: del ${fechaConAnio(fechas.first)} al ${fechaConAnio(fechas.last)}'),
-      Semantics(header: true, child: Text('Calendario de cobros', style: t.textTheme.titleMedium)),
+      _dato(t, tr('Cada persona aporta en total'), _moneda.escribe(r.aporteTotal), tr('{numeros} cuotas de {dinero}', {'numeros': d.numeros, 'dinero': _moneda.escribe(d.cuota)})),
+      _dato(t, tr('Dura'),
+          tr('{fechas} fechas: del {fechaConAnio} al {fechaConAnio2}', {'fechas': fechas.length, 'fechaConAnio': fechaConAnio(fechas.first), 'fechaConAnio2': fechaConAnio(fechas.last)})),
+      Semantics(header: true, child: Text(tr('Calendario de cobros'), style: t.textTheme.titleMedium)),
       const SizedBox(height: 8),
       for (int i = 0; i < vistas.length; i++)
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
-          child: Text('Turno ${i + 1} · ${fechaConAnio(vistas[i])}', style: t.textTheme.bodyLarge),
+          child: Text(tr('Turno {v1} · {fechaConAnio}', {'v1': i + 1, 'fechaConAnio': fechaConAnio(vistas[i])}), style: t.textTheme.bodyLarge),
         ),
       if (fechas.length > 6 && !_todas)
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(onPressed: () => setState(() => _todas = true), child: const Text('Ver todas')),
+          child: TextButton(onPressed: () => setState(() => _todas = true), child: Text(tr('Ver todas'))),
         ),
     ];
   }
@@ -185,17 +186,17 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
         : DatosCalculadora(
             numeros: _n!, cuota: _c!, frecuencia: _frecuencia, primerCobro: _primero, comision: _comision, moneda: _moneda);
     return Scaffold(
-      appBar: AppBar(title: const Text('Calculadora de san'), leading: const BotonVolver('/inicio')),
+      appBar: AppBar(title: Text(tr('Calculadora de san')), leading: const BotonVolver('/inicio')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: <Widget>[
-          Text('Prueba los números antes de crear un san. Nada de esto se guarda.', style: t.textTheme.bodyMedium),
+          Text(tr('Prueba los números antes de crear un san. Nada de esto se guarda.'), style: t.textTheme.bodyMedium),
           const SizedBox(height: 16),
           TextField(
             controller: _numeros,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-            decoration: campo('¿Cuántos números?'),
+            decoration: campo(tr('¿Cuántos números?')),
             onChanged: (String _) => setState(() => _todas = false),
           ),
           const SizedBox(height: 12),
@@ -205,15 +206,15 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
             controller: _cuota,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-            decoration: campo('Cuota por número en ${_moneda.simbolo}'),
+            decoration: campo(tr('Cuota por número en {simbolo}', {'simbolo': _moneda.simbolo})),
             onChanged: (String _) => setState(() {}),
           ),
           const SizedBox(height: 16),
           SegmentedButton<Frecuencia>(
-            segments: const <ButtonSegment<Frecuencia>>[
-              ButtonSegment<Frecuencia>(value: Frecuencia.semanal, label: Text('Semanal')),
-              ButtonSegment<Frecuencia>(value: Frecuencia.quincenal, label: Text('Quincenal')),
-              ButtonSegment<Frecuencia>(value: Frecuencia.mensual, label: Text('Mensual')),
+            segments: <ButtonSegment<Frecuencia>>[
+              ButtonSegment<Frecuencia>(value: Frecuencia.semanal, label: Text(tr('Semanal'))),
+              ButtonSegment<Frecuencia>(value: Frecuencia.quincenal, label: Text(tr('Quincenal'))),
+              ButtonSegment<Frecuencia>(value: Frecuencia.mensual, label: Text(tr('Mensual'))),
             ],
             selected: <Frecuencia>{_frecuencia},
             onSelectionChanged: (Set<Frecuencia> s) => setState(() => _frecuencia = s.first),
@@ -222,13 +223,13 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
           OutlinedButton.icon(
             onPressed: _elegirFecha,
             icon: const Icon(Icons.event_rounded),
-            label: Text('Primer cobro: ${fechaConAnio(_primero)}'),
+            label: Text(tr('Primer cobro: {fechaConAnio}', {'fechaConAnio': fechaConAnio(_primero)})),
           ),
           Grupo(
             margen: const EdgeInsets.only(top: 12),
             hijos: <Widget>[
               Fila(
-                titulo: 'Comisión de cada entrega (%)',
+                titulo: tr('Comisión de cada entrega (%)'),
                 fin: PasoContador(valor: _comision, minimo: 0, maximo: 10, alCambiar: (int v) => setState(() => _comision = v)),
               ),
             ],
@@ -239,7 +240,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
           else ...<Widget>[
             ..._resultados(t, datos!),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => _crear(datos), child: const Text('Crear un san con estos datos')),
+            FilledButton(onPressed: () => _crear(datos), child: Text(tr('Crear un san con estos datos'))),
           ],
         ],
       ),

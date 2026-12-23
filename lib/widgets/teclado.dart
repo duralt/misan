@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../idioma.dart';
 import '../tema.dart';
 import 'iconos.dart';
 
@@ -20,7 +21,7 @@ class PuntosPin extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color color = this.color ?? context.col.sobreBanda;
     return Semantics(
-      label: '$llenos de $total dígitos',
+      label: tr('{llenos} de {total} dígitos', {'llenos': llenos, 'total': total}),
       child: ExcludeSemantics(
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -148,7 +149,7 @@ class TecladoPin extends StatelessWidget {
             children: <Widget>[
               if (huella != null)
                 _tecla(
-                  etiqueta: 'Usar huella o rostro',
+                  etiqueta: tr('Usar huella o rostro'),
                   alTocar: huella,
                   hijo: IconoMS(IconoMiSan.huella, tam: 30, color: color),
                 )
@@ -156,7 +157,7 @@ class TecladoPin extends StatelessWidget {
                 Expanded(child: const SizedBox(height: 72)),
               _digito('0', color),
               _tecla(
-                etiqueta: 'Borrar',
+                etiqueta: tr('Borrar'),
                 alTocar: alBorrar,
                 hijo: Icon(Icons.backspace_rounded, size: 26, color: color),
               ),

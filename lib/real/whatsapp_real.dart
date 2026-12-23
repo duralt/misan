@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../idioma.dart';
 import '../servidor/servidor.dart';
 import 'celular_propio.dart';
 import 'sesion_real.dart';
@@ -188,14 +189,14 @@ class ControlWa extends ChangeNotifier {
     try {
       final CodigoWa? c = CodigoWa.deJson(await servidor.rpc('wa_pedir_codigo'));
       if (c == null) {
-        error = 'No pudimos pedir el código. Intenta de nuevo en un momento.';
+        error = tr('No pudimos pedir el código. Intenta de nuevo en un momento.');
       } else {
         codigo = c;
         waPropio.anotarNumero(c.numero);
         _arrancar(reiniciar: true);
       }
     } catch (e) {
-      error = _textoDeFallo(e, 'No pudimos pedir el código. Revisa tu conexión e intenta de nuevo.');
+      error = _textoDeFallo(e, tr('No pudimos pedir el código. Revisa tu conexión e intenta de nuevo.'));
     }
     ocupado = false;
     if (!_cerrado) notifyListeners();
@@ -213,7 +214,7 @@ class ControlWa extends ChangeNotifier {
       _parar();
       await cargar();
     } catch (e) {
-      error = _textoDeFallo(e, 'No pudimos quitarlo. Revisa tu conexión e intenta de nuevo.');
+      error = _textoDeFallo(e, tr('No pudimos quitarlo. Revisa tu conexión e intenta de nuevo.'));
     }
     ocupado = false;
     if (!_cerrado) notifyListeners();
@@ -266,10 +267,10 @@ Future<({int vinculados, int conApp})?> resumenWaDelSan(String sanId) async {
 /// todavía» (nunca «0 de 1 persona»). Con gente sin la app, «· 5 van sin la app (los llevas tú)».
 String textoAvisosWaDelSan(int vinculados, int conApp, {int sinApp = 0}) {
   final String avisos = vinculados <= 0
-      ? 'Nadie recibe avisos por WhatsApp todavía'
-      : '$vinculados de $conApp ${conApp == 1 ? 'persona recibe' : 'personas reciben'} avisos por WhatsApp';
+      ? tr('Nadie recibe avisos por WhatsApp todavía')
+      : tr('{vinculados} de {conApp} {v1} avisos por WhatsApp', {'vinculados': vinculados, 'conApp': conApp, 'v1': conApp == 1 ? tr('persona recibe') : tr('personas reciben')});
   if (sinApp <= 0) return avisos;
-  return '$avisos · ${sinApp == 1 ? '1 va sin la app (la llevas tú)' : '$sinApp van sin la app (los llevas tú)'}';
+  return '$avisos · ${sinApp == 1 ? tr('1 va sin la app (la llevas tú)') : tr('{sinApp} van sin la app (los llevas tú)', {'sinApp': sinApp})}';
 }
 
 /// La línea de avisos por WhatsApp de un san para quien organiza ([textoAvisosWaDelSan]); nula si no hay nada que

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/barra.dart';
 import '../widgets/boton_volver.dart';
@@ -26,7 +27,7 @@ class _PuestosVista extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColoresMiSan k = context.col;
     return Semantics(
-      label: '${llenos.length} de $total puestos con número',
+      label: tr('{llenos} de {total} puestos con número', {'llenos': llenos.length, 'total': total}),
       child: ExcludeSemantics(
         child: Wrap(
           spacing: 6,
@@ -124,11 +125,11 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
     for (int i = 0; i < n; i++) {
       final int? v = valores[i];
       if (v == null) {
-        errores.add('Falta el número');
+        errores.add(tr('Falta el número'));
       } else if (v < 1 || v > n) {
-        errores.add('Del 1 al $n');
+        errores.add(tr('Del 1 al {n}', {'n': n}));
       } else if ((veces[v] ?? 0) > 1) {
-        errores.add('El $v está repetido');
+        errores.add(tr('El {v} está repetido', {'v': v}));
       } else {
         errores.add(null);
       }
@@ -137,7 +138,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
     if (errores.any((String? e) => e != null)) return;
     final NavigatorState nav = Navigator.of(context);
     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
-    avisar(context, 'Orden guardado. Le avisamos a los miembros.');
+    avisar(context, tr('Orden guardado. Le avisamos a los miembros.'));
   }
 
   Widget _caja(int i) {
@@ -151,7 +152,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
     return SizedBox(
       width: 56,
       child: Semantics(
-        label: 'Número de ${_nombres[i]}',
+        label: tr('Número de {nombres}', {'nombres': _nombres[i]}),
         textField: true,
         child: TextField(
         controller: _controles[i],
@@ -185,7 +186,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.titulo ?? 'Pon el orden'),
+        title: Text(widget.titulo ?? tr('Pon el orden')),
         leading: BotonVolver('/inicio'),
       ),
       body: ListView(
@@ -194,7 +195,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
-              'Escribe en cada cajita el número que le salió en el papelito.',
+              tr('Escribe en cada cajita el número que le salió en el papelito.'),
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
@@ -222,7 +223,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
       bottomNavigationBar: BarraInferior(
         hijos: <Widget>[
           Expanded(
-            child: FilledButton(onPressed: _guardar, child: const Text('Guardar orden')),
+            child: FilledButton(onPressed: _guardar, child: Text(tr('Guardar orden'))),
           ),
         ],
       ),

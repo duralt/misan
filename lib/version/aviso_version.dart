@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../idioma.dart';
 import 'pagina.dart';
 import 'version.dart';
 
@@ -118,7 +119,7 @@ class BandaDeVersion extends StatelessWidget {
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    'Hay una versión nueva de MiSan.',
+                    tr('Hay una versión nueva de MiSan.'),
                     style: tt.bodyMedium!.copyWith(color: c.onInverseSurface),
                   ),
                 ),
@@ -126,7 +127,7 @@ class BandaDeVersion extends StatelessWidget {
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: c.inversePrimary),
                 onPressed: avisoDeVersion.actualizar,
-                child: const Text('Actualizar'),
+                child: Text(tr('Actualizar')),
               ),
             ],
           ),

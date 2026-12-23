@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../tema.dart';
 import '../widgets/cargando.dart';
 import '../widgets/entrada.dart';
@@ -35,13 +36,13 @@ class PantallaEntrar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                'Entra con Google, Apple o tu correo, y después confirma tu número nuevo en Perfil.',
+                tr('Entra con Google, Apple o tu correo, y después confirma tu número nuevo en Perfil.'),
                 style: Theme.of(ctx).textTheme.bodyLarge,
               ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Entendido'),
+                child: Text(tr('Entendido')),
               ),
             ],
           ),
@@ -56,8 +57,8 @@ class PantallaEntrar extends StatelessWidget {
       paso: estado.registro.numeroDe(PasoDeRegistro.entrada),
       total: estado.registro.totalPasos,
       progreso: false,
-      titulo: '¿Cómo quieres entrar?',
-      detalle: 'Elige una. Con cualquiera entras sin contraseña.',
+      titulo: tr('¿Cómo quieres entrar?'),
+      detalle: tr('Elige una. Con cualquiera entras sin contraseña.'),
       boton: null,
       alBoton: null,
       hijos: <Widget>[
@@ -67,7 +68,7 @@ class PantallaEntrar extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () => _cambieDeCelular(context),
-            child: const Text('Cambié de celular'),
+            child: Text(tr('Cambié de celular')),
           ),
         ),
       ],
@@ -128,10 +129,10 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
     estado.abrirSesion();
     final NavigatorState nav = Navigator.of(context);
     await cargarCon(context,
-        mensaje: 'Entrando…', duracion: const Duration(milliseconds: 800));
+        mensaje: tr('Entrando…'), duracion: const Duration(milliseconds: 800));
     if (!mounted) return;
     nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
-    avisar(context, 'Hola de nuevo, ${yo.nombre.split(' ').first}');
+    avisar(context, tr('Hola de nuevo, {nombre}', {'nombre': yo.nombre.split(' ').first}));
   }
 
   @override
@@ -141,8 +142,8 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
       paso: estado.registro.numeroDe(PasoDeRegistro.pin),
       total: estado.registro.totalPasos,
       progreso: false,
-      titulo: 'Escribe tu PIN',
-      boton: _sinIntentos ? 'Recibir un código' : 'Entrar',
+      titulo: tr('Escribe tu PIN'),
+      boton: _sinIntentos ? tr('Recibir un código') : tr('Entrar'),
       alBoton: _entrando
           ? null
           : (_sinIntentos
@@ -168,11 +169,11 @@ class _EstadoEntrarPin extends State<PantallaEntrarPin> {
             child: _errores >= 2
                 ? FilledButton.tonal(
                     onPressed: _entrando ? null : () => olvidarPin(context),
-                    child: const Text('¿Olvidaste tu PIN?'),
+                    child: Text(tr('¿Olvidaste tu PIN?')),
                   )
                 : TextButton(
                     onPressed: _entrando ? null : () => olvidarPin(context),
-                    child: const Text('¿Olvidaste tu PIN?'),
+                    child: Text(tr('¿Olvidaste tu PIN?')),
                   ),
           ),
       ],
@@ -218,13 +219,13 @@ class _EstadoPinNuevo extends State<PantallaPinNuevo> {
     } else if (_pin == _primero) {
       estado.abrirSesion();
       Navigator.of(context).pushNamedAndRemoveUntil('/inicio', (Route<dynamic> r) => false);
-      avisar(context, 'Tu PIN nuevo está listo');
+      avisar(context, tr('Tu PIN nuevo está listo'));
     } else {
       setState(() {
         _fase = 0;
         _pin = '';
         _primero = '';
-        _error = 'Los PIN no coinciden. Vuelve a crearlo.';
+        _error = tr('Los PIN no coinciden. Vuelve a crearlo.');
       });
     }
   }
@@ -236,9 +237,9 @@ class _EstadoPinNuevo extends State<PantallaPinNuevo> {
       paso: estado.registro.numeroDe(PasoDeRegistro.pin),
       total: estado.registro.totalPasos,
       progreso: false,
-      titulo: _fase == 0 ? 'Crea tu PIN de 6 dígitos' : 'Repítelo',
-      detalle: 'Lo usarás para abrir MiSan. No se lo des a nadie.',
-      boton: _fase == 1 ? 'Listo' : 'Seguir',
+      titulo: _fase == 0 ? tr('Crea tu PIN de 6 dígitos') : tr('Repítelo'),
+      detalle: tr('Lo usarás para abrir MiSan. No se lo des a nadie.'),
+      boton: _fase == 1 ? tr('Listo') : tr('Seguir'),
       alBoton: _pin.length == 6 ? _seguir : null,
       hijos: <Widget>[
         Center(child: PuntosPin(llenos: _pin.length, color: c.onSurface)),
