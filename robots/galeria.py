@@ -150,7 +150,7 @@ def confirmar(receptor, pago):
 
 
 # ---------------------------------------------------------------- navegador y capturas
-def contexto(r, oscuro=False, sesion=True, gancho=True):
+def contexto(r, oscuro=False, sesion=True, gancho=True, locale="es-DO"):
     nav = GLOBAL["nav"]
     if r.contexto:
         try:
@@ -159,7 +159,7 @@ def contexto(r, oscuro=False, sesion=True, gancho=True):
             pass
     d = dict(u.DISPOSITIVO) if u.DISPOSITIVO else {"is_mobile": True, "has_touch": True}
     d.update(viewport={"width": 390, "height": 844}, screen={"width": 390, "height": 844}, device_scale_factor=2)
-    ctx = nav.new_context(**d, locale="es-DO", color_scheme="dark" if oscuro else "light", timezone_id=u.ZONA)
+    ctx = nav.new_context(**d, locale=locale, color_scheme="dark" if oscuro else "light", timezone_id=u.ZONA)
     ctx.set_default_timeout(15000)
     if sesion and r.sesion:
         ctx.add_init_script(u.script_sesion(r.sesion))

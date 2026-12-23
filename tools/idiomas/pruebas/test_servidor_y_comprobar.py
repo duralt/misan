@@ -63,6 +63,11 @@ class Comprobar(unittest.TestCase):
         self.assertEqual(distintos, [('en', 'Hola {a}', 'Hi {b}')])
         self.assertEqual(sobran, [('en', 'Otra')])
 
+    def test_novedades_largas(self):
+        justa, larga = 'a' * 120, 'a' * 121
+        self.assertEqual(comprobar.novedades_largas([justa, larga, '  corta   con   espacios  ']), [larga])
+        self.assertEqual(comprobar.novedades_largas(['a ' * 60]), [])  # 119 letras al quitar el espacio final
+
 
 if __name__ == '__main__':
     unittest.main()

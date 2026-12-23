@@ -42,3 +42,5 @@ distintos»: la traducción no trae los mismos `{valores}`. Con `--estricto` sal
 
 ## Pruebas
 `python3 -m unittest discover -s tools/idiomas/pruebas`
+
+El glosario y los criterios de traducción están en `GLOSARIO.md` (léelo antes de traducir textos nuevos).

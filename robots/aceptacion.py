@@ -5583,9 +5583,12 @@ class _r29_Idioma:
                 raise Falla(f"no se pudo leer assets/idiomas/{codigo}.json", "", type(ex).__name__)
 
     def T(self, clave):
+        """La traducción de `clave`. Con contexto («de pila|Nombre», lo que la app pide con `trx`): en español es lo que
+        va tras la barra; en otro idioma la clave entera y, si el catálogo no la trae, la de sin contexto."""
+        contexto, _, es = clave.rpartition("|")
         if self.codigo == "es":
-            return clave
-        t = self.catalogo.get(clave)
+            return es
+        t = self.catalogo.get(clave) or (self.catalogo.get(es) if contexto else None)
         if not t:
             raise Falla(f"falta la traducción de «{clave}» en {self.nombre}")
         return t
@@ -5650,6 +5653,26 @@ def _r29_pastilla(I, idioma_de_la_app):
     return "^" + r"\s*".join((re.escape(idioma_de_la_app.T("Idioma")) + ":", re.escape(I.nombre))) + "$"
 
 
+def _r29_marcar_casilla(p, casilla, paso):
+    """Marca una casilla tocando su cuadrito (el borde izquierdo): el centro de su nombre cae sobre un enlace
+    («términos de uso») y abriría ese documento en vez de marcarla."""
+    caja = u.caja_quieta(casilla)
+    if not caja:
+        raise Falla(f"{paso}: la casilla no tiene sitio en pantalla", leido(p, 300))
+    x, y = caja["x"] + min(20, caja["width"] / 4), caja["y"] + caja["height"] / 2
+    if u.TACTIL[0]:
+        p.touchscreen.tap(x, y)
+    else:
+        p.mouse.click(x, y)
+    p.wait_for_timeout(800)
+    try:
+        marcada = casilla.is_checked(timeout=2000)
+    except Exception:
+        marcada = None   # sin estado legible: lo dirá el paso siguiente
+    if marcada is False:
+        raise Falla(f"{paso}: se tocó la casilla y no quedó marcada", leido(p, 300))
+
+
 def _r29_hay_boton(p, patron, espera=10):
     fin = time.time() + espera
     while True:
@@ -5711,23 +5734,24 @@ def _r29_entrar(R, I, E):
         toco(p, I.Tx("Acepto y sigo"), "tocar el botón de aceptar los términos")
         p.wait_for_timeout(2500)
 
-    veo(p, I.Tx("Tus datos"), f"primer ingreso: debe salir «{I.T('Tus datos')}»", espera=30)
+    # el nombre del encabezado trae también su subtítulo («Tus datos · Así te verán…»): solo se ancla el principio
+    veo(p, I.Tx("Tus datos", fin=False), f"primer ingreso: debe salir «{I.T('Tus datos')}»", espera=30)
     exige(_r29_hay_boton(p, _r29_pastilla(I, I)), f"«Tus datos»: debe verse la pastilla «{I.nombre}»", p)
     p.wait_for_timeout(1000)
     _r29_capturar(p, I, E, "2-tus-datos")
-    g.escribir_libre(p, I.Tx("Nombre", fin=False), R.nombre)
+    g.escribir_libre(p, I.Tx("de pila|Nombre", fin=False), R.nombre)   # «Prénom», «First name»
     g.escribir_libre(p, I.Tx("Apellido", fin=False), R.apellido)
     g.escribir_libre(p, I.Tx("Tu celular personal", fin=False), R.telefono[2:])
     casilla = p.get_by_role("checkbox", name=re.compile(I.Tx("Acepto los términos de uso y el aviso de privacidad", fin=False)))
     if not casilla.count():
         _r26_diag(p, "sin casilla de términos con su nombre traducido")
         raise Falla("«Tus datos»: no está la casilla de los términos con su nombre traducido", leido(p, 500))
-    u.pulsar(casilla.first)
-    p.wait_for_timeout(1000)
+    _r29_marcar_casilla(p, casilla.first, "«Tus datos»: marcar la casilla de los términos")
+    p.wait_for_timeout(600)
     toco(p, I.Tx("Continuar"), f"«Tus datos»: tocar «{I.T('Continuar')}»")
     for _ in range(3):   # el celular inventado puede tenerlo ya otra cuenta (resto de otra corrida): otro número
         p.wait_for_timeout(5000)
-        if not hay(p, I.Tx("Tus datos")):
+        if not hay(p, I.Tx("Tus datos", fin=False)):
             break
         _r26_diag(p, "sigue en «Tus datos»")
         R.telefono = u.pn.Persona.telefono_nuevo()
@@ -5755,7 +5779,8 @@ def _r29_pregunta(p, I):
     """La clave (en español) de la pregunta del paso a paso que está en pantalla."""
     textos = [str(x) for x in u.leidos(p)]
     for clave in R29_PREGUNTAS:
-        rx = re.compile(I.Tx(clave, fin=False))
+        # sin anclar el principio: el encabezado se lee «Pregunta 1 · ¿Cómo se llama tu san? · …» (como TITULOS en español)
+        rx = re.compile(I.Tx(clave, fin=False)[1:])
         if any(rx.search(t) for t in textos):
             return clave
     return None
@@ -5852,6 +5877,12 @@ def _r29_perfil(p, I, E):
     p.goto(u.APP_URL, wait_until="load", timeout=60000)   # de paso: el idioma elegido sigue puesto al volver a abrir la app
     u.listo(p)
     p.wait_for_timeout(2500)
+    # tras recargar, la app reabre donde estaba (el detalle del san) con Inicio debajo: se vuelve con «Atrás»
+    for _ in range(3):
+        if _cajas_destino(p, re.escape(I.T(DESTINOS_NAV[0]))) or not hay(p, I.Tx("Atrás")):
+            break
+        toco(p, I.Tx("Atrás"), f"al volver a abrir la app: tocar «{I.T('Atrás')}» hasta Inicio")
+        p.wait_for_timeout(1500)
     _r29_pestanas(p, I, "al volver a abrir la app")
     toco(p, I.Tx("Perfil", fin=False), f"tocar la pestaña «{I.T('Perfil')}»")
     p.wait_for_timeout(2000)
@@ -5868,21 +5899,24 @@ def _r29_perfil(p, I, E):
     _r29_idioma_en_base(p, E["cuenta"], "es", "tras elegir «Español»")
 
 
+R29_LOCALES = {"en": "en-US", "fr": "fr-FR"}
+
+
 def _r29_invitacion(I, E, san):
-    """El enlace del san abierto sin sesión en un aparato nuevo: sale en español; si trae la pastilla, se cambia el idioma."""
-    ES = _r29_Idioma("es", "Español")
+    """El enlace del san abierto sin sesión en un aparato nuevo: sale en el idioma del aparato si es inglés o francés,
+    y en español con cualquier otro (0.45.0: el idioma se toma de la configuración del celular)."""
     Z = u.Robot(R26_TAG[0].lower() + "z", "Zoe")   # solo presta el navegador: no es una cuenta
+    ruta = "#/u/" + san["clave"].replace("-", "").upper()
     try:
-        p = g.contexto(Z, sesion=False)
-        u.abrir_app(Z, "#/u/" + san["clave"].replace("-", "").upper())
-        _r26_ver(p, r"te invita a su san|te invitó", "en un aparato nuevo la invitación debe salir en español", espera=25)
+        p = g.contexto(Z, sesion=False, locale=R29_LOCALES[I.codigo])
+        u.abrir_app(Z, ruta)
+        veo(p, I.Tx("{organiza} te invita a su san", fin=False),
+            f"aparato en {I.nombre}, sin sesión: la invitación debe salir en {I.nombre} («{I.T('{organiza} te invita a su san')}»)", espera=25)
         p.wait_for_timeout(1500)
-        hay_pastilla = _r29_hay_boton(p, _r29_pastilla(ES, ES), 3)
-        print(f"DIAG {R26_TAG[0]} invitación sin sesión: {'con' if hay_pastilla else 'sin'} pastilla de idioma", flush=True)
-        if hay_pastilla:
-            _r29_elegir_en_pastilla(p, ES, I, "invitación")
-        p.wait_for_timeout(1500)
-        _r29_capturar(p, I, E, "7-invitacion", traducida=hay_pastilla)
+        _r29_capturar(p, I, E, "7-invitacion")
+        p = g.contexto(Z, sesion=False, locale="de-DE")
+        u.abrir_app(Z, ruta)
+        _r26_ver(p, r"te invita a su san", "aparato en alemán, sin sesión: la invitación debe salir en español", espera=25)
     finally:
         u.cerrar_contexto(Z)
 
