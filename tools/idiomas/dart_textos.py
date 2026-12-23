@@ -461,7 +461,7 @@ EXCLUIR_CERCA = {
     '_llamarYLeer', 'llamar', 'getProperty', 'setProperty', 'callMethod', 'canPop', 'withName', 'asset',
 }
 EXCLUIR_NOMBRE = {
-    'fontFamily', 'debugLabel', 'restorationId', 'identifier', 'heroTag', 'semanticsIdentifier', 'columnas', 'orden_columna',
+    'id', 'fontFamily', 'debugLabel', 'restorationId', 'identifier', 'heroTag', 'semanticsIdentifier', 'columnas', 'orden_columna',
     'mimeType', 'contentType', 'package', 'fontPackage', 'fontFamilyFallback',
 }
 # Se dicen igual en los tres idiomas (diseño 0.45.0) o son marcas.
@@ -549,10 +549,11 @@ def parece_texto(fijo):
 
 class Contexto:
     __slots__ = ('excluye', 'const', 'fijo', 'declaracion', 'nombrado', 'llamada', 'texto_afuera', 'clave_de_mapa', 'envuelto',
-                 'valor_de_mapa')
+                 'valor_de_mapa', 'llamada_dentro')
 
     def __init__(self):
         self.excluye = self.fijo = self.declaracion = self.nombrado = self.llamada = self.texto_afuera = None
+        self.llamada_dentro = None  # la llamada más cercana sin salir del `${…}`
         self.clave_de_mapa = self.envuelto = self.valor_de_mapa = False
         self.const = []
 
@@ -607,7 +608,7 @@ def analizar(ar, g):
             if amb.padre is not None:           # dentro de ${…}: se sigue por el texto que lo contiene
                 g2 = amb.padre
                 if c.texto_afuera is None:
-                    c.texto_afuera = g2
+                    c.texto_afuera, c.llamada_dentro = g2, c.llamada
                 if not cerrado and _hay(amb, 0, pos, ('=>',)) is not None:
                     cerrado = True
                 amb, pos = g2.amb, g2.i
@@ -654,6 +655,8 @@ def analizar(ar, g):
                     if n in ENVOLTURAS[corto]:
                         c.envuelto = True
                         return c
+                    if c.texto_afuera is None and c.valor_de_mapa:
+                        c.texto_afuera, c.llamada_dentro = 'tr', None
                 if corto in EXCLUIR_CERCA and corto not in ENVOLTURAS:
                     c.excluye = f'argumento de {corto}()'
                     return c
@@ -824,7 +827,7 @@ def clasificar(ar):
             g.decision, g.columna = 'tabla', int(marca.split()[1])
             continue
         if marca == 'clave':
-            g.decision = 'clave' if LETRA.search(fijo) else 'no'
+            g.decision = 'clave' if que else 'no'
             continue
         if que is None:
             g.decision, g.motivo = 'no', 'sin texto'
@@ -837,7 +840,7 @@ def clasificar(ar):
             continue
         if que == 'dudoso':
             padre = c.texto_afuera
-            en_texto = padre is not None and getattr(padre, 'decision', None) in ('envolver', 'ya') and not c.llamada
+            en_texto = (padre == 'tr' or getattr(padre, 'decision', None) in ('envolver', 'ya')) and not c.llamada_dentro
             visible = (c.llamada or '').split('.')[-1] in VISIBLES or c.nombrado in ARG_VISIBLES
             if not (en_texto or visible):
                 g.decision, g.motivo = 'duda', 'palabra suelta en minúsculas: puede ser un dato'

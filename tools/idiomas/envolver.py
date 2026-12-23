@@ -258,7 +258,8 @@ class Convertidor:
             self._repartir(ar, cambios, amb, o)
         for d in ar.decl.values():
             self._declaracion(ar, cambios, d)
-        if any(g.decision in ('ya', 'envolver') for g in ar.grupos) and not re.search(r"^import '[^']*\bidioma\.dart'", src, re.M):
+        usa = envueltos or any(a.tx(k) in dt.ENVOLTURAS and a.tx(k + 1) == '(' for a in ar.ambitos for k in range(len(a.toks)))
+        if usa and not re.search(r"^import '[^']*\bidioma\.dart'", src, re.M):
             self._importar(ar, cambios)
         return cambios.aplicar() if cambios.lista else src
 
@@ -366,6 +367,9 @@ class Convertidor:
             cambios.poner(relativo[-1][2], relativo[-1][2], '\n' + linea)
         elif ultimo is not None:
             f = raiz.toks[ultimo].fin
+            cambios.poner(f, f, '\n\n' + linea)
+        elif k and raiz.tx(0) == 'library':      # `library` va siempre primero
+            f = raiz.toks[dt.fin_de_sentencia(raiz, 0)].fin
             cambios.poner(f, f, '\n\n' + linea)
         elif k:
             cambios.poner(raiz.toks[0].ini, raiz.toks[0].ini, linea + '\n')

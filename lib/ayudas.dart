@@ -1,3 +1,5 @@
+import 'idioma.dart';
+
 /// Todos los textos del «?» de cada función, en un solo sitio: una clave por función.
 /// Se corrigen y se traducen aquí; ninguna pantalla escribe su propia ayuda.
 class TextoAyuda {

@@ -301,7 +301,7 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
                       titulo: g.nombre,
                       subtitulo: <String>[
                         if (_detalle(san, g.fila) != null) _detalle(san, g.fila)!,
-                        if (f != null) tr('C{v1}', {'v1': (_cobra(san, g.fila) ?? '').substring(1)}),
+                        if (f != null) enMayuscula(_cobra(san, g.fila) ?? ''),
                       ].join('\n'),
                       pie: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

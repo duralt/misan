@@ -8,8 +8,9 @@
 /// La lista de países está escrita aquí mismo (sin paquetes): `ISO|nombre|código|mínimo|máximo|áreas`.
 /// El largo es el del número nacional (sin el código ni el 0 de marcar dentro del país). Los países
 /// del plan de numeración de Norteamérica comparten el +1 y se distinguen por el prefijo de área.
-import 'idioma.dart';
 library;
+
+import 'idioma.dart';
 
 class Pais {
   const Pais(this.iso, this._nombre, this.codigo, this.minimo, this.maximo, this.areas);

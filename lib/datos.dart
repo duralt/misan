@@ -785,6 +785,9 @@ final SanNuevo sanCooperativa = SanNuevo(
 );
 
 // idiomas: dentro
+/// La primera letra en mayúscula, para empezar una línea: «cobra el 17 dic» -> «Cobra el 17 dic».
+String enMayuscula(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
 /// La primera letra en minúscula, para seguir una frase: «De antes de MiSan» -> «de antes de MiSan».
 String enMinuscula(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
 

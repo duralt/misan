@@ -1,6 +1,7 @@
 /// La moneda de un san (0.44.0): una sola por san. MiSan no convierte ni suma una moneda con otra.
-import 'idioma.dart';
 library;
+
+import 'idioma.dart';
 
 enum Moneda {
   dop('RD\$', 'DOP', 'pesos'), // idiomas: clave

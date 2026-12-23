@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Escribe `claves.json`: todos los textos que se traducen, los de la app (`lib/`) y los que manda la base.
+
+    python3 tools/idiomas/claves.py
+"""
+import json
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import dart_textos as dt  # noqa: E402
+import servidor  # noqa: E402
+
+SALIDA = pathlib.Path(__file__).resolve().parent / 'claves.json'
+_VALOR = re.compile(r'\{\w+\}')
+
+
+def valores(clave):
+    """Los `{valores}` de un texto."""
+    return set(_VALOR.findall(clave))
+
+
+def neutra(clave):
+    """Sin letras fuera de los valores (`{a} · {b}`): se queda igual en los tres idiomas."""
+    return not dt.LETRA.search(_VALOR.sub('', clave))
+
+
+def de_archivo(ar):
+    """Los textos traducibles de un archivo de Dart, tal como los ve la app en marcha."""
+    for g in ar.grupos:
+        if g.decision == 'tabla':
+            for fila in dt.valor(g, ar.src).splitlines():
+                partes = fila.split('|')
+                if len(partes) >= g.columna and partes[g.columna - 1].strip():
+                    yield partes[g.columna - 1]
+        elif g.decision in ('ya', 'clave'):
+            yield dt.valor(g, ar.src)
+
+
+def reunir(archivos=None, mensajes=None):
+    """La lista ordenada de `{"clave", "donde", "origen"[, "neutra"]}`."""
+    todas = {}
+    for ar in archivos if archivos is not None else [dt.leer(p) for p in dt.archivos_de_lib()]:
+        for k in de_archivo(ar):
+            d = todas.setdefault(k, {'clave': k, 'donde': [], 'origen': 'app'})
+            if ar.ruta not in d['donde']:
+                d['donde'].append(ar.ruta)
+    for k, funciones in (servidor.todo()[0] if mensajes is None else mensajes).items():
+        d = todas.setdefault(k, {'clave': k, 'donde': [], 'origen': 'servidor'})
+        d['donde'] += [f'supabase:{f}' for f in funciones]
+    for d in todas.values():
+        d['donde'].sort()
+        if neutra(d['clave']):
+            d['neutra'] = True
+    return [todas[k] for k in sorted(todas)]
+
+
+def main():
+    lista = reunir()
+    filas = ',\n'.join(json.dumps(d, ensure_ascii=False) for d in lista)
+    SALIDA.write_text(f'[\n{filas}\n]\n', encoding='utf-8')
+    app = sum(d['origen'] == 'app' for d in lista)
+    print(f"CLAVES: {len(lista)} · app: {app} · servidor: {len(lista) - app} · neutras: {sum('neutra' in d for d in lista)}")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
