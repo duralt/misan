@@ -41,10 +41,10 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
   // El servidor guarda el cupo y los números por fecha en números enteros, y el tope en ½ o
   // enteros: si no cuadra, se dice antes de llamar (nunca se trunca).
   if (porNumeros && (porFecha % escala != 0 || cupo % escala != 0)) {
-    throw ErrorDeServidor(tr('Los números por fecha y el cupo van en números enteros.'));
+    throw ErrorDeServidor('Los números por fecha y el cupo van en números enteros.');
   }
   if (porNumeros && !n.sinTope && !cantidadValida(n.topeNumeros, escala)) {
-    throw ErrorDeServidor(textoMediosOEnteros);
+    throw ErrorDeServidor(mediosOEnterosEnEspanol);
   }
   // Mis números al crear: los elegidos en «Tú llevas»; si no, uno (o ½ si el tope es de medio). /armar parte de ellos.
   final int misUnidades =
@@ -194,7 +194,7 @@ Future<String> sortearReal(String sanId) async {
   final Object? r = await _llamarYLeer('sortear_reparto', <String, Object?>{'p_san': sanId});
   final Map<String, Object?> m = r is Map ? Map<String, Object?>.from(r) : <String, Object?>{};
   if (m['ok'] != true) {
-    throw ErrorDeServidor('${m['mensaje'] ?? tr('No se pudo sortear. Vuelve a intentarlo.')}');
+    throw ErrorDeServidor('${m['mensaje'] ?? 'No se pudo sortear. Vuelve a intentarlo.'}');
   }
   return '${m['clave'] ?? ''}';
 }
@@ -895,7 +895,7 @@ Future<EnlaceNuevo> agregarEnlaceReal(String sanId, num numeros, {String? para})
       'agregar_enlace', <String, Object?>{'p_san': sanId, 'p_numeros': numeros, if (p != null) 'p_para': p});
   final Object? fila = r is List && r.isNotEmpty ? r.first : r;
   if (fila is! Map || fila['miembro_id'] == null || fila['codigo'] == null) {
-    throw ErrorDeServidor(tr('No pudimos crear el enlace. Prueba otra vez.'));
+    throw ErrorDeServidor('No pudimos crear el enlace. Prueba otra vez.');
   }
   final String id = '${fila['miembro_id']}';
   final String codigo = '${fila['codigo']}';
@@ -905,7 +905,7 @@ Future<EnlaceNuevo> agregarEnlaceReal(String sanId, num numeros, {String? para})
       if (g.fila == id) nombre = g.nombre;
     }
   }
-  if (nombre.isEmpty) nombre = tr('Invitación');
+  if (nombre.isEmpty) nombre = 'Invitación'; // idiomas: no (como el «Invitación 2» del servidor: es un nombre)
   codigosPorFila[id] = codigo;
   (codigosConocidos[sanId] ??= <String, String>{})[nombre] = codigo;
   return EnlaceNuevo(id, codigo, nombre);

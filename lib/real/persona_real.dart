@@ -52,7 +52,7 @@ class SanResumen {
 
 String _personaId() {
   final SesionReal? s = sesionReal.actual;
-  if (s == null) throw ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
+  if (s == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
   return s.personaId;
 }
 
@@ -71,9 +71,9 @@ Future<PersonaReal> miPersona() async {
     // no sirve; se cierra aquí y la app cae en «Entrar» con el aviso tranquilo.
     if (!await servidor.cuentaSigueViva()) {
       sesionReal.vencida();
-      throw ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
+      throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
     }
-    throw ErrorDeServidor(tr('No encontramos tu perfil. Inténtalo otra vez.'));
+    throw ErrorDeServidor('No encontramos tu perfil. Inténtalo otra vez.');
   }
   final Map<String, Object?> f = filas.first;
   return PersonaReal(
@@ -103,7 +103,7 @@ Future<bool> aceptarTerminosReal(String version) async {
 /// Guarda nombre y apellido con una sola llamada; si alguno no vale, no llama.
 Future<void> guardarNombre(String nombre, String apellido) async {
   if (!nombreValido(nombre) || !nombreValido(apellido)) {
-    throw ErrorDeServidor(tr('Escribe tu nombre y tu apellido, de 1 a 60 letras cada uno.'));
+    throw ErrorDeServidor('Escribe tu nombre y tu apellido, de 1 a 60 letras cada uno.');
   }
   final String id = _personaId();
   await vigilarSesion(() => servidor.cambiar(

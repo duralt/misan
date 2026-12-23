@@ -3,7 +3,8 @@
 Lo escribe `python3 tools/idiomas/envolver.py`. Cada línea parece texto para la gente y se quedó como estaba: si lo es, va a
 mano; si es un dato, se marca con `// idiomas: no`; si se traduce al mostrar, con `// idiomas: clave`.
 
-- 179 · palabra suelta en minúsculas: puede ser un dato
+- 177 · palabra suelta en minúsculas: puede ser un dato
+- 3 · constante de otro tipo: como captador daría un objeto nuevo cada vez
 
 ## lib/archivos/archivos_vm.dart
 
@@ -31,18 +32,18 @@ mano; si es un dato, se marca con `// idiomas: no`; si se traduce al mostrar, co
 
 ## lib/datos.dart
 
-- 3339: `'e${mayor + 1}'` — palabra suelta en minúsculas: puede ser un dato
-- 3847: `'p${mayor + 1}'` — palabra suelta en minúsculas: puede ser un dato
-- 4416: `'p${i + 1}'` — palabra suelta en minúsculas: puede ser un dato
-- 4425: `'p${i + 1}'` — palabra suelta en minúsculas: puede ser un dato
-- 4464: `'p${++n}'` — palabra suelta en minúsculas: puede ser un dato
-- 4767: `'contabilidad'` — palabra suelta en minúsculas: puede ser un dato
-- 4768: `'barrio'` — palabra suelta en minúsculas: puede ser un dato
-- 5882: `'null'` — palabra suelta en minúsculas: puede ser un dato
-- 5907: `'null'` — palabra suelta en minúsculas: puede ser un dato
-- 5950: `'null'` — palabra suelta en minúsculas: puede ser un dato
-- 6810: `'null'` — palabra suelta en minúsculas: puede ser un dato
-- 7142: `'cooperativa'` — palabra suelta en minúsculas: puede ser un dato
+- 3342: `'e${mayor + 1}'` — palabra suelta en minúsculas: puede ser un dato
+- 3852: `'p${mayor + 1}'` — palabra suelta en minúsculas: puede ser un dato
+- 4421: `'p${i + 1}'` — palabra suelta en minúsculas: puede ser un dato
+- 4430: `'p${i + 1}'` — palabra suelta en minúsculas: puede ser un dato
+- 4469: `'p${++n}'` — palabra suelta en minúsculas: puede ser un dato
+- 4772: `'contabilidad'` — palabra suelta en minúsculas: puede ser un dato
+- 4773: `'barrio'` — palabra suelta en minúsculas: puede ser un dato
+- 5887: `'null'` — palabra suelta en minúsculas: puede ser un dato
+- 5912: `'null'` — palabra suelta en minúsculas: puede ser un dato
+- 5955: `'null'` — palabra suelta en minúsculas: puede ser un dato
+- 6815: `'null'` — palabra suelta en minúsculas: puede ser un dato
+- 7147: `'cooperativa'` — palabra suelta en minúsculas: puede ser un dato
 
 ## lib/excel.dart
 
@@ -78,10 +79,8 @@ mano; si es un dato, se marca con `// idiomas: no`; si se traduce al mostrar, co
 
 ## lib/main.dart
 
-- 465: `'oficina'` — palabra suelta en minúsculas: puede ser un dato
-- 496: `'cooperativa'` — palabra suelta en minúsculas: puede ser un dato
-- 574: `'es'` — palabra suelta en minúsculas: puede ser un dato
-- 575: `'es'` — palabra suelta en minúsculas: puede ser un dato
+- 470: `'oficina'` — palabra suelta en minúsculas: puede ser un dato
+- 501: `'cooperativa'` — palabra suelta en minúsculas: puede ser un dato
 
 ## lib/navegador/fondo_web.dart
 
@@ -151,8 +150,8 @@ mano; si es un dato, se marca con `// idiomas: no`; si se traduce al mostrar, co
 
 ## lib/pantallas/real/barra_san_real.dart
 
-- 923: `'seguir:${b.id}'` — palabra suelta en minúsculas: puede ser un dato
-- 939: `'borrar:${b.id}'` — palabra suelta en minúsculas: puede ser un dato
+- 926: `'seguir:${b.id}'` — palabra suelta en minúsculas: puede ser un dato
+- 942: `'borrar:${b.id}'` — palabra suelta en minúsculas: puede ser un dato
 
 ## lib/pantallas/real/cambios_real.dart
 
@@ -257,12 +256,12 @@ mano; si es un dato, se marca con `// idiomas: no`; si se traduce al mostrar, co
 - 260: `'abierta'` — palabra suelta en minúsculas: puede ser un dato
 - 507: `'cuota'` — palabra suelta en minúsculas: puede ser un dato
 - 551: `'jpg'` — palabra suelta en minúsculas: puede ser un dato
-- 764: `'pendiente'` — palabra suelta en minúsculas: puede ser un dato
-- 765: `'directo'` — palabra suelta en minúsculas: puede ser un dato
+- 761: `'pendiente'` — palabra suelta en minúsculas: puede ser un dato
+- 762: `'directo'` — palabra suelta en minúsculas: puede ser un dato
 
 ## lib/real/sanes_reales.dart
 
-- 422: `'miembro:${m['id']}'` — palabra suelta en minúsculas: puede ser un dato
+- 440: `'miembro:${m['id']}'` — palabra suelta en minúsculas: puede ser un dato
 
 ## lib/servidor/servidor_supabase.dart
 
@@ -299,6 +298,12 @@ mano; si es un dato, se marca con `// idiomas: no`; si se traduce al mostrar, co
 - 236: `'proximo'` — palabra suelta en minúsculas: puede ser un dato
 - 240: `'reportar'` — palabra suelta en minúsculas: puede ser un dato
 - 243: `'borrar'` — palabra suelta en minúsculas: puede ser un dato
+
+## lib/widgets/selector_idioma.dart
+
+- 16: `'Idioma'` — «_palabraIdioma» es Map<Idioma, String>: como captador daría un objeto nuevo cada vez
+- 17: `'Language'` — «_palabraIdioma» es Map<Idioma, String>: como captador daría un objeto nuevo cada vez
+- 18: `'Langue'` — «_palabraIdioma» es Map<Idioma, String>: como captador daría un objeto nuevo cada vez
 
 ## lib/xlsx/leer_xlsx.dart
 

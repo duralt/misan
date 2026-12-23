@@ -26,6 +26,11 @@ def neutra(clave):
     return not dt.LETRA.search(_VALOR.sub('', clave))
 
 
+def con_contexto(clave):
+    """`día|mar`: la palabra «mar» cuando es un día. Solo se traduce lo que va después de la barra."""
+    return bool(re.match(r'\w+\|', clave))
+
+
 def de_archivo(ar):
     """Los textos traducibles de un archivo de Dart, tal como los ve la app en marcha."""
     for g in ar.grupos:
@@ -35,7 +40,11 @@ def de_archivo(ar):
                 if len(partes) >= g.columna and partes[g.columna - 1].strip():
                     yield partes[g.columna - 1]
         elif g.decision in ('ya', 'clave'):
-            yield dt.valor(g, ar.src)
+            # con contexto (`trx`): `día|mar`
+            yield (f'{g.con}|' if g.con else '') + dt.valor(g, ar.src)
+        elif g.decision == 'mostrar':
+            # como las del servidor: `trServidor` las reconoce por plantilla
+            yield dt.valor(g, ar.src, range(sum(1 for p in g.partes if p.expr)))
 
 
 def reunir(archivos=None, mensajes=None):
@@ -61,7 +70,8 @@ def main():
     filas = ',\n'.join(json.dumps(d, ensure_ascii=False) for d in lista)
     SALIDA.write_text(f'[\n{filas}\n]\n', encoding='utf-8')
     app = sum(d['origen'] == 'app' for d in lista)
-    print(f"CLAVES: {len(lista)} · app: {app} · servidor: {len(lista) - app} · neutras: {sum('neutra' in d for d in lista)}")
+    print(f"CLAVES: {len(lista)} · app: {app} · servidor: {len(lista) - app} · con contexto: "
+          f"{sum(con_contexto(d['clave']) for d in lista)} · neutras: {sum('neutra' in d for d in lista)}")
     return 0
 
 

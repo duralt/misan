@@ -12,12 +12,13 @@ import 'sesion_real.dart';
 Object? _servidorAlDia;
 String? _personaAlDia;
 
-/// Al cambiar de idioma: olvida los textos ya armados que sobreviven a las pantallas (errores, avisos y franjas), para
-/// que ninguno quede en el idioma viejo.
+/// Al cambiar de idioma: olvida los textos ya armados que sobreviven a las pantallas (errores, avisos y franjas) y
+/// vuelve a armar los sanes, para que ninguno quede en el idioma viejo.
 void olvidarTextosDelIdiomaAnterior() {
   sesionReal.error = null;
   sesionReal.aviso = null;
   sanesReales.error = null;
+  sanesReales.rearmar();
   sanesReales.franjaArmar.clear();
   avisosReales.error = null;
 }

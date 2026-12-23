@@ -85,7 +85,9 @@ class BloqueParaEmpezar extends StatelessWidget {
     final int faltan = san.numeros - san.totalNumeros;
     final String lugares = san.porNumeros ? cantidadTexto(faltan, san.escala) : contar(faltan ~/ san.escala, tr('persona'), tr('personas'));
     final String titulo = faltaGente
-        ? tr('Para empezar {v1} {lugares}', {'v1': faltan == san.escala ? tr('falta') : tr('faltan'), 'lugares': lugares})
+        ? (faltan == san.escala
+            ? tr('Para empezar falta {lugares}', {'lugares': lugares})
+            : tr('Para empezar faltan {lugares}', {'lugares': lugares}))
         : (sinAceptar == 0 ? tr('Ya aceptaron todos') : tr('Para empezar faltan {sinAceptar}', {'sinAceptar': sinAceptar}));
     final double avance = total <= 0 ? 0 : (aceptaron / total).clamp(0, 1).toDouble();
     return Padding(
@@ -226,11 +228,12 @@ String textoFaltaGente(San san) {
   final int faltan = san.numeros - san.totalNumeros;
   final String hay = cantidadSola(san.totalNumeros, san.escala);
   final String de = cantidadSola(san.numeros, san.escala);
-  final String verbo = faltan == san.escala ? tr('Falta') : tr('Faltan');
   final String cuanto = san.porNumeros
       ? cantidadTexto(faltan, san.escala)
       : contar(faltan ~/ san.escala, tr('persona'), tr('personas'));
-  return tr('{verbo} {cuanto}: hay {hay} y el san es de {de}.', {'verbo': verbo, 'cuanto': cuanto, 'hay': hay, 'de': de});
+  return faltan == san.escala
+      ? tr('Falta {cuanto}: hay {hay} y el san es de {de}.', {'cuanto': cuanto, 'hay': hay, 'de': de})
+      : tr('Faltan {cuanto}: hay {hay} y el san es de {de}.', {'cuanto': cuanto, 'hay': hay, 'de': de});
 }
 
 /// «Ofrecer los 2 que quedan a quienes ya están».

@@ -9,7 +9,9 @@ import pathlib
 import re
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
-ENVOLTURAS = {'tr': (0,), 'tn': (1, 2), 'trServidor': (0,)}
+ENVOLTURAS = {'tr': (0,), 'tn': (1, 2), 'trServidor': (0,), 'trx': (1,)}
+# Traducen al mostrar (`trServidor`): el texto se queda en español en el código, pero es una clave.
+TRADUCEN_AL_MOSTRAR = {'ErrorDeServidor'}
 
 # ---------------------------------------------------------------- lector
 
@@ -408,24 +410,32 @@ class Archivo:
             i = j
 
     def _marcas(self):
+        """`// idiomas: no|clave` en la línea; `// idiomas: fuera|claves` … `// idiomas: dentro` para bloques;
+        `clave (día)`: va al catálogo como `día|texto` y se muestra con `trx('día', …)`;
+        `// idiomas: columna N` al final de una tabla `a|b|c`: su columna N son textos que se traducen al mostrar."""
     
         self.marca = {}
-        abierto = None
-        eventos = {}
+        self.contexto_de = {}    # línea -> contexto de `clave (día)`
+        abierto, con = None, None
+        eventos, contextos = {}, {}
         for a, b in self.comentarios:
-            m = re.match(r'//\s*idiomas:\s*(no|clave|fuera|claves|dentro|columna \d)\b', self.src[a:b])
+            m = re.match(r'//\s*idiomas:\s*(no|clave|fuera|claves|dentro|columna \d)\b(?:\s*\(([^)]*)\))?', self.src[a:b])
             if m:
                 eventos[self.linea(a)] = m.group(1)
+                if m.group(1) in ('clave', 'claves') and m.group(2):
+                    contextos[self.linea(a)] = m.group(2).strip()
         for n in range(1, len(self.lineas) + 1):
             e = eventos.get(n)
             if e in ('fuera', 'claves'):
-                abierto = 'no' if e == 'fuera' else 'clave'
+                abierto, con = 'no' if e == 'fuera' else 'clave', contextos.get(n)
             elif e == 'dentro':
-                abierto = None
+                abierto = con = None
             if e in ('no', 'clave') or e and e.startswith('columna'):
                 self.marca[n] = e
             elif abierto:
                 self.marca[n] = abierto
+            if contextos.get(n) or abierto and con:
+                self.contexto_de[n] = contextos.get(n) or con
         self.bloque_abierto = abierto
 
     def _depuracion(self):
@@ -549,13 +559,15 @@ def parece_texto(fijo):
 
 class Contexto:
     __slots__ = ('excluye', 'const', 'fijo', 'declaracion', 'nombrado', 'llamada', 'texto_afuera', 'clave_de_mapa', 'envuelto',
-                 'valor_de_mapa', 'llamada_dentro')
+                 'valor_de_mapa', 'llamada_dentro', 'con', 'al_mostrar')
 
     def __init__(self):
         self.excluye = self.fijo = self.declaracion = self.nombrado = self.llamada = self.texto_afuera = None
         self.llamada_dentro = None  # la llamada más cercana sin salir del `${…}`
         self.clave_de_mapa = self.envuelto = self.valor_de_mapa = False
         self.const = []
+        self.con = None               # el contexto de un `trx('día', 'mar')`
+        self.al_mostrar = False       # va dentro de algo que ya traduce al mostrar
 
 
 def _hay(amb, a, b, cuales):
@@ -654,9 +666,16 @@ def analizar(ar, g):
                     n = _cuantas_comas(amb, o, pos)
                     if n in ENVOLTURAS[corto]:
                         c.envuelto = True
+                        if corto == 'trx':
+                            c.con = amb.toks[o + 1]
+                        return c
+                    if corto == 'trx':
+                        c.excluye = 'contexto de trx()'
                         return c
                     if c.texto_afuera is None and c.valor_de_mapa:
                         c.texto_afuera, c.llamada_dentro = 'tr', None
+                if corto in TRADUCEN_AL_MOSTRAR and arg is None and _cuantas_comas(amb, o, pos) == 0:
+                    c.al_mostrar = True
                 if corto in EXCLUIR_CERCA and corto not in ENVOLTURAS:
                     c.excluye = f'argumento de {corto}()'
                     return c
@@ -804,7 +823,8 @@ TIPO_SIMPLE = re.compile(r'(?:(?:List|Map|Set|Iterable|String|int|double|num|boo
 def clasificar(ar):
     """Pone en cada grupo `decision`:
     'ya' (envuelto), 'envolver', 'fijo' (texto en constante: a mano), 'clave' (marcado: se traduce al mostrar),
-    'duda' (parece texto y no se envuelve), 'no'. Y `motivo`."""
+    'mostrar' (dentro de `ErrorDeServidor(…)`: se queda en español y es clave), 'duda' (parece texto y no se envuelve), 'no'.
+    Y `motivo`."""
     src = ar.src
     for g in ar.grupos:
         c = analizar(ar, g)
@@ -812,9 +832,13 @@ def clasificar(ar):
         linea = ar.linea(g.ini)
         marca = ar.marca.get(linea) or ar.marca.get(ar.linea(g.fin - 1))
         fijo = g.fijo(src)
-        g.motivo = ''
+        g.motivo, g.con = '', None
         if c.envuelto:
             g.decision = 'ya'
+            if c.con is not None:
+                if c.con.tipo != 'cadena':
+                    raise ErrorDeLectura(f'línea {linea}: el contexto de trx() va escrito ahí mismo')
+                g.con = desescapar(src[c.con.partes[0].ini:c.con.partes[0].fin])
             continue
         if marca == 'no':
             g.decision, g.motivo = 'no', 'marcado'
@@ -827,13 +851,16 @@ def clasificar(ar):
             g.decision, g.columna = 'tabla', int(marca.split()[1])
             continue
         if marca == 'clave':
-            g.decision = 'clave' if que else 'no'
+            g.decision, g.con = ('clave' if que else 'no'), ar.contexto_de.get(linea)
             continue
         if que is None:
             g.decision, g.motivo = 'no', 'sin texto'
             continue
         if any(a <= g.ini < b for a, b in ar.de_depuracion):
             g.decision, g.motivo = 'no', 'toString()'
+            continue
+        if c.al_mostrar:
+            g.decision = 'mostrar'
             continue
         if g.cruda:
             g.decision, g.motivo = 'no', 'cadena cruda'

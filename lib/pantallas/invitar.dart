@@ -677,11 +677,15 @@ class _EstadoHojaContactos extends State<_HojaContactos> {
                   style: t.textTheme.titleLarge),
               const SizedBox(height: 12),
               if (con > 0)
-                Text(tr('{con} ya {v1} MiSan: les llegó la invitación a su app.', {'con': con, 'v1': con == 1 ? tr('tiene') : tr('tienen')}),
+                Text(con == 1
+                    ? tr('1 ya tiene MiSan: les llegó la invitación a su app.')
+                    : tr('{con} ya tienen MiSan: les llegó la invitación a su app.', {'con': con}),
                     style: t.textTheme.bodyLarge),
               if (sin > 0) ...<Widget>[
                 const SizedBox(height: 8),
-                Text(tr('{sin} no {v1} MiSan todavía: mándales el enlace.', {'sin': sin, 'v1': sin == 1 ? tr('tiene') : tr('tienen')}),
+                Text(sin == 1
+                    ? tr('1 no tiene MiSan todavía: mándales el enlace.')
+                    : tr('{sin} no tienen MiSan todavía: mándales el enlace.', {'sin': sin}),
                     style: t.textTheme.bodyLarge),
               ],
               const SizedBox(height: 16),

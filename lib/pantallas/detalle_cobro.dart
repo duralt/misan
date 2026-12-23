@@ -618,7 +618,9 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                       Text(textoCobroFormando(_esMio ? tr('Tú') : _a.cobrador.corto, _esMio, brutoDeFecha, _a.fecha, moneda: _a.san.moneda),
                           style: t.textTheme.titleMedium),
                       const SizedBox(height: 8),
-                      Text(tr('Quién {v1} paga y cuánto sale cuando empiece el san.', {'v1': _esMio ? tr('te') : tr('le')}),
+                      Text(_esMio
+                          ? tr('Quién te paga y cuánto sale cuando empiece el san.')
+                          : tr('Quién le paga y cuánto sale cuando empiece el san.'),
                           style: t.textTheme.bodyLarge),
                     ]
                   : <Widget>[
@@ -652,9 +654,9 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                 // 2. Quién te ha pagado.
                 Text(
                     filas == null || filas.isEmpty
-                        ? tr('¿Quién {v1} paga?', {'v1': _esMio ? tr('te') : tr('le')})
-                        : tr('¿Quién {v1} paga? ({confirmados} de {filas} '
-                            '{v2})', {'v1': _esMio ? tr('te') : tr('le'), 'confirmados': _confirmados(filas), 'filas': filas.length, 'v2': _confirmados(filas) == 1 ? tr('confirmado') : tr('confirmados')}),
+                        ? (_esMio ? tr('¿Quién te paga?') : tr('¿Quién le paga?'))
+                        : '${_esMio ? tr('¿Quién te paga?') : tr('¿Quién le paga?')} '
+                            '${_confirmados(filas) == 1 ? tr('({confirmados} de {filas} confirmado)', {'confirmados': _confirmados(filas), 'filas': filas.length}) : tr('({confirmados} de {filas} confirmados)', {'confirmados': _confirmados(filas), 'filas': filas.length})}',
                     style: t.textTheme.titleSmall),
                 const SizedBox(height: 4),
                 if (_sinLista)

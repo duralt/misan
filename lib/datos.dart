@@ -2546,7 +2546,10 @@ String cantidadTexto(int unidades, [int escala = 1]) {
 }
 
 /// Lo que dice el aviso cuando una cantidad no es medio ni entera.
-String get textoMediosOEnteros => tr('Los números van de medio o enteros: ½, 1, 2, 3…');
+String get textoMediosOEnteros => tr(mediosOEnterosEnEspanol);
+
+/// Lo mismo sin traducir, para [ErrorDeServidor] (que traduce al mostrar).
+const String mediosOEnterosEnEspanol = 'Los números van de medio o enteros: ½, 1, 2, 3…'; // idiomas: clave
 
 /// Una persona lleva medio número o números enteros (½, 1, 2, 3…), nunca 1½ ni 2½. Con
 /// [escala] 2 (todo en mitades) eso es 1 unidad, o un número par de unidades.
@@ -3720,7 +3723,9 @@ class Armado {
     final int sd = sinDueno;
     if (sd > 0) {
       final bool uno = sd == escala || (escala == 2 && sd == 1);
-      r.add((TipoRazon.porRepartir, tr('{v1} {cantidadTexto} por repartir', {'v1': uno ? tr('Falta') : tr('Faltan'), 'cantidadTexto': cantidadTexto(sd, escala)})));
+      r.add((TipoRazon.porRepartir, uno
+          ? tr('Falta {cantidadTexto} por repartir', {'cantidadTexto': cantidadTexto(sd, escala)})
+          : tr('Faltan {cantidadTexto} por repartir', {'cantidadTexto': cantidadTexto(sd, escala)})));
     }
     final int sin = personasSinFecha;
     if (sin > 0) r.add((TipoRazon.sinFecha, sin == 1 ? tr('Hay 1 persona sin fecha') : tr('Hay {sin} personas sin fecha', {'sin': sin})));

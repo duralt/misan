@@ -346,7 +346,9 @@ class SinTerminar {
     final int sd = a.sinDueno;
     if (sd > 0) {
       final bool uno = sd == a.escala || (a.escala == 2 && sd == 1);
-      return '${uno ? tr('falta') : tr('faltan')} ${cantidadTexto(sd, a.escala)}';
+      return uno
+          ? tr('falta {cantidadTexto}', {'cantidadTexto': cantidadTexto(sd, a.escala)})
+          : tr('faltan {cantidadTexto}', {'cantidadTexto': cantidadTexto(sd, a.escala)});
     }
     final List<String> r = a.razones;
     if (r.isEmpty) return tr('listo para terminar');

@@ -80,6 +80,10 @@ String tr(String es, [Map<String, Object?>? valores]) {
       _hueco, (Match m) => valores.containsKey(m[1]) ? '${valores[m[1]]}' : m[0]!);
 }
 
+/// [tr] para un texto que en español se escribe igual con dos sentidos («mar»: marzo o martes). En los catálogos va
+/// como `contexto|texto`; si no está, vale la traducción sin contexto. En español devuelve [es].
+String trx(String contexto, String es) => _traducido('$contexto|$es') ?? tr(es);
+
 /// Plural: [uno] si [n] es 1 y [otros] si no; `{n}` se reemplaza por el número (o por lo que traiga [valores]).
 String tn(num n, String uno, String otros, [Map<String, Object?>? valores]) =>
     tr(n == 1 ? uno : otros, <String, Object?>{'n': n, ...?valores});

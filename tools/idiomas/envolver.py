@@ -397,6 +397,12 @@ def convertir_texto(src, ruta='lib/prueba.dart'):
     return procesar([ar]).get(ruta, src)
 
 
+def _dentro_de_error(ar, g):
+    """`ErrorDeServidor(tr('…'))`: se traduciría al crearlo y el código que lee el original no lo reconocería."""
+    o = g.amb.abre[g.i]
+    return dt.analizar(ar, dt.Grupo(g.amb, o - 1, o)).al_mostrar
+
+
 def informe(archivos):
     """Lo que parece texto y no se envolvió, por archivo."""
     grupos, total = {}, {}
@@ -431,6 +437,10 @@ def main(args=None):
     for ar in archivos:
         if ar.bloque_abierto:
             print(f'AVISO: {ar.ruta} abre un bloque «// idiomas:» y no lo cierra con «// idiomas: dentro»')
+    for ar in archivos:
+        for g in ar.grupos:
+            if g.decision == 'ya' and _dentro_de_error(ar, g):
+                print(f"AVISO: {ar.ruta}:{ar.linea(g.ini)}: ErrorDeServidor ya traduce al mostrar: quítale el tr(…)")
     nuevos = procesar(archivos)
     n = sum(1 for ar in archivos for g in ar.grupos if g.decision == 'envolver')
     if op.comprobar:

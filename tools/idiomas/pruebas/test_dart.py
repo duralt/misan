@@ -211,7 +211,16 @@ class NoEnvolver(unittest.TestCase):
         self.igual("assert(a, 'No puede ser');", "print('Hola mundo');", "debugPrint('Hola mundo');", "log('Hola mundo');",
                    "throw StateError('No puede ser');", "throw ArgumentError('No puede ser');", "throw UnsupportedError('No puede ser');",
                    "throw FlutterError('No puede ser');", "throw AssertionError('No puede ser');")
-        self.assertIn("tr('Tu sesión venció.')", cuerpo("  throw ErrorDeServidor('Tu sesión venció.');"))
+
+    def test_error_de_servidor_traduce_al_mostrar(self):
+        self.igual("throw ErrorDeServidor('Tu sesión venció.');", "throw ErrorDeServidor(a ? 'Una cosa' : 'Otra cosa', sinRed: true);",
+                   "throw ErrorDeServidor('${m['mensaje'] ?? 'No se pudo sortear.'}');", "throw ErrorDeServidor('Faltan $n de ${x.y} números');")
+        self.assertIn("avisar(tr('Otra cosa'))", cuerpo("  avisar('Otra cosa');"))
+        ar = dt.clasificar(dt.Archivo("void f() { throw ErrorDeServidor(tr('Hola mundo')); }", 'lib/x.dart'))
+        self.assertTrue(envolver._dentro_de_error(ar, next(g for g in ar.grupos if g.decision == 'ya')))
+
+    def test_trx(self):
+        self.igual("x(trx('día', 'mar'));", "x(trx('día', d));")
 
     def test_to_string(self):
         src = "class A {\n  @override\n  String toString() => 'Una cosa: $a';\n}\n"
@@ -252,6 +261,18 @@ class Claves(unittest.TestCase):
         self.assertTrue(r['{a} · {b}']['neutra'])
         self.assertNotIn('neutra', r['ene'])
         self.assertEqual(r['Falta {0}']['origen'], 'servidor')
+
+    def test_error_de_servidor_es_clave_por_plantilla(self):
+        r = self.reunir("var a = [ErrorDeServidor('Faltan $n de ${x.y} números'), ErrorDeServidor('${m['k'] ?? 'No se pudo.'}')];\n")
+        self.assertEqual(set(r), {'Faltan {0} de {1} números', 'No se pudo.', 'Falta {0}'})
+        self.assertEqual(r['No se pudo.']['origen'], 'app')
+
+    def test_contexto(self):
+        r = self.reunir("const d = ['lun', 'mar']; // idiomas: clave (día)\nconst m = ['mar']; // idiomas: clave\n"
+                        "// idiomas: claves (inicial)\nconst i = ['Lu'];\n// idiomas: dentro\nvar a = trx('verbo', 'cobra');\n")
+        self.assertEqual(set(r), {'día|lun', 'día|mar', 'mar', 'inicial|Lu', 'verbo|cobra', 'Falta {0}'})
+        self.assertTrue(claves.con_contexto('día|mar'))
+        self.assertFalse(claves.con_contexto('mar'))
 
     def test_tabla(self):
         r = self.reunir('const String d = """\nDO|República Dominicana|1\nES|España|34\n"""; // idiomas: columna 2\n')

@@ -551,20 +551,17 @@ Future<String?> subirComprobante(Uint8List? bytes) async {
   return vigilarSesion(() => servidor.subirCaptura(bytes, 'jpg'));
 }
 
-/// Lo mismo que dice el servidor cuando nadie ha dicho cómo va a cobrar.
-String get textoSinCuentaDeCobro => tr('Todavía no puso su cuenta de cobro');
-
 /// La cuenta de quien cobra, tapada por el servidor.
 Future<Map<String, Object?>> cuentaParaPagar(String fechaId, String para) async {
   final Object? r = await vigilarSesion(
       () => servidor.rpc('cuenta_para_pagar', <String, Object?>{'p_fecha': fechaId, 'p_para_miembro': para}));
   final Object? fila = r is List ? (r.isEmpty ? null : r.first) : r;
-  if (fila is! Map) throw ErrorDeServidor(textoSinCuentaDeCobro);
+  if (fila is! Map) throw ErrorDeServidor('Todavía no puso su cuenta de cobro');
   return Map<String, Object?>.from(fila);
 }
 
 Future<void> enviarPagoReal(String fechaId, String para, int monto, Uint8List? comprobante) async {
-  if (monto <= 0) throw ErrorDeServidor(tr('Escribe cuánto mandaste.'));
+  if (monto <= 0) throw ErrorDeServidor('Escribe cuánto mandaste.');
   final String? ruta = await subirComprobante(comprobante);
   await _llamar('enviar_pago', <String, Object?>{
     'p_fecha': fechaId,
@@ -609,7 +606,7 @@ Future<void> enviarGananciaReal(String fechaId, Uint8List? comprobante) async {
 /// Mi cuenta de cobro tal como está en el servidor (nula si no la he puesto).
 Future<Map<String, Object?>?> miCuentaReal() async {
   final String? yo = sesionReal.actual?.personaId;
-  if (yo == null) throw ErrorDeServidor(tr('Tu sesión venció. Entra otra vez.'), sesionVencida: true);
+  if (yo == null) throw ErrorDeServidor('Tu sesión venció. Entra otra vez.', sesionVencida: true);
   final List<Map<String, Object?>> f = await vigilarSesion(() => servidor.leer('cuentas_cobro',
       columnas: 'banco,tipo,numero,titular,documento', iguales: <String, Object?>{'persona_id': yo}));
   return f.isEmpty ? null : f.first;

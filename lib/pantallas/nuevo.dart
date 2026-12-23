@@ -142,7 +142,7 @@ class PantallaNuevoSan extends StatefulWidget {
 }
 
 class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
-  static const List<String> _diasCorto = <String>['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']; // idiomas: clave
+  static const List<String> _diasCorto = <String>['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']; // idiomas: clave (día)
 
   final TextEditingController _nombre = TextEditingController();
   final TextEditingController _cuota = TextEditingController();
@@ -1341,7 +1341,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// «Quincenal · 15 y 30», «Semanal · vie», «Mensual · día 30».
   String get _cadaCuantoTexto => switch (_frecuencia) {
-        Frecuencia.semanal => tr('Semanal · {tr}', {'tr': tr(_diasCorto[_diaSemana - 1])}),
+        Frecuencia.semanal => tr('Semanal · {tr}', {'tr': trx('día', _diasCorto[_diaSemana - 1])}),
         Frecuencia.quincenal => tr('Quincenal · {dias} y {dias2}', {'dias': _dias[0], 'dias2': _dias[1]}),
         Frecuencia.mensual => tr('Mensual · día {diaMes}', {'diaMes': _diaMes}),
       };
@@ -2581,7 +2581,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             runSpacing: 8,
             children: <Widget>[
               for (int d = 1; d <= 7; d++)
-                chip(tr(_diasCorto[d - 1]), _diaSemana == d, () => _cambiarCalendario(() => _diaSemana = d)),
+                chip(trx('día', _diasCorto[d - 1]), _diaSemana == d, () => _cambiarCalendario(() => _diaSemana = d)),
             ],
           )
         else ...<Widget>[

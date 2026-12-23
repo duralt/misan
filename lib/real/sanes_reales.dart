@@ -353,6 +353,24 @@ class SanesReales extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Vuelve a armar los sanes con las filas ya leídas, sin red: al cambiar de idioma, para que las fechas que un san
+  /// guarda escritas («5 dic») salgan en el idioma nuevo.
+  void rearmar() {
+    final PersonaReal? p = persona;
+    final Miembro? mia = yoDelServidor;
+    if (!cargado || p == null || mia == null) return;
+    sanesDelServidor = List<San>.unmodifiable(armarSanes(
+      sanes: _filas['sanes'] ?? const <Map<String, Object?>>[],
+      miembros: _filas['miembros'] ?? const <Map<String, Object?>>[],
+      fechas: _filas['fechas'] ?? const <Map<String, Object?>>[],
+      cobros: _filas['cobros'] ?? const <Map<String, Object?>>[],
+      contactos: _filas['miembros_contacto'] ?? const <Map<String, Object?>>[],
+      sorteos: _filas['sorteos'] ?? const <Map<String, Object?>>[],
+      personaId: p.id,
+      yoMismo: mia,
+    ));
+  }
+
   /// Lee mi persona y mis sanes y los arma. Devuelve la persona (o null si falló).
   Future<PersonaReal?> cargar() async {
     if (!_vigilando) {
