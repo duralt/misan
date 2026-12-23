@@ -142,12 +142,14 @@ def datos_base():
                           "fallos": [{"id": 9, "canal": "push", "plantilla": "recordatorio_pago", "error": "Dispositivo no registrado", "creado": _hace(3 * 3600)}],
                           "sanes": [{"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "papel": "organiza"},
                                     {"id": "s2", "nombre": "San del colmado", "estado": "en_formacion", "papel": "participa"}]},
-        "admin_sanes": {"total": 2, "filas": [
-            {"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "organiza": "Carmen Peña Ejemplo", "miembros": 10, "cuota": 1500, "proxima_fecha": "2026-12-20", "plus": True},
+        "admin_sanes": {"total": 4, "filas": [
+            {"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "organiza": "Carmen Peña Ejemplo", "miembros": 10, "cuota": 1500, "moneda": "DOP", "proxima_fecha": "2026-12-20", "plus": True},
             {"id": "s2", "nombre": "San del colmado", "estado": "en_formacion", "organiza": "Rosa Gil Ejemplo", "miembros": 4, "cuota": 500, "proxima_fecha": None, "plus": False},
+            {"id": "s3", "nombre": "San de los primos", "estado": "activo", "organiza": "Luis Mota Prueba", "miembros": 6, "cuota": 2000, "moneda": "USD", "proxima_fecha": "2026-12-28", "plus": False},
+            {"id": "s4", "nombre": "San de la oficina", "estado": "activo", "organiza": "Ana Falsa Ejemplo", "miembros": 5, "cuota": 100, "moneda": "USD", "proxima_fecha": "2026-12-30", "plus": False},
         ]},
         "admin_san": {"id": "s1", "nombre": "San de los vecinos", "estado": "activo", "organiza": {"id": "p1", "nombre": "Carmen Peña Ejemplo"},
-                      "cuota": 1500, "miembros": [{"persona_id": "p1", "nombre": "Carmen Peña Ejemplo", "numeros": 2}, {"persona_id": "p2", "nombre": "Luis Mota Prueba", "numeros": 1}],
+                      "cuota": 1500, "moneda": "DOP", "miembros": [{"persona_id": "p1", "nombre": "Carmen Peña Ejemplo", "numeros": 2}, {"persona_id": "p2", "nombre": "Luis Mota Prueba", "numeros": 1}],
                       "fechas": [{"n": 1, "fecha": "2026-11-20", "entregada": True, "pagos": {"confirmados": 10, "esperando": 0, "pendientes": 0}},
                                  {"n": 2, "fecha": "2026-12-20", "entregada": False, "pagos": {"confirmados": 7, "esperando": 2, "pendientes": 1}}],
                       "plus": {"activo": True, "hasta": "2027-03-01"}},
@@ -219,6 +221,7 @@ class Api:
         self.llamadas = []     # (fn, cuerpo)
         self.auth = []         # rutas de auth llamadas
         self.cerro = False
+        self.cabeceras = []    # (ruta, x-misan-app) de cada petición a auth y rpc
 
     def yo(self):
         if not self.es:
@@ -245,6 +248,7 @@ class Api:
     def _auth(self, ruta):
         req = ruta.request
         p = re.sub(r".*/auth/v1", "", req.url.split("?")[0])
+        self.cabeceras.append(("/auth/v1" + p, req.headers.get("x-misan-app")))
         self.auth.append((req.method, p))
         if p == "/otp":
             return self._json(ruta, {})
@@ -287,6 +291,7 @@ class Api:
         fn = req.url.split("?")[0].rsplit("/", 1)[-1]
         cuerpo = json.loads(req.post_data or "{}")
         self.llamadas.append((fn, cuerpo))
+        self.cabeceras.append(("/rest/v1/rpc/" + fn, req.headers.get("x-misan-app")))
         if fn in self.errores:
             return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": self.errores[fn]}, 400)
         if fn == "admin_yo":
@@ -359,6 +364,8 @@ class Api:
         if fn not in self.datos:
             return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": "no_encontrado"}, 400)
         d = self.datos[fn]
+        if fn == "admin_san" and cuerpo.get("p_id") == "s3":
+            d = dict(d, id="s3", nombre="San de los primos", cuota=2000, moneda="USD")
         if d is None:
             return ruta.fulfill(status=204, body="")
         return self._json(ruta, d)

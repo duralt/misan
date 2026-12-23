@@ -174,6 +174,58 @@ def personas_y_sanes_con_fichas(nav, base):
 
 
 @prueba
+def todas_las_peticiones_mandan_la_cabecera_del_panel(nav, base):
+    api = sim.Api(factores="ninguno"); c = Ctx(nav, base, api); p = c.ir()
+    c.pide_codigo()
+    p.fill("#in-codigo", CODIGO); p.click("#f-codigo button[type=submit]")
+    expect(p.locator("#v-mfa-alta")).to_be_visible()
+    p.fill("#in-mfa-alta", CODIGO); p.click("#f-mfa-alta button[type=submit]")
+    expect(p.locator("#v-app")).to_be_visible()
+    c.seccion("Personas y sanes"); p.get_by_role("tab", name="Sanes").click()
+    expect(p.locator("#panel")).to_contain_text("San del colmado")
+    p.click("#salir")
+    expect(p.locator("#v-correo")).to_be_visible()
+    rutas = {r for r, _ in api.cabeceras}
+    for r in ("/auth/v1/otp", "/auth/v1/verify", "/auth/v1/factors", "/auth/v1/logout", "/rest/v1/rpc/admin_yo", "/rest/v1/rpc/admin_sanes"):
+        assert r in rutas, (r, rutas)
+    sin = [(r, v) for r, v in api.cabeceras if v != "panel"]
+    assert not sin, sin
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def sanes_cada_cuota_con_su_moneda(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
+    c.seccion("Personas y sanes")
+    p.get_by_role("tab", name="Sanes").click()
+    for nombre, texto in (("San de los vecinos", "RD$1,500"), ("San del colmado", "RD$500"),  # DOP y sin moneda
+                          ("San de los primos", "US$2,000"), ("San de la oficina", "US$100")):
+        expect(p.locator("#panel .fila", has_text=nombre)).to_contain_text(texto)
+    p.locator("#panel .fila", has_text="San de los primos").click()
+    expect(p.locator("#panel")).to_contain_text("US$2,000")
+    expect(p.locator("#panel")).not_to_contain_text("RD$")
+    p.get_by_role("button", name="Volver a la lista").click()
+    p.locator("#panel .fila", has_text="San de los vecinos").click()
+    expect(p.locator("#panel")).to_contain_text("RD$1,500")
+    expect(p.locator("#panel")).not_to_contain_text("US$")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def sanes_ordenar_por_cuota_no_mezcla_monedas(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api, 1280, 900); p = c.entrar()
+    c.seccion("Personas y sanes")
+    p.get_by_role("tab", name="Sanes").click()
+    titulos = p.locator("#panel .t-sanes .lista .fila-titulo")
+    boton = p.get_by_role("button", name="Ordenar por cuota")
+    boton.click()
+    expect(titulos).to_have_text(["San del colmado", "San de los vecinos", "San de la oficina", "San de los primos"])
+    boton.click()
+    expect(titulos).to_have_text(["San de los vecinos", "San del colmado", "San de los primos", "San de la oficina"])
+    c.limpio(); c.cerrar()
+
+
+@prueba
 def plus_con_confirmacion(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
     c.seccion("Personas y sanes")

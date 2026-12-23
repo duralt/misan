@@ -33,11 +33,13 @@ class Api:
     def __init__(self, guardar_falla=0):
         self.guardar, self.otp, self.verify, self.correo = [], [], [], []
         self.falla = guardar_falla  # cuántos guardar seguidos fallan por red
+        self.cabeceras = []  # (ruta, x-misan-app) de cada petición a la API
 
     def instala(self, page):
         def h(route):
             u, req = route.request.url, route.request
             body = json.loads(req.post_data or "{}")
+            self.cabeceras.append((u.split("/encuesta/api")[-1], req.headers.get("x-misan-app")))
             if u.endswith("/rpc/encuesta_guardar"):
                 if self.falla > 0:
                     self.falla -= 1
@@ -220,6 +222,8 @@ def t_completo(pw, w, h):
     exige(all(b["p_terminada"] is False for b in api.guardar[:-1]), "solo el último debe ir terminado")
     exige(len(api.guardar) >= 13, "debe guardar tras cada respuesta (%d envíos)" % len(api.guardar))
     valida_cuerpos(api, "completo")
+    exige({r for r, _ in api.cabeceras} == {"/rest/v1/rpc/encuesta_guardar", "/auth/v1/otp", "/auth/v1/verify", "/rest/v1/rpc/encuesta_dejar_correo"}, "deben salir las cuatro rutas: %s" % api.cabeceras)
+    exige(all(v == "encuesta" for _, v in api.cabeceras), "falta x-misan-app: encuesta: %s" % api.cabeceras)
     exige(pg.evaluate("localStorage.getItem('misan_encuesta_v1')") is None, "al terminar se limpia el progreso")
     exige("eyJ" not in json.dumps(pg.evaluate("Object.assign({}, localStorage)")) and "tok.de.prueba" not in json.dumps(pg.evaluate("Object.assign({}, localStorage)")), "no se guarda el token")
     pg.reload(); espera_h1(pg, "Gracias por tu tiempo")
