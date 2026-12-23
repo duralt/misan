@@ -4689,7 +4689,7 @@ def _r26_miembros(s):
     return g.sdb(f"miembros?san_id=eq.{s}&select=id,nombre,estado,numeros,persona_id,fecha_pref")
 
 
-def _r26_crear(D, nombre, fotos=True):
+def _r26_crear(D, nombre, fotos=True, en_resumen=None):
     """El paso a paso de «Nuevo san»: 8 números, 4 fechas (2 por fecha), sorteo, con fecha preferida, cada quien entra."""
     p = g.abrir(D)
     iniciar_nuevo(p)
@@ -4744,6 +4744,8 @@ def _r26_crear(D, nombre, fotos=True):
     print(f"DIAG {R26_TAG[0]} resumen: {resumen[:900]}", flush=True)
     exige(re.search(r"Fecha preferida[\s|]*Cada quien la dice", resumen) is not None,
           "resumen: «Fecha preferida» debe decir «Cada quien la dice»", p, "el interruptor no quedó encendido")
+    if en_resumen:   # R27: hace algo en el resumen antes de crear (y deja la pantalla otra vez en el resumen)
+        en_resumen(p)
     tocar(p, r"^Crear san$", espera=8)
     return p
 
@@ -4966,9 +4968,31 @@ def r26():
 
 
 # ------------------------------------------------------------------ R27: 0.43.0, «Tú llevas N números» y «Editar el san»
-R27_OBLIGADAS = ("r27-1-tu-llevas", "r27-2-hoja", "r27-3-menu", "r27-4-editar-sin-gente", "r27-5-editar-con-gente",
+R27_OBLIGADAS = ("r27-0-tu-llevas-al-crear", "r27-1-tu-llevas", "r27-2-hoja", "r27-3-menu", "r27-4-editar-sin-gente", "r27-5-editar-con-gente",
                  "r27-6-confirmar", "r27-7-tras-la-rifa")
 R27_HOJA = r"¿Cuántos números llevas tú\?"
+
+
+def _r27_al_crear(p):
+    """En «Así queda tu san»: la fila «Tú llevas» dice «1 número»; se abre su pregunta, se sube a 2 y se vuelve."""
+    _r26_bajar_hasta(p, r"Tú llevas")
+    _r26_ver(p, r"Tú llevas[\s|]*1 número", "resumen: la fila «Tú llevas» debe decir «1 número»")
+    toco(p, r"^Tú llevas", "resumen: tocar la fila «Tú llevas»")
+    _r26_ver(p, R27_HOJA, "la fila «Tú llevas» debe abrir la pregunta «¿Cuántos números llevas tú?»")
+    for patron in (r"Lo que pagas y lo que cobras sale de aquí\. Podrás cambiarlo mientras no se haya hecho la rifa\.",
+                   r"Guardar y volver"):
+        _r26_nota(p, patron, "pregunta «Tú llevas» al crear", espera=3)
+    p.wait_for_timeout(1000)
+    _r26_diag(p, "tú llevas al crear")
+    _r26_foto(p, "r27-0-tu-llevas-al-crear")
+    _r26_icono(p, "Uno más", "al crear: debe poder tocarse «Uno más»")
+    p.wait_for_timeout(1000)
+    _r26_diag(p, "tú llevas al crear, con 2")
+    toco(p, r"^Guardar y volver$", "al crear: volver al resumen con «Guardar y volver»")
+    p.wait_for_timeout(1500)
+    _r26_bajar_hasta(p, r"Tú llevas")
+    _r26_ver(p, r"Tú llevas[\s|]*2 números", "resumen: tras «Guardar y volver» la fila «Tú llevas» debe decir «2 números»")
+    _r26_diag(p, "resumen con 2 números míos")
 
 
 def _r27_apagado(p, nombre):
@@ -5072,29 +5096,40 @@ def _r27():
     gente = [g.cuenta("r27b", "Daniela", "Cruz", creadas=g.CREADAS), g.cuenta("r27c", "Pedro", "Lora", creadas=g.CREADAS),
              g.cuenta("r27e", "Ivelisse", "Marte", creadas=g.CREADAS)]
 
-    # ---- 1. crear el san (como R26, sin sus capturas) y la fila «Tú llevas 1 número»
-    p = _r26_crear(D, nombre, fotos=False)
+    # ---- 1. crear el san (como R26, sin sus capturas), eligiendo en el resumen que llevo 2
+    p = _r26_crear(D, nombre, fotos=False, en_resumen=_r27_al_crear)
     filas = _r27_esperar(p, lambda: g.sdb(f"sanes?organizadora_id=eq.{D.id}&select=*") or [], lambda f: len(f) > 0, 30)
     exige(len(filas) == 1, "debe quedar UN san en la base", p, f"{len(filas)} sanes")
     s = filas[0]["id"]
-    _r26_ver(p, r"Tú llevas 1 número", "pantalla del san: debe verse «Tú llevas 1 número»", espera=25)
+    mios = _r27_esperar(p, lambda: _r27_numeros(s, D), lambda x: x == [2.0])
+    exige(mios == [2.0], "tras «Crear san», quien organiza debe llevar 2 números (miembros.numeros)", p, str(mios))
+    _r26_ver(p, r"Tú llevas 2 números", "pantalla del san: debe verse «Tú llevas 2 números»", espera=25)
     _r26_ver(p, r"(?:^|\| )Cambiar(?: \||$)", "pantalla del san: debe verse «Cambiar»")
-    _r26_nota(p, r"Pagas RD\$2,500 cada mes · cobras RD\$10,000", "fila «Tú llevas»", espera=4)
+    _r26_nota(p, r"Pagas RD\$5,000 cada mes · cobras RD\$20,000", "fila «Tú llevas»", espera=4)
     p.wait_for_timeout(1000)
     _r26_diag(p, "1 tú llevas")
     _r26_foto(p, "r27-1-tu-llevas")
 
-    # ---- 2. la hoja: de 1 a 2
+    # ---- 2. la hoja: de 2 a 1 y otra vez a 2
     _r27_abrir_hoja(p, "«Cambiar» debe abrir la hoja «¿Cuántos números llevas tú?»")
     for patron in (r"Puedes cambiarlo mientras no se haya hecho la rifa\.", r"Cancelar", r"Guardar", r"Máximo 2 por persona"):
         _r26_nota(p, patron, "hoja de mis números", espera=3)
     _r26_foto(p, "r27-2-hoja")
+    _r26_icono(p, "Uno menos", "hoja: debe poder tocarse «Uno menos»")
+    p.wait_for_timeout(1000)
+    _r26_diag(p, "hoja con 1")
+    toco(p, r"^Guardar$", "hoja: tocar «Guardar»")
+    _r26_nota(p, r"Listo: ahora llevas 1 número\.", "aviso tras guardar", espera=6)
+    mios = _r27_esperar(p, lambda: _r27_numeros(s, D), lambda x: x == [1.0])
+    exige(mios == [1.0], "tras «Guardar», quien organiza debe llevar 1 número (miembros.numeros)", p, str(mios))
+    _r26_ver(p, r"Tú llevas 1 número", "pantalla del san: debe verse «Tú llevas 1 número»")
+    _r27_abrir_hoja(p, "«Cambiar» debe volver a abrir la hoja")
     _r26_icono(p, "Uno más", "hoja: debe poder tocarse «Uno más»")
     p.wait_for_timeout(1000)
     _r26_nota(p, r"Cobras una vez\W+RD\$20,000", "hoja con 2 números", espera=4)
     _r26_diag(p, "hoja con 2")
     _r27_exige_apagado(p, "Uno más", "hoja: en el máximo (2) «Uno más» debe quedar apagado")
-    toco(p, r"^Guardar$", "hoja: tocar «Guardar»")
+    toco(p, r"^Guardar$", "hoja: tocar «Guardar» con 2")
     _r26_nota(p, r"Listo: ahora llevas 2 números\.", "aviso tras guardar", espera=6)
     mios = _r27_esperar(p, lambda: _r27_numeros(s, D), lambda x: x == [2.0])
     exige(mios == [2.0], "tras «Guardar», quien organiza debe llevar 2 números (miembros.numeros)", p, str(mios))
@@ -5248,7 +5283,7 @@ def _r27():
           f"números {_r27_numeros(s, V)}, cuota {_r27_san(s).get('cuota')}")
 
     faltan = [f for f in R27_OBLIGADAS if f not in R26_FOTOS]
-    exige(not faltan, "deben salir las siete capturas", None, "faltan: " + ", ".join(faltan))
+    exige(not faltan, "deben salir las ocho capturas", None, "faltan: " + ", ".join(faltan))
 
 
 def r27():
@@ -5609,6 +5644,8 @@ def g2():
     capt, caben = [], []
 
     def nom(clave):
+        if clave == "tu-llevas-al-crear":   # va entre la 18 y la 19 sin correr los números de las demás
+            return "g2-18b-tu-llevas-al-crear"
         return f"g2-{G2_CAPTURAS.index(clave) + 1:02d}-{clave}"
 
     def diag(p, que):
@@ -5660,6 +5697,18 @@ def g2():
             if pg is not None:
                 diag(pg, que)
 
+    def tu_llevas_al_crear(p):
+        _r26_bajar_hasta(p, r"Tú llevas")
+        if not hay(p, r"^Tú llevas"):
+            print("DIAG G2 sin fila «Tú llevas» en el resumen (app de antes): se sigue", flush=True)
+            g.rodar(p, -7000)
+            return
+        tocar(p, r"^Tú llevas", espera=8)
+        esperar(p, r"¿Cuántos números llevas tú\?", espera=10)
+        cap(p, "tu-llevas-al-crear")
+        tocar(p, r"^Guardar y volver$", espera=8)
+        p.wait_for_timeout(1500)
+
     def paso_a_paso(p, por_numeros, nombre):
         """Recorre las preguntas capturando cada una al llegar; termina tras tocar «Crear san»."""
         veces = {}
@@ -5690,6 +5739,8 @@ def g2():
             try:
                 if t.startswith("Así queda"):
                     cap_abajo(p, "resumen-abajo" if por_numeros else "igual-resumen-abajo")
+                    if por_numeros:
+                        etapa("«Tú llevas» al crear", lambda: tu_llevas_al_crear(p), lambda: p)
                     tocar(p, r"^Crear san$", espera=8)
                     return
                 if t.startswith("¿Cada cuánto"):
