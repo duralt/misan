@@ -308,7 +308,7 @@ def ronda_dueno(nav, creadas):
     datos = open(ruta, "rb").read()
     path = f"{Q.id}/{uuid.uuid4()}.jpg"
     req = urllib.request.Request(f"{u.URL}/storage/v1/object/capturas/{path}", data=datos, method="POST",
-                                 headers={"apikey": u.ANON, "Authorization": "Bearer " + Q.jwt, "Content-Type": "image/jpeg"})
+                                 headers={"apikey": u.ANON, "Authorization": "Bearer " + Q.jwt, "Content-Type": "image/jpeg", **u.CABECERA_APP})
     try:
         urllib.request.urlopen(req, timeout=40).read()
     except Exception as ex:

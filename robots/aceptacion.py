@@ -4613,7 +4613,7 @@ def _r26_foto(p, nombre):
         g.estable(p, 4)
         p.screenshot(path=os.path.join(CAPTURAS_0420, nombre + ".png"))
         R26_FOTOS.append(nombre)
-        volcar_png(nombre if nombre.startswith("r27-") else "r26-" + nombre, p)
+        volcar_png(nombre if nombre.startswith(("r27-", "r28-")) else "r26-" + nombre, p)
         print(f"DIAG {R26_TAG[0]} captura {nombre}.png", flush=True)
     except Exception as ex:
         print(f"DIAG {R26_TAG[0]} captura {nombre} NO salió (el recorrido sigue): {u.limpio(ex)[:90]}", flush=True)
@@ -5332,6 +5332,222 @@ def r27():
         R26_TAG[0] = antes
 
 
+# ------------------------------------------------------------------ R28: 0.44.0, san en dólares
+R28_OBLIGADAS = ("r28-1-cuota-en-dolares", "r28-2-resumen", "r28-3-invitacion", "r28-4-dos-monedas", "r28-5-editar-moneda")
+R28_LINEA = r"Todos pagan y cobran en dólares\. MiSan no convierte monedas\."
+R28_VIEJA = "Actualiza MiSan: estás en un san en dólares y esta versión no los muestra bien."
+
+
+def _r28_escribir_cuota(p, valor, etiqueta):
+    """El campo de la cuota en dólares: su rótulo debe decir «US$»."""
+    rotulo = r"Cuota en US\$|Cada número paga \(US\$\)"
+    fin = time.time() + 8
+    while not p.get_by_role("textbox", name=re.compile(rotulo)).count():
+        if time.time() > fin:
+            _r26_diag(p, etiqueta + " sin campo en US$")
+            raise Falla(f"{etiqueta}: con «Dólares» el rótulo del campo debe decir «Cuota en US$»", leido(p, 500))
+        p.wait_for_timeout(400)
+    g.escribir_libre(p, rotulo, str(valor))
+    p.wait_for_timeout(800)
+
+
+def _r28_elegir_dolares(p, etiqueta):
+    for nombre in ("Pesos", "Dólares"):
+        _r26_ver(p, nombre, f"{etiqueta}: la pregunta de la cuota debe traer el selector «Pesos» / «Dólares»")
+    toco(p, r"^Dólares$", f"{etiqueta}: tocar «Dólares»")
+    p.wait_for_timeout(1000)
+    _r26_diag(p, etiqueta + " tras «Dólares»")
+    _r26_ver(p, R28_LINEA, f"{etiqueta}: al elegir «Dólares» debe salir «Todos pagan y cobran en dólares. MiSan no convierte monedas.»")
+
+
+def _r28_crear(D, nombre):
+    """El paso a paso de un turno por persona («igual»), con la cuota en dólares."""
+    p = g.abrir(D)
+    iniciar_nuevo(p)
+    en_dolares = False
+    for _ in range(30):
+        t = pregunta_actual(p)
+        if t is None:
+            p.wait_for_timeout(1500)
+            t = pregunta_actual(p)
+        if t is None:
+            _r26_diag(p, "pregunta no reconocida")
+            raise Falla("Nuevo san: no se reconoce la pregunta", leido(p, 500))
+        print(f"DIAG {R26_TAG[0]} pregunta «{t}»", flush=True)
+        if t.startswith("Así queda"):
+            break
+        if t.startswith("¿De cuánto es"):
+            _r28_elegir_dolares(p, "Nuevo san")
+            _r26_ver(p, r"(?:^|\| )US\$100(?: \||$)", "Nuevo san: con «Dólares» debe haber un monto sugerido «US$100»")
+            _r28_escribir_cuota(p, 100, "Nuevo san")
+            _r26_foto(p, "r28-1-cuota-en-dolares")
+            toco(p, r"^Seguir$", "Nuevo san: tocar «Seguir» tras la cuota")
+            en_dolares = True
+        else:
+            responder(p, t, nombre, False)
+        p.wait_for_timeout(1500)
+    exige(pregunta_actual(p) == "Así queda tu san", "Nuevo san: no se llegó a «Así queda tu san»", p)
+    exige(en_dolares, "Nuevo san: no se preguntó la cuota", p)
+    resumen = re.sub(r"\s+", " ", armar_textos(p))
+    print(f"DIAG {R26_TAG[0]} resumen: {resumen[:900]}", flush=True)
+    p.wait_for_timeout(800)
+    _r26_foto(p, "r28-2-resumen")
+    exige("US$100" in resumen, "resumen «Así queda tu san»: debe verse «US$100»", p, resumen[:300])
+    exige("RD$" not in resumen, "resumen «Así queda tu san»: no debe aparecer «RD$» en un san en dólares", p, resumen[:300])
+    toco(p, r"^Crear san$", "Nuevo san: tocar «Crear san»")
+    return p
+
+
+def _r28_entrar(I, s, etiqueta, en_tarjeta=None):
+    """Una persona entra por el enlace general de un san de un turno por persona. `en_tarjeta` mira la tarjeta antes de aceptar."""
+    pi = g.contexto(I)
+    I.pagina = pi
+    u.abrir_app(I, "#/u/" + g.clave_de(s).replace("-", "").upper())
+    _r26_ver(pi, r"te invita a su san|te invitó", f"{etiqueta}: el enlace general debe abrir la tarjeta del san", espera=20)
+    pi.wait_for_timeout(1500)
+    if en_tarjeta:
+        en_tarjeta(pi)
+    toco(pi, r"^Aceptar invitación$", f"{etiqueta}: tocar «Aceptar invitación»")
+    pi.wait_for_timeout(1500)
+    g.opt(pi, r"^Sí, entrar$", 6)
+    mias = _r27_esperar(pi, lambda: [m for m in _r26_miembros(s) if m.get("persona_id") == I.id],
+                        lambda f: len(f) == 1 and f[0]["estado"] == "activo")
+    pi.wait_for_timeout(1500)
+    _r26_diag(pi, etiqueta + " tras aceptar")
+    exige(len(mias) == 1 and mias[0]["estado"] == "activo", f"{etiqueta}: debe quedar UNA vez y activo en el san", pi,
+          "; ".join(f"{m['nombre']}:{m['estado']}" for m in mias) or "sin fila")
+    u.cerrar_contexto(I)
+
+
+def _r28_tarjeta(p):
+    todo = re.sub(r"\s+", " ", armar_textos(p))
+    print(f"DIAG R28 invitación entera: {todo[:900]}", flush=True)
+    p.wait_for_timeout(800)
+    _r26_diag(p, "invitación en dólares")
+    _r26_foto(p, "r28-3-invitacion")
+    for patron, que in ((r"En dólares · US\$", "la pastilla «En dólares · US$»"), (r"US\$100(?!\d)", "«US$100»"),
+                        (r"Cobras US\$600 una vez", "«Cobras US$600 una vez»")):
+        exige(re.search(patron, todo) is not None, f"invitación de un san en dólares: debe verse {que}", p, todo[:300])
+    exige("RD$" not in todo, "invitación de un san en dólares: no debe aparecer «RD$»", p, todo[:300])
+
+
+def _r28_en_marcha(D, M, nombre, cuota, moneda):
+    """San semanal de dos, ya en marcha (como `san_de_pagos`): la 1.ª fecha (hace una semana) la cobra D, así que M debe su cuota."""
+    f0 = g.hoy() - timedelta(days=7)
+    s = g.crear_san(D, nombre, cuota=cuota, cupo=2, moneda=moneda, primer_pago=f0.isoformat())
+    g.armar(D, s, g.fechas_semanales(f0, 2), [
+        {"nombre": "Yo", "numeros": 1, "yo": True, "cobros": [{"n": 1, "numeros": 1, "pedido": True}]},
+        {"nombre": f"{M.nombre} {M.apellido}", "telefono": M.telefono, "numeros": 1, "cobros": [{"n": 2, "numeros": 1, "pedido": True}]}])
+    g.aceptar(s, M)
+    st, x = D.rpc("activar_san", p_san=s)
+    if st >= 300:
+        D.rpc("sortear_reparto", p_san=s)
+        D.rpc("activar_san", p_san=s)
+    for r in (D, M):
+        r.rpc("elegir_forma_de_cobro", p_san=s, p_forma="transferencia")
+    san = _r27_san(s)
+    exige(san.get("estado") == "activo" and san.get("moneda") == moneda, f"preparación del robot: «{nombre}» debe quedar en marcha en {moneda}",
+          None, f"estado {san.get('estado')}, moneda {san.get('moneda')}; activar_san: HTTP {st} {u.limpio(u.msg(x))[:100] if st >= 300 else ''}")
+
+
+def _r28():
+    nombre, cambia, pesos, dolares = "Viaje R28", "Cambio R28", "Pesos R28", "Dólares R28"
+    D = g.cuenta("r28d", "Carmen", "Díaz", creadas=g.CREADAS)
+    M = g.cuenta("r28a", "Marta", "Reyes", creadas=g.CREADAS)
+    J = g.cuenta("r28b", "Julio", "Santana", creadas=g.CREADAS)   # nunca está en un san: solo para la petición sin cabecera
+    g.cuenta_de_cobro(D, "Banco Popular", "7801234528")
+
+    # ---- a. quien organiza crea un san EN DÓLARES
+    p = _r28_crear(D, nombre)
+    filas = _r27_esperar(p, lambda: g.sdb(f"sanes?organizadora_id=eq.{D.id}&select=*") or [], lambda f: len(f) > 0, 30)
+    exige(len(filas) == 1, "debe quedar UN san en la base", p, f"{len(filas)} sanes")
+    s = filas[0]["id"]
+    esperado = {"modalidad": "igual", "cuota": 100, "moneda": "USD", "cupo": 6, "entran_solos": True}
+    mal = [f"{k}: debe ser {v}, base {filas[0].get(k)}" for k, v in esperado.items() if str(filas[0].get(k)) != str(v)]
+    exige(not mal, "la base no coincide con lo respondido", p, "; ".join(mal))
+    u.cerrar_contexto(D)
+
+    # ---- b. otra persona entra por el enlace general
+    _r28_entrar(M, s, "invitación en dólares", en_tarjeta=_r28_tarjeta)
+
+    # ---- c. quien organiza, con alguien dentro: ningún importe en pesos
+    q = g.a_san(D, nombre)
+    todo = re.sub(r"\s+", " ", armar_textos(q))
+    _r26_diag(q, "san en dólares con alguien dentro")
+    exige("US$100" in todo, "el san en dólares debe mostrar «US$100»", q, todo[:300])
+    exige("RD$" not in todo, "en un san en dólares ningún importe puede decir «RD$»", q, todo[:300])
+    u.cerrar_contexto(D)
+
+    # ---- d. petición a la API sin la cabecera x-misan-app
+    ruta = "/rest/v1/sanes?select=id&limit=1"
+    st, x = u.http_sin_cabecera("GET", ruta, llave=u.ANON, jwt=M.jwt)
+    print(f"DIAG R28 sin cabecera, en un san en dólares: HTTP {st} {u.limpio(u.msg(x))[:140]}", flush=True)
+    exige(st == 400 and R28_VIEJA in u.msg(x), f"sin la cabecera, quien está en un san en dólares debe recibir 400 «{R28_VIEJA}»",
+          None, f"HTTP {st}: {str(x)[:200]}")
+    st, x = u.http("GET", ruta, llave=u.ANON, jwt=M.jwt)
+    exige(st < 300, "la misma petición con «x-misan-app: robots» debe responder bien", None, f"HTTP {st}: {str(x)[:200]}")
+    st, x = u.http_sin_cabecera("GET", ruta, llave=u.ANON, jwt=J.jwt)
+    exige(st < 300, "sin la cabecera, quien no está en ningún san en dólares no debe notar nada", None, f"HTTP {st}: {str(x)[:200]}")
+
+    # ---- e. un san en pesos que pasa a dólares con «Editar el san»
+    s2 = g.crear_san(D, cambia, cuota=100, cupo=4, primer_pago=(g.hoy() + timedelta(days=21)).isoformat())
+    _r28_entrar(M, s2, "san en pesos")
+    q = g.a_san(D, cambia)
+    menu = _r27_menu(q, "editar la moneda")
+    exige("Editar el san" in menu, "⋮ de quien organiza debe traer «Editar el san»", q)
+    _r27_abrir_editar(q, "editar la moneda", "Ya entró 1 persona. Si cambias la cuota o las fechas, le llega un aviso y puede salir si no está de acuerdo.")
+    toco(q, r"^Cuota por persona", "Editar el san: tocar la fila «Cuota por persona»")
+    q.wait_for_timeout(1500)
+    _r28_elegir_dolares(q, "Editar el san")
+    _r28_escribir_cuota(q, 100, "Editar el san")
+    toco(q, r"^Guardar y volver$|^Seguir$", "Editar el san: volver al resumen con «Guardar y volver»")
+    _r26_ver(q, r"Cuota por persona\W+US\$100(?!\d)", "Editar el san: el resumen debe mostrar la cuota US$100")
+    q.wait_for_timeout(800)
+    toco(q, r"^Guardar cambios$", "Editar el san: con solo la moneda cambiada debe poder tocarse «Guardar cambios»")
+    _r26_ver(q, r"Le llegará un aviso a 1 persona\. ¿Guardar los cambios\?",
+             "debe salir «Le llegará un aviso a 1 persona. ¿Guardar los cambios?»")
+    q.wait_for_timeout(1000)
+    toco(q, r"^Guardar$", "confirmación: tocar «Guardar»")
+    san = _r27_esperar(q, lambda: _r27_san(s2), lambda x: x.get("moneda") == "USD")
+    exige(san.get("moneda") == "USD" and san.get("cuota") == 100, "tras confirmar, el san debe quedar en USD con cuota 100", q,
+          f"moneda {san.get('moneda')}, cuota {san.get('cuota')}")
+    _r26_ver(q, r"US\$100(?!\d)", "tras guardar, la ficha del san debe mostrar «US$100»", espera=25)
+    q.wait_for_timeout(1500)
+    _r26_diag(q, "ficha tras cambiar la moneda")
+    _r26_foto(q, "r28-5-editar-moneda")
+    todo = re.sub(r"\s+", " ", armar_textos(q))
+    exige("RD$" not in todo, "tras pasar a dólares la ficha no puede decir «RD$»", q, todo[:300])
+    u.cerrar_contexto(D)
+    textos = _r27_avisos(M, "san_cambiado")
+    print(f"DIAG R28 avisos san_cambiado de quien entró: {textos}"[:600], flush=True)
+    exige(len(textos) == 1, "la persona que entró debe tener UN aviso «san_cambiado»", None, f"{len(textos)} avisos")
+    for parte in ("ahora es en dólares", "la cuota pasó de RD$100 a US$100", "Si no estás de acuerdo, puedes salir del san."):
+        exige(parte in textos[0], f"el aviso «san_cambiado» debe decir «{parte}»", None, textos[0][:300])
+
+    # ---- f. una cuota por pagar en pesos y otra en dólares: dos cifras, sin sumar
+    _r28_en_marcha(D, M, pesos, 1000, "DOP")
+    _r28_en_marcha(D, M, dolares, 100, "USD")
+    pm = g.abrir(M)
+    _r26_ver(pm, r"2 cuotas por pagar", "Inicio: deben salir «2 cuotas por pagar»", espera=25)
+    pm.wait_for_timeout(1500)
+    _r26_diag(pm, "Inicio con dos monedas")
+    _r26_foto(pm, "r28-4-dos-monedas")
+    _r26_ver(pm, r"RD\$1,000 y US\$100(?!\d)", "Inicio: con cuotas en dos monedas deben salir las dos cifras, «RD$1,000 y US$100»")
+    u.cerrar_contexto(M)
+
+    faltan = [f for f in R28_OBLIGADAS if f not in R26_FOTOS]
+    exige(not faltan, "deben salir las cinco capturas", None, "faltan: " + ", ".join(faltan))
+
+
+def r28():
+    antes = R26_TAG[0]
+    R26_TAG[0] = "R28"
+    try:
+        _r28()
+    finally:
+        R26_TAG[0] = antes
+
+
 # ------------------------------------------------------------------ G1: galería de capturas para la revisión de diseño (NO es de aceptación)
 def g1():
     """Solo toma capturas (390×844; las de escritorio a 1280×800) para una revisión de diseño. Corre solo si `ACEPTACION_SOLO` lo nombra (`^G1$`).
@@ -5921,7 +6137,7 @@ def g2():
 
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("R27", r27), ("G1", g1), ("G2", g2)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("R27", r27), ("R28", r28), ("G1", g1), ("G2", g2)]
 PENDIENTES = {}
 
 

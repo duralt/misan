@@ -132,7 +132,7 @@ def pagar(pagador, fecha, para, ruta_comprobante=None):
         datos = open(ruta_comprobante, "rb").read()
         path = f"{pagador.id}/{uuid.uuid4()}.jpg"
         req = urllib.request.Request(f"{u.URL}/storage/v1/object/capturas/{path}", data=datos, method="POST",
-                                     headers={"apikey": u.ANON, "Authorization": "Bearer " + pagador.jwt, "Content-Type": "image/jpeg"})
+                                     headers={"apikey": u.ANON, "Authorization": "Bearer " + pagador.jwt, "Content-Type": "image/jpeg", **u.CABECERA_APP})
         try:
             urllib.request.urlopen(req, timeout=40).read()
             args["p_captura_path"] = path

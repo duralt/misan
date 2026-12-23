@@ -532,7 +532,7 @@ def objeto_en_almacen(path):
     import urllib.request
     import urllib.error
     req = urllib.request.Request(f"{u.URL}/storage/v1/object/capturas/{path}",
-                                 headers={"apikey": u.SERVICIO, "Authorization": "Bearer " + u.SERVICIO})
+                                 headers={"apikey": u.SERVICIO, "Authorization": "Bearer " + u.SERVICIO, **u.CABECERA_APP})
     try:
         with urllib.request.urlopen(req, timeout=40) as r:
             return r.headers.get("Content-Type", ""), len(r.read())

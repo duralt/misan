@@ -14,6 +14,18 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "nube"))
 import pruebas_nube as pn  # noqa: E402  (se importa, no se modifica)
 
+# 0.44.0: la API rechaza, en un san en dólares, a quien no diga qué app es. TODA petición que los robots hacen por su cuenta dice
+# «robots». Se envuelve aquí el `http` del módulo (sin tocar su archivo): así lo llevan también `Persona.get/rpc/patch`, la
+# creación y la limpieza. `http_sin_cabecera` es el de antes: solo para probar el rechazo (R28).
+CABECERA_APP = {"x-misan-app": "robots"}
+http_sin_cabecera = pn.http
+
+
+def _http_con_cabecera(metodo, ruta, cuerpo=None, llave=None, jwt=None, extra=None):
+    return http_sin_cabecera(metodo, ruta, cuerpo, llave=llave, jwt=jwt, extra={**CABECERA_APP, **(extra or {})})
+
+
+pn.http = _http_con_cabecera
 http, msg, limpio, lista = pn.http, pn.msg, pn.limpio, pn.lista
 ok, fallo, salto, chk, Corte = pn.ok, pn.fallo, pn.salto, pn.chk, pn.Corte
 URL, ANON, SERVICIO, CORRIDA, DOMINIO = pn.URL, pn.ANON, pn.SERVICIO, pn.CORRIDA, pn.DOMINIO
