@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:misan/datos.dart' show monedaDe;
+import 'package:misan/datos.dart' show Moneda;
 import 'package:misan/idioma.dart';
 import 'package:misan/main.dart';
 import 'package:misan/widgets/selector_idioma.dart';
@@ -149,7 +149,7 @@ Future<void> _nuevoSan(WidgetTester tester, _Recorrido r, {required bool porNume
   await paso('modalidad');
   await tocar(porNumeros ? 'No, cada quien lleva los números que quiera' : 'Sí, todos pagan y cobran igual');
   await paso('cuota');
-  final Map<String, Object?> simbolo = <String, Object?>{'simbolo': monedaDe(null).simbolo};
+  final Map<String, Object?> simbolo = <String, Object?>{'simbolo': Moneda.dop.simbolo};
   await escribir(porNumeros ? tr('Cada número paga ({simbolo})', simbolo) : tr('Cuota en {simbolo}', simbolo), '1000');
   await seguir();
   await paso('frecuencia');
