@@ -597,8 +597,6 @@ int? montoEnPesos(String texto) {
   return int.tryParse(t);
 }
 
-String textoMontoEntero(Moneda moneda) => 'Escribe el monto en ${moneda.palabra} enteros, sin centavos.';
-
 Future<void> enviarGananciaReal(String fechaId, Uint8List? comprobante) async {
   final String? ruta = await subirComprobante(comprobante);
   await _llamar('enviar_ganancia', <String, Object?>{'p_fecha': fechaId, 'p_captura_path': ruta});

@@ -9,7 +9,8 @@ import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/cuadre_real.dart' show filasDelCuadreReal;
 import 'package:misan/pantallas/real/division_real.dart' show textoCuentaNoDa;
 import 'package:misan/real/exportar_real.dart' show filasDeSanReal;
-import 'package:misan/real/pagos_reales.dart' show textoMontoEntero;
+import 'package:misan/pantallas/real/pagos_real.dart' show resumenDePagosReal;
+import 'package:misan/real/sanes_reales.dart';
 import 'package:misan/servidor/servidor_supabase.dart' show cabecerasDeLaApp;
 import 'package:misan/version/version.dart';
 
@@ -274,10 +275,38 @@ void main() {
     expect(sumaDeMonedas(<Moneda?, int>{null: 1500}), '1,500');
   });
 
+  test('lo de un san desconocido va al final y sin símbolo', () {
+    expect(sumaDeMonedas(<Moneda?, int>{null: 100}), '100');
+    expect(sumaDeMonedas(<Moneda?, int>{null: 100, Moneda.dop: 3500}), 'RD\$3,500 y 100');
+    expect(sumaDeMonedas(<Moneda?, int>{null: 100, Moneda.usd: 50, Moneda.dop: 3500}), 'RD\$3,500 y US\$50 y 100');
+  });
+
+  testWidgets('una cuota de un san que no está en la lista no revienta ni se pinta con «RD\$»', (WidgetTester tester) async {
+    final ServidorFalso f = servidorConSesion();
+    ponerSanDeEjemplo(f);
+    f.tablas['miembros']!.add(filaMiembro('m-9', 's-x', 'p-1', 'Ana Pérez', 1));
+    f.tablas['estado_cuotas'] = <Map<String, Object?>>[
+      <String, Object?>{
+        'san_id': 's-x', 'fecha_id': 'f-x', 'n': 1, 'fecha': '2020-01-15', 'miembro_id': 'm-9',
+        'nombre': 'Ana Pérez', 'debe': 500, 'enviado': 0, 'confirmado': 0, 'al_dia': false, 'bruto': 0,
+        'cuota_propia': 0, 'ganancia': 0, 'neto': 0, 'cubierto': 0, 'debe_a_quien_cubrio': 0,
+      },
+    ];
+    await abrir(tester, f, '/inicio');
+    // El san no vino en la lista, pero se da por «en marcha» para que su cuota entre en la cuenta.
+    sanesReales.estadoDe['s-x'] = 'activo';
+    sanesReales.cambio();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(resumenDePagosReal().total, <Moneda?, int>{null: 500});
+    expect(find.text('500'), findsOneWidget);
+    expect(pintado(tester).where((String t) => t.contains('RD\$500')), isEmpty);
+    await cerrar(tester);
+  });
+
   test('los mensajes dicen «dólares» donde decían «pesos»', () {
     expect(errorDeCalculadora(10, null, moneda: Moneda.usd), 'Pon la cuota por número, en dólares.');
     expect(errorDeCalculadora(10, null, moneda: Moneda.dop), 'Pon la cuota por número, en pesos.');
-    expect(textoMontoEntero(Moneda.usd), 'Escribe el monto en dólares enteros, sin centavos.');
     expect(textoCuentaNoDa(Moneda.usd), contains('no da dólares enteros'));
   });
 
