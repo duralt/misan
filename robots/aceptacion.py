@@ -4596,13 +4596,14 @@ def r25():
 # ------------------------------------------------------------------ R26: san por números 0.42.0 (duración, fecha preferida, «Tu fecha de cobro»)
 CAPTURAS_0420 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "capturas-0420")
 R26_FOTOS = []   # las capturas que de verdad salieron
+R26_TAG = ["R26"]   # con qué nombre salen los DIAG de las ayudas _r26_* (R27 las reutiliza y pone el suyo mientras corre)
 R26_OBLIGADAS = ("1-duracion", "2-duracion-cambiada", "3-fecha-me-da-igual", "4-fecha-pedida", "5-tu-fecha-de-cobro", "6-pedir-el-cambio")
 
 
 def _r26_diag(p, etiqueta):
-    print(f"DIAG R26 {etiqueta} — se lee: {pant(p, 900)}", flush=True)
+    print(f"DIAG {R26_TAG[0]} {etiqueta} — se lee: {pant(p, 900)}", flush=True)
     botones = re.sub(r"\s+", " ", u.botones(p))   # un nombre con salto de línea partía la línea DIAG
-    print(f"DIAG R26 {etiqueta} — botones: {botones}", flush=True)
+    print(f"DIAG {R26_TAG[0]} {etiqueta} — botones: {botones}", flush=True)
 
 
 def _r26_foto(p, nombre):
@@ -4612,10 +4613,10 @@ def _r26_foto(p, nombre):
         g.estable(p, 4)
         p.screenshot(path=os.path.join(CAPTURAS_0420, nombre + ".png"))
         R26_FOTOS.append(nombre)
-        volcar_png("r26-" + nombre, p)
-        print(f"DIAG R26 captura {nombre}.png", flush=True)
+        volcar_png(nombre if nombre.startswith("r27-") else "r26-" + nombre, p)
+        print(f"DIAG {R26_TAG[0]} captura {nombre}.png", flush=True)
     except Exception as ex:
-        print(f"DIAG R26 captura {nombre} NO salió (el recorrido sigue): {u.limpio(ex)[:90]}", flush=True)
+        print(f"DIAG {R26_TAG[0]} captura {nombre} NO salió (el recorrido sigue): {u.limpio(ex)[:90]}", flush=True)
 
 
 def _r26_texto(p):
@@ -4644,7 +4645,7 @@ def _r26_nota(p, patron, que, espera=8):
         if rx.search(_r26_texto(p)):
             return True
         if time.time() > fin:
-            print(f"DIAG R26 AVISO {que}: no salió «{patron}» (no hace fallar)", flush=True)
+            print(f"DIAG {R26_TAG[0]} AVISO {que}: no salió «{patron}» (no hace fallar)", flush=True)
             _r26_diag(p, que)
             return False
         p.wait_for_timeout(400)
@@ -4688,7 +4689,7 @@ def _r26_miembros(s):
     return g.sdb(f"miembros?san_id=eq.{s}&select=id,nombre,estado,numeros,persona_id,fecha_pref")
 
 
-def _r26_crear(D, nombre):
+def _r26_crear(D, nombre, fotos=True):
     """El paso a paso de «Nuevo san»: 8 números, 4 fechas (2 por fecha), sorteo, con fecha preferida, cada quien entra."""
     p = g.abrir(D)
     iniciar_nuevo(p)
@@ -4701,7 +4702,7 @@ def _r26_crear(D, nombre):
         if t is None:
             _r26_diag(p, "pregunta no reconocida")
             raise Falla("Nuevo san: no se reconoce la pregunta", leido(p, 500))
-        print(f"DIAG R26 pregunta «{t}»", flush=True)
+        print(f"DIAG {R26_TAG[0]} pregunta «{t}»", flush=True)
         if t.startswith("Así queda"):
             break
         visto.add(t)
@@ -4710,12 +4711,14 @@ def _r26_crear(D, nombre):
             _r26_ver(p, r"(?:^|\| )8[ |]*fechas(?: \||$)", "duración: con 8 números la app debe proponer 8 fechas")
             _r26_ver(p, r"Con 8 números puede durar 2, 4 o 8 fechas", "duración: debe salir la nota de las duraciones que reparten parejo")
             _r26_diag(p, "duración al entrar")
-            _r26_foto(p, "1-duracion")
+            if fotos:
+                _r26_foto(p, "1-duracion")
             _r26_icono(p, "Una fecha menos", "duración: debe poder tocarse «Una fecha menos»")
             _r26_ver(p, r"(?:^|\| )4[ |]*fechas(?: \||$)", "duración: tras «Una fecha menos» deben quedar 4 fechas")
             _r26_ver(p, r"Cobran en cada fecha[\s|]*2 números", "duración: con 4 fechas deben cobrar 2 números en cada una")
             _r26_diag(p, "duración cambiada")
-            _r26_foto(p, "2-duracion-cambiada")
+            if fotos:
+                _r26_foto(p, "2-duracion-cambiada")
             tocar(p, r"^Seguir$", espera=8)
         elif t.startswith("¿Cómo se decide"):
             rotulo = r"Dejar que cada quien diga cuándo prefiere cobrar"
@@ -4738,7 +4741,7 @@ def _r26_crear(D, nombre):
     exige(pregunta_actual(p) == "Así queda tu san", "Nuevo san: no se llegó a «Así queda tu san»", p)
     exige("¿Cuántas fechas" in (x[:len("¿Cuántas fechas")] for x in visto), "Nuevo san por números: no se preguntó «¿Cuántas fechas dura el san?»", p)
     resumen = re.sub(r"\s+", " ", armar_textos(p))
-    print(f"DIAG R26 resumen: {resumen[:900]}", flush=True)
+    print(f"DIAG {R26_TAG[0]} resumen: {resumen[:900]}", flush=True)
     exige(re.search(r"Fecha preferida[\s|]*Cada quien la dice", resumen) is not None,
           "resumen: «Fecha preferida» debe decir «Cada quien la dice»", p, "el interruptor no quedó encendido")
     tocar(p, r"^Crear san$", espera=8)
@@ -4771,7 +4774,7 @@ def _r26_entrar(I, clave, s, cuantos, pedir=None, fechas=None, etiqueta="", capt
             g.opt(pi, r"^Sí, l[oa]s? tomo$", 3)   # con o sin captura, el diálogo no puede quedar tapando «Seguir»
             pi.wait_for_timeout(1000)
         except Falla as f:
-            print(f"DIAG R26 AVISO 4b no salió: {f.paso}", flush=True)
+            print(f"DIAG {R26_TAG[0]} AVISO 4b no salió: {f.paso}", flush=True)
     _r26_nota(pi, rf"(?<![\d½]){cuantos} números? · Pagas RD\$", etiqueta + " cantidad elegida")   # la cantidad la comprueba la base
     toco(pi, r"^Seguir$", f"{etiqueta}: con fecha preferida el botón debe decir «Seguir»")
     _r26_ver(pi, r"¿Cuándo prefieres cobrar\?", f"{etiqueta}: debe salir el paso «¿Cuándo prefieres cobrar?» (el interruptor está encendido)")
@@ -4960,6 +4963,301 @@ def r26():
         raise Falla("; ".join(malas), se_leia, reparto)
     faltan = [f for f in R26_OBLIGADAS if f not in R26_FOTOS]
     exige(not faltan, "deben salir las seis capturas", None, "faltan: " + ", ".join(faltan))
+
+
+# ------------------------------------------------------------------ R27: 0.43.0, «Tú llevas N números» y «Editar el san»
+R27_OBLIGADAS = ("r27-1-tu-llevas", "r27-2-hoja", "r27-3-menu", "r27-4-editar-sin-gente", "r27-5-editar-con-gente",
+                 "r27-6-confirmar", "r27-7-tras-la-rifa")
+R27_HOJA = r"¿Cuántos números llevas tú\?"
+
+
+def _r27_apagado(p, nombre):
+    """¿Está apagado el botón cuyo nombre empieza por `nombre`? True / False, o None si la semántica no lo deja leer."""
+    try:
+        return p.evaluate("""(n) => { for (const e of document.querySelectorAll('flt-semantics[role="button"]')) {
+            const t = (e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent || '').trim();
+            if (t.startsWith(n)) return e.getAttribute('aria-disabled') === 'true'; }
+          return null; }""", nombre)
+    except Exception:
+        return None
+
+
+def _r27_exige_apagado(p, nombre, paso):
+    estado = _r27_apagado(p, nombre)
+    print(f"DIAG R27 botón «{nombre}» apagado: {estado}", flush=True)
+    if estado is None:
+        print(f"DIAG R27 AVISO no se pudo leer si «{nombre}» está apagado (no hace fallar)", flush=True)
+    else:
+        exige(estado, paso, p, "el botón está encendido")
+
+
+def _r27_abrir_hoja(p, paso):
+    """Toca «Cambiar» de la fila «Tú llevas…» (si en la pantalla hay otro «Cambiar», prueba el siguiente)."""
+    _r26_bajar_hasta(p, r"Tú llevas")
+    _r26_diag(p, "antes de «Cambiar»")
+    for i in range(3):
+        if not g.opt(p, r"^Cambiar$", 5, indice=i):
+            continue
+        p.wait_for_timeout(1500)
+        if re.search(R27_HOJA, _r26_texto(p)):
+            break
+        print(f"DIAG R27 el «Cambiar» n.º {i + 1} no abrió la hoja", flush=True)
+        _r26_diag(p, "tras un «Cambiar» que no era")
+        p.keyboard.press("Escape")
+        p.wait_for_timeout(1000)
+    _r26_ver(p, R27_HOJA, paso)
+    p.wait_for_timeout(1000)
+    _r26_diag(p, "hoja de mis números")
+
+
+def _r27_esperar(p, lee, vale, segundos=20):
+    """Lee del servidor hasta que `vale(lo leído)` o se acabe el tiempo; devuelve lo último leído."""
+    fin = time.time() + segundos
+    while True:
+        x = lee()
+        if vale(x) or time.time() > fin:
+            return x
+        p.wait_for_timeout(800)
+
+
+def _r27_san(s):
+    return (g.sdb(f"sanes?id=eq.{s}&select=*") or [{}])[0]
+
+
+def _r27_numeros(s, cuenta):
+    return [float(m["numeros"]) for m in _r26_miembros(s) if m.get("persona_id") == cuenta.id and m["estado"] == "activo"]
+
+
+def _r27_menu(p, etiqueta):
+    """Abre ⋮ y devuelve lo que se lee con el menú abierto."""
+    toco(p, r"^Más opciones", f"{etiqueta}: tocar «Más opciones»", espera=15)
+    p.wait_for_timeout(1500)
+    _r26_diag(p, etiqueta + " menú")
+    return _r26_texto(p)
+
+
+def _r27_abrir_editar(q, etiqueta, aviso):
+    toco(q, r"^Editar el san", f"{etiqueta}: tocar «Editar el san»")
+    _r26_ver(q, re.escape(aviso), f"{etiqueta}: «Editar el san» debe mostrar el recuadro «{aviso}»", espera=20)
+    q.wait_for_timeout(1200)
+    _r26_diag(q, etiqueta + " editar el san")
+    t = _r26_texto(q)
+    exige("Editar el san" in t, f"{etiqueta}: el título debe ser «Editar el san»", q)
+    exige("Guardar cambios" in t, f"{etiqueta}: debe estar el botón «Guardar cambios»", q)
+
+
+def _r27_cambiar_cuota(q, valor, etiqueta):
+    """Desde el resumen de «Editar el san»: abre «Cada número», escribe `valor` y vuelve con «Guardar y volver»."""
+    toco(q, r"^Cada número", f"{etiqueta}: tocar la fila «Cada número»")
+    q.wait_for_timeout(1500)
+    _r26_nota(q, r"Cambiar la cuota", etiqueta + " pregunta de la cuota")
+    _r26_diag(q, etiqueta + " pregunta de la cuota")
+    g.escribir_libre(q, r"Cuota en RD|Cada número paga", str(valor))
+    q.wait_for_timeout(800)
+    toco(q, r"^Guardar y volver$|^Seguir$", f"{etiqueta}: volver al resumen con «Guardar y volver»")
+    _r26_ver(q, rf"Cada número\W+RD\${valor:,}", f"{etiqueta}: el resumen debe mostrar la cuota RD${valor:,}")
+    q.wait_for_timeout(800)
+    _r26_diag(q, etiqueta + " resumen con la cuota nueva")
+    exige(_r27_apagado(q, "Guardar cambios") is not True, f"{etiqueta}: con la cuota cambiada «Guardar cambios» debe encenderse", q)
+
+
+def _r27_avisos(cuenta, tipo):
+    return [str(a.get("texto")) for a in mis_avisos(cuenta) if a.get("tipo") == tipo]
+
+
+def _r27():
+    nombre = "San R27"
+    D = g.cuenta("r27d", "Yolanda", "Féliz", creadas=g.CREADAS)
+    V = g.cuenta("r27a", "Ramón", "Ureña", creadas=g.CREADAS)
+    gente = [g.cuenta("r27b", "Daniela", "Cruz", creadas=g.CREADAS), g.cuenta("r27c", "Pedro", "Lora", creadas=g.CREADAS),
+             g.cuenta("r27e", "Ivelisse", "Marte", creadas=g.CREADAS)]
+
+    # ---- 1. crear el san (como R26, sin sus capturas) y la fila «Tú llevas 1 número»
+    p = _r26_crear(D, nombre, fotos=False)
+    filas = _r27_esperar(p, lambda: g.sdb(f"sanes?organizadora_id=eq.{D.id}&select=*") or [], lambda f: len(f) > 0, 30)
+    exige(len(filas) == 1, "debe quedar UN san en la base", p, f"{len(filas)} sanes")
+    s = filas[0]["id"]
+    _r26_ver(p, r"Tú llevas 1 número", "pantalla del san: debe verse «Tú llevas 1 número»", espera=25)
+    _r26_ver(p, r"(?:^|\| )Cambiar(?: \||$)", "pantalla del san: debe verse «Cambiar»")
+    _r26_nota(p, r"Pagas RD\$2,500 cada mes · cobras RD\$10,000", "fila «Tú llevas»", espera=4)
+    p.wait_for_timeout(1000)
+    _r26_diag(p, "1 tú llevas")
+    _r26_foto(p, "r27-1-tu-llevas")
+
+    # ---- 2. la hoja: de 1 a 2
+    _r27_abrir_hoja(p, "«Cambiar» debe abrir la hoja «¿Cuántos números llevas tú?»")
+    for patron in (r"Puedes cambiarlo mientras no se haya hecho la rifa\.", r"Cancelar", r"Guardar", r"Máximo 2 por persona"):
+        _r26_nota(p, patron, "hoja de mis números", espera=3)
+    _r26_foto(p, "r27-2-hoja")
+    _r26_icono(p, "Uno más", "hoja: debe poder tocarse «Uno más»")
+    p.wait_for_timeout(1000)
+    _r26_nota(p, r"Cobras una vez\W+RD\$20,000", "hoja con 2 números", espera=4)
+    _r26_diag(p, "hoja con 2")
+    _r27_exige_apagado(p, "Uno más", "hoja: en el máximo (2) «Uno más» debe quedar apagado")
+    toco(p, r"^Guardar$", "hoja: tocar «Guardar»")
+    _r26_nota(p, r"Listo: ahora llevas 2 números\.", "aviso tras guardar", espera=6)
+    mios = _r27_esperar(p, lambda: _r27_numeros(s, D), lambda x: x == [2.0])
+    exige(mios == [2.0], "tras «Guardar», quien organiza debe llevar 2 números (miembros.numeros)", p, str(mios))
+    _r26_ver(p, r"Tú llevas 2 números", "pantalla del san: debe verse «Tú llevas 2 números»")
+    _r26_diag(p, "2 guardado")
+
+    # ---- 3. ⋮: «Editar el san» sin nadie más
+    menu = _r27_menu(p, "quien organiza")
+    exige("Editar el san" in menu, "⋮ de quien organiza debe traer «Editar el san»", p)
+    exige("Cambiar la cuota" not in menu, "⋮ NO debe traer «Cambiar la cuota»", p)
+    _r26_foto(p, "r27-3-menu")
+    _r27_abrir_editar(p, "sin gente", "Todavía no ha entrado nadie más: puedes cambiar lo que quieras.")
+    _r26_nota(p, r"Toca una línea para cambiarla\.", "editar sin gente", espera=3)
+    _r27_exige_apagado(p, "Guardar cambios", "editar: sin cambios «Guardar cambios» debe estar apagado")
+    _r26_foto(p, "r27-4-editar-sin-gente")
+
+    # ---- 4. la cuota a RD$3,000, sin confirmación ni aviso
+    _r27_cambiar_cuota(p, 3000, "sin gente")
+    toco(p, r"^Guardar cambios$", "sin gente: tocar «Guardar cambios»")
+    p.wait_for_timeout(1500)
+    _r26_diag(p, "tras «Guardar cambios» sin gente")
+    exige(re.search(r"llegará un aviso", _r26_texto(p)) is None, "sin más gente no debe salir la confirmación del aviso", p)
+    san = _r27_esperar(p, lambda: _r27_san(s), lambda x: x.get("cuota") == 3000)
+    exige(san.get("cuota") == 3000, "sanes.cuota debe quedar en 3000", p, f"cuota {san.get('cuota')}")
+    _r26_nota(p, r"Cambios guardados\.", "tras guardar", espera=4)
+    st, x = u.http("GET", f"/rest/v1/notificaciones?tipo=eq.san_cambiado&datos->>san_id=eq.{s}&select=id,texto", llave=u.SERVICIO)
+    exige(st < 300, "preparación del robot: no se pudieron leer las notificaciones", None, f"HTTP {st}: {u.limpio(u.msg(x))[:100]}")
+    exige(not u.lista(x), "sin más gente no se debe crear ningún aviso «san_cambiado»", None, f"{len(u.lista(x))} avisos")
+    _r26_ver(p, r"RD\$3,000", "la pantalla del san debe mostrar RD$3,000", espera=20)
+    _r26_diag(p, "san con RD$3,000")
+    u.cerrar_contexto(D)
+
+    # ---- 5. entra una persona con 2 números
+    clave = g.clave_de(s)
+    _r26_entrar(V, clave, s, 2, etiqueta="persona 1")
+
+    # ---- 6. «Editar el san» con gente: la cuota a RD$2,000, con confirmación y aviso
+    q = g.a_san(D, nombre)
+    menu = _r27_menu(q, "con gente")
+    exige("Editar el san" in menu, "⋮ de quien organiza debe traer «Editar el san»", q)
+    _r27_abrir_editar(q, "con gente", "Ya entró 1 persona. Si cambias la cuota o las fechas, le llega un aviso y puede salir si no está de acuerdo.")
+    _r26_nota(q, r"8 · ya hay 4 tomados", "editar con gente: fila «Números»", espera=3)
+    _r26_foto(q, "r27-5-editar-con-gente")
+    _r27_cambiar_cuota(q, 2000, "con gente")
+    toco(q, r"^Guardar cambios$", "con gente: tocar «Guardar cambios»")
+    _r26_ver(q, r"Le llegará un aviso a 1 persona\. ¿Guardar los cambios\?",
+             "con 1 persona dentro debe salir «Le llegará un aviso a 1 persona. ¿Guardar los cambios?»")
+    q.wait_for_timeout(1000)
+    _r26_diag(q, "confirmación del aviso")
+    _r26_foto(q, "r27-6-confirmar")
+    exige(_r27_san(s).get("cuota") == 3000, "antes de confirmar la cuota no debe cambiar", q, str(_r27_san(s).get("cuota")))
+    toco(q, r"^Guardar$", "confirmación: tocar «Guardar»")
+    san = _r27_esperar(q, lambda: _r27_san(s), lambda x: x.get("cuota") == 2000)
+    q.wait_for_timeout(1500)
+    _r26_diag(q, "tras confirmar")
+    exige(san.get("cuota") == 2000, "sanes.cuota debe quedar en 2000", q, f"cuota {san.get('cuota')}")
+    textos = _r27_avisos(V, "san_cambiado")
+    print(f"DIAG R27 avisos san_cambiado de quien entró: {textos}"[:600], flush=True)
+    exige(len(textos) == 1, "la persona que entró debe tener UN aviso «san_cambiado»", None, f"{len(textos)} avisos")
+    for parte in ("la cuota pasó de RD$3,000 a RD$2,000", "Si no estás de acuerdo, puedes salir del san."):
+        exige(parte in textos[0], f"el aviso «san_cambiado» debe decir «{parte}»", None, textos[0][:300])
+    u.cerrar_contexto(D)
+
+    # ---- 7. quien entró baja a 1 número
+    pv = g.a_san(V, nombre)
+    _r26_bajar_hasta(pv, r"Tú llevas")
+    _r26_ver(pv, r"Tú llevas 2 números", "quien entró debe ver «Tú llevas 2 números»", espera=20)
+    _r27_abrir_hoja(pv, "quien entró: «Cambiar» debe abrir la hoja «¿Cuántos números llevas tú?»")
+    _r26_icono(pv, "Uno menos", "hoja: debe poder tocarse «Uno menos»")
+    pv.wait_for_timeout(1000)
+    _r26_diag(pv, "hoja con 1")
+    toco(pv, r"^Guardar$", "quien entró: tocar «Guardar»")
+    _r26_nota(pv, r"Listo: ahora llevas 1 número\.", "aviso tras guardar", espera=6)
+    mios = _r27_esperar(pv, lambda: _r27_numeros(s, V), lambda x: x == [1.0])
+    exige(mios == [1.0], "quien entró debe quedar con 1 número (miembros.numeros)", pv, str(mios))
+    _r26_ver(pv, r"Tú llevas 1 número", "quien entró debe ver «Tú llevas 1 número»")
+    textos = _r27_avisos(D, "cambio_numeros")
+    print(f"DIAG R27 avisos cambio_numeros de quien organiza: {textos}"[:600], flush=True)
+    exige(any("ahora lleva 1 número" in t for t in textos), "quien organiza debe recibir un aviso «cambio_numeros» con «ahora lleva 1 número»",
+          None, "; ".join(textos)[:300] or "ninguno")
+    u.cerrar_contexto(V)
+
+    # ---- 8. se llena el san y se sortea
+    def ocupados():
+        return sum(float(m["numeros"]) for m in _r26_miembros(s) if m["estado"] in ("activo", "invitado"))
+    libres = int(8 - ocupados())
+    # quien organiza lleva 2 y quien entró, 1: hace falta otra persona con 1 para completar su fecha; el resto, de 2 en 2
+    plan = ([1] if libres % 2 else []) + [2] * (libres // 2)
+    print(f"DIAG R27 libres {libres}; entran con {plan}", flush=True)
+    exige(libres == 5 and len(plan) <= len(gente), "preparación del robot: deben quedar 5 números libres", None, f"{libres} libres")
+    for i, (I, cuantos) in enumerate(zip(gente, plan)):
+        _r26_entrar(I, clave, s, cuantos, etiqueta=f"persona {i + 2}")
+    exige(ocupados() == 8, "preparación del robot: el san debe quedar lleno (8 números)", None, f"{ocupados()} tomados")
+
+    q = g.a_san(D, nombre)
+    _r26_diag(q, "san antes de sortear")
+    toco(q, r"^Sortear$", "quien organiza debe poder tocar «Sortear»", espera=15)
+    hecho = _r27_esperar(q, lambda: g.sdb(f"sorteos?san_id=eq.{s}&select=id") or [], lambda h: len(h) > 0, 30)
+    q.wait_for_timeout(1500)
+    _r26_diag(q, "tras «Sortear»")
+    exige(len(hecho) == 1, "tocar «Sortear» debe hacer el sorteo en el servidor", q, f"{len(hecho)} sorteos")
+    u.cerrar_contexto(D)
+    cob = g.sdb(f"cobros?select=miembro_id,numeros,fecha_id,fechas!inner(id,n,san_id)&fechas.san_id=eq.{s}") or []
+    reparto = "; ".join(f"{c['numeros']}n→fecha {c['fechas']['n']}" for c in cob)
+    for n in (1, 2, 3, 4):
+        suma = sum(float(c["numeros"]) for c in cob if c["fechas"]["n"] == n)
+        exige(suma == 2, f"tras el sorteo la fecha {n} debe sumar 2 números", None, f"suma {suma}; {reparto}")
+
+    # ---- 9. después de la rifa: sin «Tú llevas», solo el nombre, y el servidor no deja cambiar
+    estado = _r27_san(s).get("estado")
+    print(f"DIAG R27 sorteo: {reparto}; sanes.estado = {estado}", flush=True)
+    pv = g.a_san(V, nombre)
+    todo = re.sub(r"\s+", " ", armar_textos(pv))
+    _r26_diag(pv, "quien entró, tras la rifa")
+    exige(nombre in todo, "tras la rifa: quien entró debe ver la pantalla del san", pv)
+    exige("Tú llevas" not in todo, "tras la rifa: quien entró ya no debe ver «Tú llevas … Cambiar»", pv, todo[:300])
+    u.cerrar_contexto(V)
+    q = g.a_san(D, nombre)
+    todo = re.sub(r"\s+", " ", armar_textos(q))
+    _r26_diag(q, "quien organiza, tras la rifa")
+    exige(nombre in todo, "tras la rifa: quien organiza debe ver la pantalla del san", q)
+    exige("Tú llevas" not in todo, "tras la rifa: quien organiza ya no debe ver «Tú llevas … Cambiar»", q, todo[:300])
+    q.wait_for_timeout(800)
+    menu = _r27_menu(q, "tras la rifa")
+    if estado == "formando":
+        exige("Editar el san" in menu, "tras la rifa (san en formación) ⋮ debe traer «Editar el san»", q)
+        _r27_abrir_editar(q, "tras la rifa", "Ya se repartieron las fechas: solo puedes cambiar el nombre.")
+        lineas = [re.sub(r"\s+", " ", t) for t in u.leidos(q)]
+        sobran = [t for t in lineas if re.match(r"(Cada número|Cuota por persona|Se paga|Primer pago|Números|Personas|Fechas|Fecha preferida|"
+                                                r"Máximo por persona|Tope de personas|Se le paga|Comisión)\b", t)]
+        exige(any(t.startswith("Nombre") for t in lineas), "tras la rifa: debe estar la fila «Nombre»", q)
+        exige(not sobran, "tras la rifa: «Editar el san» debe traer solo la fila «Nombre»", q, "; ".join(sobran)[:200])
+        _r27_exige_apagado(q, "Guardar cambios", "tras la rifa: sin cambios «Guardar cambios» debe estar apagado")
+    else:
+        print(f"DIAG R27 AVISO el san quedó «{estado}» tras la rifa: se espera «Cambiar el nombre» y no «Editar el san»", flush=True)
+        exige("Cambiar el nombre" in menu and "Editar el san" not in menu, "con el san ya empezado ⋮ debe traer «Cambiar el nombre»", q)
+    _r26_foto(q, "r27-7-tras-la-rifa")
+    u.cerrar_contexto(D)
+
+    empezado = "El san ya empezó."
+    for quien, fn, args, error in (
+            (V, "cambiar_mis_numeros", {"p_san": s, "p_numeros": 2},
+             "Tu fecha ya está puesta: pídeselo a quien organiza." if estado == "formando" else empezado),
+            (D, "editar_san", {"p_san": s, "p": {"cuota": 2500}},
+             "Ya se repartieron las fechas: solo puedes cambiar el nombre." if estado == "formando" else empezado)):
+        st, x = quien.rpc(fn, **args)
+        dicho = u.msg(x) if st >= 300 else ""
+        print(f"DIAG R27 {fn} tras la rifa: HTTP {st} {u.limpio(dicho)[:120]}", flush=True)
+        exige(st >= 300 and error in str(dicho), f"{fn} tras la rifa debe responder «{error}»", None, f"HTTP {st}: {str(x)[:200]}")
+    exige(_r27_numeros(s, V) == [1.0] and _r27_san(s).get("cuota") == 2000, "tras los rechazos nada debe cambiar en la base", None,
+          f"números {_r27_numeros(s, V)}, cuota {_r27_san(s).get('cuota')}")
+
+    faltan = [f for f in R27_OBLIGADAS if f not in R26_FOTOS]
+    exige(not faltan, "deben salir las siete capturas", None, "faltan: " + ", ".join(faltan))
+
+
+def r27():
+    antes = R26_TAG[0]
+    R26_TAG[0] = "R27"
+    try:
+        _r27()
+    finally:
+        R26_TAG[0] = antes
 
 
 # ------------------------------------------------------------------ G1: galería de capturas para la revisión de diseño (NO es de aceptación)
@@ -5535,7 +5833,7 @@ def g2():
 
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("G1", g1), ("G2", g2)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("R27", r27), ("G1", g1), ("G2", g2)]
 PENDIENTES = {}
 
 
