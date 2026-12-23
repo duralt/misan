@@ -53,7 +53,7 @@ void main() {
     });
 
     test('con los datos de un san por números que se está armando', () {
-      const Miembro org = Gente.marisol;
+      const Miembro org = GenteConta.marisol;
       const San san = San(
           id: 's-1', nombre: 'San del colmado', rol: Rol.administras, cuota: 1000, frecuencia: 'quincenal',
           numeros: 40, ganancia: 0, entrega: 40000, fechaCuota: '', proximo: 0, tuNumero: 0,
