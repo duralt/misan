@@ -142,7 +142,7 @@ String? comprobanteEnviadoReal(CuotaReal c) {
 /// Lo que resume «Te toca»: las cuotas por pagar (lo ya enviado no cuenta) con su total, cuáles están atrasadas
 /// («1 atrasada: San de la oficina», o nulo) y los pagos que me toca confirmar. Filas del teléfono y fichas de la
 /// computadora.
-({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) resumenDePagosReal() {
+({List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas, List<PagoReal> confirmar}) resumenDePagosReal() {
   final DateTime h = hoy;
   final List<CuotaReal> pagar = <CuotaReal>[for (final CuotaReal c in cuotasParaAhoraReal()) if (c.porMandar > 0) c];
   // F2: la cifra (lo que se debe en total) y, en rojo con icono, cuáles están atrasadas. F50: el san solo se nombra
@@ -160,9 +160,15 @@ String? comprobanteEnviadoReal(CuotaReal c) {
     if (nuevas > 0) nuevas == 1 ? '1 atrasada' : '$nuevas atrasadas',
     if (deAntes > 0) deAntes == 1 ? '1 de antes de MiSan' : '$deAntes de antes de MiSan',
   ].join(' y ');
+  // Cada moneda por su lado: nunca se suman entre sí.
+  final Map<Moneda?, int> total = <Moneda, int>{};
+  for (final CuotaReal c in pagar) {
+    final Moneda? m = monedaDe(c.sanId);
+    total[m] = (total[m] ?? 0) + c.porMandar;
+  }
   return (
     pagar: pagar,
-    total: pagar.fold(0, (int a, CuotaReal c) => a + c.porMandar),
+    total: total,
     atrasadas: atrasadas.isEmpty
         ? null
         : '$cuantas${variosSanes && sanesAtrasados.isNotEmpty ? ': ${_listaY(sanesAtrasados)}' : ''}',
@@ -191,18 +197,18 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.cuota),
       titulo: '$quien cubrió tu cuota del ${dia == null ? '' : fechaSinDia(dia)}. ${conPunto('Págale a $quien')}',
-      subtitulo: ya == null ? '${sanPorId(u.sanId)?.nombre ?? ''} · ${rd(u.monto)}' : textoEstadoPago(ya.estado),
+      subtitulo: ya == null ? '${sanPorId(u.sanId)?.nombre ?? ''} · ${dineroDe(u.sanId, u.monto)}' : textoEstadoPago(ya.estado),
       pie: resumen || (ya != null && ya.estado == 'enviado') ? null : _BotonDevolver(cubierta: u),
       flecha: resumen,
       alTocar: resumen ? () => Navigator.of(context).pushNamed('/pagos') : null,
     ));
   }
   if (resumen) {
-    final ({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    final ({List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
     if (pagar.isNotEmpty && !sinCuotas) {
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: '${pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar'} · ${rd(r.total)}',
+        titulo: '${pagar.length == 1 ? '1 cuota por pagar' : '${pagar.length} cuotas por pagar'} · ${sumaDeMonedas(r.total)}',
         pie: r.atrasadas == null ? null : ErrorConIcono(r.atrasadas!),
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/pagos'),
@@ -243,7 +249,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     final int indice = _indiceDeFecha(c.sanId, c.fechaId);
     filas.add(Fila(
       inicio: const CuadritoIcono(IconoMiSan.cuenta),
-      titulo: 'Le debes ${rd(c.ganancia)} de comisión a $quien',
+      titulo: 'Le debes ${dineroDe(c.sanId, c.ganancia)} de comisión a $quien',
       subtitulo: ya == null
           ? '${san?.nombre ?? ''} · tu cobro del ${_fecha(c.fecha)}'
           : (ya.estado == 'enviado' ? 'Enviada · falta que $quien confirme' : textoEstadoPago(ya.estado)),
@@ -320,8 +326,8 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
       ? 'Enviado · ${_faltaQueConfirme(c)}'
       : <String>[
           if (e.atrasada) esDeudaDeAntes(c) ? 'De antes de MiSan' : 'Atrasada',
-          if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
-          if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
+          if (c.enviado > 0) 'enviado ${dineroDe(c.sanId, c.enviado)}',
+          if (c.confirmado > 0) 'confirmado ${dineroDe(c.sanId, c.confirmado)}',
         ].join(' · ');
   return filaDePago(
     context,
@@ -329,7 +335,7 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
     fecha: c.fecha,
     san: sanPorId(c.sanId)?.nombre ?? '',
     estado: estado,
-    monto: rd(e.atrasada ? c.montoAPagar : c.debe),
+    monto: dineroDe(c.sanId, e.atrasada ? c.montoAPagar : c.debe),
     alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(c.sanId, c.fechaId)),
   );
 }
@@ -343,7 +349,7 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
 List<Widget> hijosDePagosTelefono(BuildContext context, {required String textoVacio}) {
   final DateTime h = hoy;
   final List<CuotaReal> paraAhora = cuotasParaAhoraReal();
-  final ({List<CuotaReal> pagar, int total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+  final ({List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
   final List<Widget> otras = filasDePagosReal(context, sinCuotas: true);
   final List<Widget> masAdelante = filasMasAdelanteReal(context);
   final String? lineaMas = lineaMasAdelanteReal();
@@ -377,7 +383,7 @@ List<Widget> hijosDePagosTelefono(BuildContext context, {required String textoVa
 
 /// Los dos números de arriba de Pagos: «Por pagar ahora» (el total y cuántas cuotas) y «Por confirmar» (cuántos
 /// pagos me mandaron). F49: el que da cero no ocupa lugar.
-Widget _resumenPagosTelefono(BuildContext context, int cuotas, int total, int confirmar) {
+Widget _resumenPagosTelefono(BuildContext context, int cuotas, Map<Moneda?, int> total, int confirmar) {
   final ColoresMiSan k = context.col;
   Widget caja(String etiqueta, String cifra, String linea, int flex) => Expanded(
         flex: flex,
@@ -422,7 +428,7 @@ Widget _resumenPagosTelefono(BuildContext context, int cuotas, int total, int co
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (cuotas > 0) caja('Por pagar ahora', rd(total), cuotas == 1 ? '1 cuota' : '$cuotas cuotas', 23),
+          if (cuotas > 0) caja('Por pagar ahora', sumaDeMonedas(total), cuotas == 1 ? '1 cuota' : '$cuotas cuotas', 23),
           if (cuotas > 0 && confirmar > 0) const SizedBox(width: 8),
           if (confirmar > 0)
             caja('Por confirmar', '$confirmar', confirmar == 1 ? 'pago que te enviaron' : 'pagos que te enviaron', 20),
@@ -444,13 +450,13 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h, {boo
   final List<String> estado = e.soloFaltaConfirmar
       ? <String>['Enviado · ${_faltaQueConfirme(c)}']
       : <String>[
-          if (c.enviado > 0) 'enviado ${rd(c.enviado)}',
-          if (c.confirmado > 0) 'confirmado ${rd(c.confirmado)}',
+          if (c.enviado > 0) 'enviado ${dineroDe(c.sanId, c.enviado)}',
+          if (c.confirmado > 0) 'confirmado ${dineroDe(c.sanId, c.confirmado)}',
         ];
   final String lector = <String>[
     san,
-    <String>['Cuota del ${_fecha(c.fecha)}${e.atrasada ? '' : ': ${rd(c.debe)}'}', ...estado].join(' · '),
-    if (e.atrasada) '$atraso · ${rd(c.montoAPagar)}',
+    <String>['Cuota del ${_fecha(c.fecha)}${e.atrasada ? '' : ': ${dineroDe(c.sanId, c.debe)}'}', ...estado].join(' · '),
+    if (e.atrasada) '$atraso · ${dineroDe(c.sanId, c.montoAPagar)}',
   ].join('. ');
   final bool porMandar = c.porMandar > 0;
   void abrir() => Navigator.of(context).pushNamed('/pagar', arguments: ArgumentosPagarReal(c.sanId, c.fechaId));
@@ -497,7 +503,7 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h, {boo
                             if (!e.atrasada) ...<InlineSpan>[
                               TextSpan(text: san.isEmpty ? '' : ' · '),
                               TextSpan(
-                                text: rd(c.debe),
+                                text: dineroDe(c.sanId, c.debe),
                                 style: TextStyle(fontWeight: FontWeight.w600, color: k.tinta, fontFeatures: cifrasTabulares),
                               ),
                             ],
@@ -522,7 +528,7 @@ Widget tarjetaCuotaParaAhora(BuildContext context, CuotaReal c, DateTime h, {boo
                                     .copyWith(color: k.error, fontWeight: FontWeight.w600),
                               ),
                               Text(
-                                ' · ${rd(c.montoAPagar)}',
+                                ' · ${dineroDe(c.sanId, c.montoAPagar)}',
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodyMedium!
@@ -588,7 +594,7 @@ class FilaTeEnviaron extends StatelessWidget {
                     text: quien.isEmpty ? '' : '$quien · ',
                     children: <InlineSpan>[
                       TextSpan(
-                        text: rd(pago.monto),
+                        text: dineroDe(l.sanDeFecha(pago.fechaId), pago.monto),
                         style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: cifrasTabulares),
                       ),
                     ],
@@ -629,14 +635,18 @@ Widget _filaCobro(BuildContext context, CuotaReal c) => filaDePago(
       fecha: c.fecha,
       san: sanPorId(c.sanId)?.nombre ?? '',
       estado: 'en tu fecha de cobro no pagas',
-      monto: montoQueTeLlega(c.neto) == null ? 'Cobras' : 'Cobras ${montoQueTeLlega(c.neto)}',
+      monto: montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId)) == null
+          ? 'Cobras'
+          : 'Cobras ${montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId))}',
     );
 
-String textoFilaCobro(String san, DateTime fecha, int neto) =>
-    '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${montoQueTeLlega(neto) == null ? '' : ' Te llegan ${montoQueTeLlega(neto)}.'}';
+String textoFilaCobro(String san, DateTime fecha, int neto, {required Moneda? moneda}) {
+  final String? llega = montoQueTeLlega(neto, moneda: moneda);
+  return '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${llega == null ? '' : ' Te llegan $llega.'}';
+}
 
 /// En una fecha en que cobro: lo que me llega («RD\$5,000»), o nulo si el servidor no da cifra (no se dice «Te llegan»).
-String? montoQueTeLlega(int neto) => neto > 0 ? rd(neto) : null;
+String? montoQueTeLlega(int neto, {required Moneda? moneda}) => neto > 0 ? escribirDinero(neto, moneda) : null;
 
 /// «pago por confirmar» / «pagos por confirmar» (sin la cifra: las fichas la ponen grande).
 String queDePagosPorConfirmar(int n) => n == 1 ? 'pago por confirmar' : 'pagos por confirmar';
@@ -659,7 +669,7 @@ String? lineaMasAdelanteReal() {
     final int veces = cobros.where((CuotaReal c) => c.sanId == id).length;
     final bool igual = deSan.isNotEmpty && deSan.every((CuotaReal c) => c.debe == deSan.first.debe);
     final String n = deSan.length == 1 ? '1 cuota' : '${deSan.length} cuotas';
-    final String cuanto = igual ? ' de ${rd(deSan.first.debe)}' : '';
+    final String cuanto = igual ? ' de ${dineroDe(id, deSan.first.debe)}' : '';
     final String fechas = veces == 1 ? 'en tu fecha de cobro no pagas' : 'en tus $veces fechas de cobro no pagas';
     final String nombre = sanes.length > 1 ? '${sanPorId(id)?.nombre ?? ''}: ' : '';
     lineas.add(deSan.isEmpty ? '$nombre$fechas.' : '$nombre$n$cuanto · $fechas.');
@@ -704,7 +714,7 @@ class _EstadoBotonEnviarComision extends State<BotonEnviarComision> {
         alignment: Alignment.centerLeft,
         child: FilledButton.tonal(
           onPressed: _ocupado ? null : _enviar,
-          child: Text(widget.monto == null ? 'Ya se la envié' : montoPegado('Ya le mandé los ${rd(widget.monto!)}')),
+          child: Text(widget.monto == null ? 'Ya se la envié' : montoPegado('Ya le mandé los ${dineroDe(sanesReales.libro.sanDeFecha(widget.fechaId), widget.monto!)}')),
         ),
       );
 }
@@ -749,6 +759,9 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
   List<MiPagoDeFecha>? _filas;
   String? _errorFilas;
   bool _leyendo = false;
+
+  /// Un importe de este san.
+  String _dinero(int n) => dineroDe(widget.args.sanId, n);
 
   @override
   void initState() {
@@ -910,7 +923,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           if (monto != null)
             Row(
               children: <Widget>[
-                Expanded(child: Text('Monto ${rd(monto)}', style: cifras)),
+                Expanded(child: Text('Monto ${_dinero(monto)}', style: cifras)),
                 _botonCopiar('$monto', 'Monto copiado', etiqueta: 'Copiar el monto'),
               ],
             ),
@@ -1054,17 +1067,17 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
 
   /// «Te toca pagar RD\$1,000», «Cuota pagada · RD\$1,000» o «Enviado RD\$1,000 · falta que confirmen».
   String _textoEstadoCuota(CuotaReal c) => c.alDia
-      ? 'Cuota pagada · ${rd(c.debe)}'
+      ? 'Cuota pagada · ${_dinero(c.debe)}'
       : (c.porMandar == 0 && c.enviado > 0
-          ? 'Enviado ${rd(c.enviado)} · falta que confirmen'
-          : 'Te toca pagar ${rd(c.montoAPagar)}');
+          ? 'Enviado ${_dinero(c.enviado)} · falta que confirmen'
+          : 'Te toca pagar ${_dinero(c.montoAPagar)}');
 
   /// «Confirmado RD\$500 · Enviado RD\$500» cuando la cuota va a medias (o nulo).
   String? _lineaParcial(CuotaReal c) =>
       (c.enviado > 0 || c.confirmado > 0) && !c.alDia && !(c.porMandar == 0 && c.enviado > 0)
           ? <String>[
-              if (c.confirmado > 0) 'Confirmado ${rd(c.confirmado)}',
-              if (c.enviado > 0) 'Enviado ${rd(c.enviado)}',
+              if (c.confirmado > 0) 'Confirmado ${_dinero(c.confirmado)}',
+              if (c.enviado > 0) 'Enviado ${_dinero(c.enviado)}',
             ].join(' · ')
           : null;
 
@@ -1102,7 +1115,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              rd(monto),
+              _dinero(monto),
               style: estiloTitulo(44, altura: 1.1, color: k.tinta).copyWith(fontFeatures: cifrasTabulares),
             ),
           ),
@@ -1210,7 +1223,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Enviando'))
               : Text(otraVez
                   ? 'Enviar otra vez'
-                  : (efectivo ? 'Ya le entregué ${rd(x.monto)} a ${x.nombre}' : 'Ya pagué')),
+                  : (efectivo ? 'Ya le entregué ${_dinero(x.monto)} a ${x.nombre}' : 'Ya pagué')),
         ),
       ],
     );
@@ -1228,12 +1241,12 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
         : propio
             ? 'Esta cuota es para ${x.nombre}, que llevas tú. No hay que enviar nada: anótala cuando se la entregues.'
         : listo
-            ? '${rd(x.monto)} · ${_antesDeMisan(x.para) ? textoPagadoAntes : textoConfirmadoPor(x.nombre, x.revisado)}'
+            ? '${_dinero(x.monto)} · ${_antesDeMisan(x.para) ? textoPagadoAntes : textoConfirmadoPor(x.nombre, x.revisado)}'
             : esperando
-                ? '${rd(x.monto)} · Enviado · falta que ${x.nombre} confirme'
+                ? '${_dinero(x.monto)} · Enviado · falta que ${x.nombre} confirme'
                 : otraVez
-                    ? '${rd(x.monto)} · ${x.estado == 'no_llego' ? textoNoLlego(x.nombre) : textoEstadoPago(x.estado)}'
-                    : 'Le mandas ${rd(x.monto)}';
+                    ? '${_dinero(x.monto)} · ${x.estado == 'no_llego' ? textoNoLlego(x.nombre) : textoEstadoPago(x.estado)}'
+                    : 'Le mandas ${_dinero(x.monto)}';
     final Map<String, Object?>? cuenta = _cuentas[x.para];
     final _InfoCobro? info = _info[x.para];
     final bool transferencia = info != null && info.sabe && info.forma == 'transferencia';
@@ -1473,6 +1486,9 @@ class RevisarPagoTarjeta extends StatefulWidget {
 class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
   bool _ocupado = false;
 
+  /// Un importe del san de este pago.
+  String _dinero(int n) => dineroDe(sanesReales.libro.sanDeFecha(widget.pago.fechaId), n);
+
   Future<void> _revisar(bool llego) async {
     final PagoReal p = widget.pago;
     final String nombre = widget.nombre;
@@ -1481,7 +1497,7 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
       final bool? si = await showDialog<bool>(
         context: context,
         builder: (BuildContext d) => AlertDialog(
-          title: Text('Este comprobante ya se usó en otro pago. ¿Ya viste los ${rd(p.monto)} de $nombre en tu banco?'),
+          title: Text('Este comprobante ya se usó en otro pago. ¿Ya viste los ${_dinero(p.monto)} de $nombre en tu banco?'),
           actions: <Widget>[
             TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Volver')),
             FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, me llegó')),
@@ -1535,8 +1551,8 @@ class _EstadoRevisarPagoTarjeta extends State<RevisarPagoTarjeta> {
       nombre: widget.nombre,
       ruta: ruta,
       detalle: dia == null
-          ? '${widget.nombre} · ${rd(widget.pago.monto)} esperados'
-          : '${widget.nombre} · cuota del ${fechaCorta(dia)} · ${rd(widget.pago.monto)} esperados',
+          ? '${widget.nombre} · ${_dinero(widget.pago.monto)} esperados'
+          : '${widget.nombre} · cuota del ${fechaCorta(dia)} · ${_dinero(widget.pago.monto)} esperados',
       alLlegar: () => _revisar(true),
       alNoLlegar: () => _revisar(false),
       pesoIgual: widget.repetidoDonde != null,
@@ -1695,8 +1711,8 @@ class _EstadoConfirmarReal extends State<PantallaConfirmarReal> {
                   Grupo(hijos: <Widget>[
                     Fila(
                       titulo: p.tipo == 'ganancia'
-                          ? 'Comisión de tu san ${sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? ''}: ${l.nombreDe(p.de)} te envió ${rd(p.monto)}'
-                          : '${l.nombreDe(p.de)} · ${rd(p.monto)}',
+                          ? 'Comisión de tu san ${sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? ''}: ${l.nombreDe(p.de)} te envió ${dineroDe(l.sanDeFecha(p.fechaId), p.monto)}'
+                          : '${l.nombreDe(p.de)} · ${dineroDe(l.sanDeFecha(p.fechaId), p.monto)}',
                       tituloFuerte: true,
                       subtitulo: <String>[
                         sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? '',
@@ -1876,12 +1892,12 @@ class CuotasDeFechaReal extends StatelessWidget {
         // F50/F52: el estado va bajo el nombre y el monto a la derecha; quien ya envió no «debe».
         String estadoDe(CuotaReal c) => c.alDia
             ? 'Al día'
-            : (c.enviado > 0 && c.confirmado == 0 ? 'Envió ${rd(c.enviado)} · falta confirmar' : (c.enviado > 0 ? 'Por confirmar' : 'Falta'));
+            : (c.enviado > 0 && c.confirmado == 0 ? 'Envió ${san.dinero(c.enviado)} · falta confirmar' : (c.enviado > 0 ? 'Por confirmar' : 'Falta'));
         // Lo que va después del estado (confirmado, enviado, cubierto, quién lo anotó).
         List<String> detalleDe(CuotaReal c) => <String>[
-              if (c.confirmado > 0 && !c.alDia) 'confirmado ${rd(c.confirmado)}',
-              if (c.enviado > 0 && c.confirmado > 0) 'enviado ${rd(c.enviado)}',
-              if (c.cubierto > 0) 'cubierto ${rd(c.cubierto)}',
+              if (c.confirmado > 0 && !c.alDia) 'confirmado ${san.dinero(c.confirmado)}',
+              if (c.enviado > 0 && c.confirmado > 0) 'enviado ${san.dinero(c.enviado)}',
+              if (c.cubierto > 0) 'cubierto ${san.dinero(c.cubierto)}',
               for (final PagoReal p in l.pagos)
                 if (p.fechaId == c.fechaId && p.de == c.miembroId && p.anotadoPor != null)
                   p.antesDeMisan
@@ -1953,7 +1969,7 @@ class CuotasDeFechaReal extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    rd(c.debe),
+                    san.dinero(c.debe),
                     softWrap: false,
                     style: t.textTheme.bodyMedium!.copyWith(
                         fontSize: 15,
@@ -1984,9 +2000,9 @@ class CuotasDeFechaReal extends StatelessWidget {
               titulo: c.miembroId == yo ? 'Tú' : c.nombre,
               subtitulo: <String>[
                 estadoDe(c),
-                if (c.confirmado > 0 && !c.alDia) 'confirmado ${rd(c.confirmado)}',
-                if (c.enviado > 0 && c.confirmado > 0) 'enviado ${rd(c.enviado)}',
-                if (c.cubierto > 0) 'cubierto ${rd(c.cubierto)}',
+                if (c.confirmado > 0 && !c.alDia) 'confirmado ${san.dinero(c.confirmado)}',
+                if (c.enviado > 0 && c.confirmado > 0) 'enviado ${san.dinero(c.enviado)}',
+                if (c.cubierto > 0) 'cubierto ${san.dinero(c.cubierto)}',
                 for (final PagoReal p in l.pagos)
                   if (p.fechaId == c.fechaId && p.de == c.miembroId && p.anotadoPor != null)
                     p.antesDeMisan
@@ -1996,7 +2012,7 @@ class CuotasDeFechaReal extends StatelessWidget {
                             : 'Confirmado por ${l.nombreDeQuienAnoto(p)} (por ${l.nombreDe(p.para)})',
               ].join(' · '),
               fin: Text(
-                rd(c.debe),
+                san.dinero(c.debe),
                 style: t.textTheme.bodyMedium!.copyWith(
                     fontWeight: FontWeight.w600, fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]),
               ),
@@ -2188,7 +2204,7 @@ class _EstadoBotonCubrir extends State<_BotonCubrir> {
       context: context,
       builder: (BuildContext d) => AlertDialog(
         title: Text('¿Cubres la cuota de ${c.nombre}?'),
-        content: Text('Le pagas tú ${rd(c.montoAPagar)} a quien cobra y ${c.nombre} te lo devuelve a ti.'),
+        content: Text('Le pagas tú ${dineroDe(c.sanId, c.montoAPagar)} a quien cobra y ${c.nombre} te lo devuelve a ti.'),
         actions: <Widget>[
           TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => cerrarUnaVez(d, true), child: const Text('Sí, la cubro yo')),
@@ -2282,7 +2298,8 @@ int? cuotaPorFechaReal(San san, Miembro m) {
 }
 
 /// Una cifra del servidor, o «—» si no la da.
-String rdReal(int? v) => v == null ? '—' : rd(v);
+/// Un importe que puede no haber llegado del servidor («—»).
+String dineroOGuion(int? v, {required Moneda moneda}) => v == null ? '—' : moneda.escribe(v);
 
 /// Mi turno en Cobros: lee `lo_que_te_llega` (recibido y por confirmar) y deja pintar a quien lo usa.
 class LineaLoQueTeLlega extends StatefulWidget {
@@ -2341,7 +2358,7 @@ String? lineaTuComisionReal(San san) {
   final bool algunoPorTi = otros.any((Participacion p) => san.recibeViaDe(p.miembro) == PagoVia.organizadora);
   final bool todosPorTi = otros.isNotEmpty && otros.every((Participacion p) => san.recibeViaDe(p.miembro) == PagoVia.organizadora);
   final int porEntrega = san.gananciaDe(san.entrega);
-  final String alEntregar = textoComisionAlEntregar(pct: san.gananciaPct, porEntrega: porEntrega);
+  final String alEntregar = textoComisionAlEntregar(pct: san.gananciaPct, porEntrega: porEntrega, moneda: san.moneda);
   if (todosPorTi) return alEntregar;
   final List<CuotaReal> filas = <CuotaReal>[
     for (final CuotaReal c in sanesReales.libro.cuotas)
@@ -2378,6 +2395,7 @@ String? lineaTuComisionReal(San san) {
     porCobro: montosPorCobro.length == 1 ? montosPorCobro.first : null,
     fechasVencidas: <String>[for (final DateTime d in fechasOrden) fechaSinDia(d)],
     pasoAlguna: pasoAlguna,
+    moneda: san.moneda,
   );
   return algunoPorTi ? '$directo En las entregas que pasan por ti, la descuentas al entregar.' : directo;
 }
@@ -2449,7 +2467,7 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
       fecha: dia,
       san: sanPorId(l.sanDeFecha(p.fechaId) ?? '')?.nombre ?? '',
       estado: p.antesDeMisan ? textoPagadoAntes : (cuando == null ? 'Confirmado' : 'Confirmado el ${fechaSinDia(cuando)}'),
-      monto: rd(p.monto),
+      monto: dineroDe(l.sanDeFecha(p.fechaId), p.monto),
       pie: p.antesDeMisan ? null : BotonVerRecibo(pagoId: p.id),
     );
   }
@@ -2483,7 +2501,7 @@ class _EstadoYaPagados extends State<SeccionYaPagados> {
         titulo: '${grupo.length} cuotas de antes de MiSan',
         san: sanPorId(sanId)?.nombre ?? '',
         estado: textoRangoDeAntes(grupo),
-        monto: rd(grupo.fold(0, (int a, PagoReal x) => a + x.monto)),
+        monto: dineroDe(sanId, grupo.fold(0, (int a, PagoReal x) => a + x.monto)),
         pie: Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(

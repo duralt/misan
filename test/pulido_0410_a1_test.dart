@@ -113,7 +113,7 @@ void main() {
       await escribirCampo(tester, 'Nombre del san', 'San del enlace');
       await seguirPregunta(tester);
       expect(find.text('Así queda tu san'), findsOneWidget);
-      expect(find.textContaining('Cada turno cobra ${rd(12000)}'), findsOneWidget);
+      expect(find.textContaining('Cada turno cobra ${pesos(12000)}'), findsOneWidget);
       await cerrar(tester);
     });
 

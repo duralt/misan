@@ -123,7 +123,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
               p.fecha,
               Fila(
                 inicio: const CuadritoIcono(IconoMiSan.cuota),
-                titulo: 'Pagar ${rd(p.monto)}',
+                titulo: 'Pagar ${p.san.dinero(p.monto)}',
                 subtitulo:
                     '${p.san.nombre} · a ${p.para} · vence ${fechaCorta(p.fecha)}',
                 flecha: true,
@@ -155,7 +155,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           p.fecha,
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuota),
-            titulo: 'Pagar ${rd(p.monto)}',
+            titulo: 'Pagar ${p.san.dinero(p.monto)}',
             subtitulo: '${p.san.nombre} · a ${p.para} · vence ${fechaCorta(p.fecha)}',
             flecha: true,
             alTocar: () => Navigator.of(context).pushNamed('/pagar', arguments: contabilidad),
@@ -174,7 +174,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       fechaDe(oficina.fechaCuota),
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuenta),
-        titulo: 'Te llegan ${rd(tuyo!.neto)}',
+        titulo: 'Te llegan ${oficina.dinero(tuyo!.neto)}',
         subtitulo: sub,
         flecha: true,
         alTocar: () => porConfirmar > 0
@@ -194,7 +194,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         f,
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.comprobante),
-          titulo: s.seRifa ? 'Recoges ${rd(a.total)}' : 'Te llegan ${rd(a.total)}',
+          titulo: s.seRifa ? 'Recoges ${s.dinero(a.total)}' : 'Te llegan ${s.dinero(a.total)}',
           subtitulo: '${s.nombre} · ${fechaCorta(f)}',
           flecha: true,
           alTocar: () => Navigator.of(context).pushNamed('/validar', arguments: s),
@@ -411,8 +411,8 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                     ? ''
                     : (pc == 1 ? ' · 1 pago por confirmar' : ' · $pc pagos por confirmar');
                 final List<String> lineasOficina = <String>[
-                  'Tu turno: ${oficina.tuNumero} · te llegan ${rd(desgloseTuyo(oficina)!.neto)} el ${oficina.tuTurno.fecha}',
-                  'Confirmados ${rd(estado.llegadoOficina)}$sufijoPc',
+                  'Tu turno: ${oficina.tuNumero} · te llegan ${oficina.dinero(desgloseTuyo(oficina)!.neto)} el ${oficina.tuTurno.fecha}',
+                  'Confirmados ${oficina.dinero(estado.llegadoOficina)}$sufijoPc',
                 ];
                 final String quien = familiar.turnoProximo.miembro.corto;
                 final String cuotaFamiliar;
@@ -428,7 +428,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                     break;
                 }
                 final List<String> lineasFamiliar = <String>[
-                  'Tu turno: ${familiar.tuNumero} · te llegan ${rd(desgloseTuyo(familiar)!.neto)} el ${familiar.tuTurno.fecha}',
+                  'Tu turno: ${familiar.tuNumero} · te llegan ${familiar.dinero(desgloseTuyo(familiar)!.neto)} el ${familiar.tuTurno.fecha}',
                   cuotaFamiliar,
                 ];
                 final PagoFamiliar pago = estado.pagoFamiliar;
@@ -518,7 +518,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                         if (sanesTodos.contains(familiar))
                           _actividad(
                               IconoMiSan.cuenta,
-                              '${_turnoAnterior(familiar).miembro.corto} recibió ${rd(familiar.entrega)}',
+                              '${_turnoAnterior(familiar).miembro.corto} recibió ${familiar.dinero(familiar.entrega)}',
                               '${familiar.nombre} · ${_turnoAnterior(familiar).fecha}'),
                       ],
                     ),

@@ -170,8 +170,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       marca: soyYo ? 'Tú' : null,
       subtitulo: proximo
           ? (soyYo && desgloseTuyo(san) != null
-              ? 'te llegan ${rd(desgloseTuyo(san)!.neto)}'
-              : 'recibe ${rd(san.entrega)}')
+              ? 'te llegan ${san.dinero(desgloseTuyo(san)!.neto)}'
+              : 'recibe ${san.dinero(san.entrega)}')
           : null,
       fin: fin,
     );
@@ -285,7 +285,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
         ),
         Grupo(
           hijos: <Widget>[
-            Fila(titulo: 'Cada turno recibe', fin: MontoRD(san.entrega, tam: 17)),
+            Fila(titulo: 'Cada turno recibe', fin: MontoRD(san.entrega, moneda: san.moneda, tam: 17)),
             _filaAlDia(san, atrasados),
           ],
         ),
@@ -296,7 +296,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'De ahí, quien cobra no paga su propia cuota: le llegan ${rd(desgloseTuyo(san)!.neto)}.',
+                  'De ahí, quien cobra no paga su propia cuota: le llegan ${san.dinero(desgloseTuyo(san)!.neto)}.',
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall!
@@ -538,8 +538,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       lista = _vacio(
         'Nadie debe la cuota del ${san.fechaCuota}.',
         yoRecibo && desgloseTuyo(san) != null
-            ? 'Te llegan ${rd(desgloseTuyo(san)!.neto)} el ${san.turnoProximo.fecha} (tu turno de ${rd(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la ganancia de quien organiza' : ''}).'
-            : '${san.turnoProximo.miembro.corto} recibe ${rd(san.entrega)} el ${san.turnoProximo.fecha}.',
+            ? 'Te llegan ${san.dinero(desgloseTuyo(san)!.neto)} el ${san.turnoProximo.fecha} (tu turno de ${san.dinero(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la ganancia de quien organiza' : ''}).'
+            : '${san.turnoProximo.miembro.corto} recibe ${san.dinero(san.entrega)} el ${san.turnoProximo.fecha}.',
       );
     } else if (visibles.isEmpty && _filtro == 1) {
       lista = _vacio('No hay pagos por confirmar.', 'Cuando alguien envíe su cuota, aparece aquí.');
@@ -589,10 +589,10 @@ class _EstadoPantallaSan extends State<PantallaSan> {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  MontoRD(cobrado, tam: 28),
+                  MontoRD(cobrado, moneda: san.moneda, tam: 28),
                   Flexible(
                     child: Text(
-                      ' confirmados de ${rd(total)}',
+                      ' confirmados de ${san.dinero(total)}',
                       style: t.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant),
                     ),
                   ),

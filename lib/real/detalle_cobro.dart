@@ -1,4 +1,4 @@
-import '../datos.dart' show montoPegado, rd, fechaCorta, fechaSinDia;
+import '../datos.dart' show montoPegado, Moneda, fechaCorta, fechaSinDia;
 import '../servidor/servidor.dart';
 import 'pagos_reales.dart' show textoPagadoAntes;
 import 'sanes_reales.dart' show sanesReales;
@@ -173,7 +173,8 @@ class CuentaDeCobro {
 }
 
 /// Una línea de la cuenta, con el monto pegado a su palabra.
-String textoMontoDetalle(String etiqueta, int monto) => montoPegado('$etiqueta ${rd(monto)}');
+String textoMontoDetalle(String etiqueta, int monto, {required Moneda moneda}) =>
+    montoPegado('$etiqueta ${moneda.escribe(monto)}');
 
 /// `detalle_de_cobro(p_fecha)`: quién ha pagado mi cobro de esa fecha. Nulo si el servidor todavía no tiene la función.
 Future<List<FilaDetalleCobro>?> detalleDeCobroReal(String fechaId, {String? miembroId}) async {
@@ -199,7 +200,11 @@ Future<List<FilaDetalleCobro>?> detalleDeCobroReal(String fechaId, {String? miem
 /// Renglón de estado de mi cobro en Cobros, contando personas (no dinero): «Te han pagado 1 de 3 personas»,
 /// «Ya te pagaron las 3 personas», «Todavía no te ha pagado nadie». Con por confirmar, añade
 /// « · 1 espera que lo confirmes». Nulo si todavía no hay nada que decir (fecha futura sin pagos).
-String? textoPersonasQuePagaron({required DateTime fecha, required DateTime hoy, required List<FilaDetalleCobro> filas}) {
+String? textoPersonasQuePagaron(
+    {required DateTime fecha,
+    required DateTime hoy,
+    required List<FilaDetalleCobro> filas,
+    required Moneda moneda}) {
   final int n = filas.length;
   if (n == 0) return null;
   final int ok = filas.where((FilaDetalleCobro f) => f.estado == EstadoDeAporte.confirmado).length;
@@ -211,9 +216,9 @@ String? textoPersonasQuePagaron({required DateTime fecha, required DateTime hoy,
   final int montoOk = filas.where((FilaDetalleCobro f) => f.estado == EstadoDeAporte.confirmado).fold(0, (int a, FilaDetalleCobro f) => a + f.monto);
   final int montoTotal = filas.fold(0, (int a, FilaDetalleCobro f) => a + f.monto);
   final String base = ok == n
-      ? (n == 1 ? 'Ya te pagó 1 persona: ${rd(montoTotal)}' : 'Ya te pagaron las $n personas: ${rd(montoTotal)}')
+      ? (n == 1 ? 'Ya te pagó 1 persona: ${moneda.escribe(montoTotal)}' : 'Ya te pagaron las $n personas: ${moneda.escribe(montoTotal)}')
       : (ok > 0
-          ? 'Te han pagado $ok de $n ${n == 1 ? 'persona' : 'personas'} · ${rd(montoOk)} de ${rd(montoTotal)}'
+          ? 'Te han pagado $ok de $n ${n == 1 ? 'persona' : 'personas'} · ${moneda.escribe(montoOk)} de ${moneda.escribe(montoTotal)}'
           : '0 de $n ${n == 1 ? 'confirmado' : 'confirmados'}');
   if (por == 0) return base;
   return ok == 0 ? '$base · $por por confirmar' : '$base · ${por == 1 ? '1 espera' : '$por esperan'} que lo confirmes';

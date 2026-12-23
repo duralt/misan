@@ -141,7 +141,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
             const SizedBox(height: 6),
             Text('Te toca $cuando', style: estiloTitulo(30, altura: 1.15, color: k.sobreBanda)),
             const SizedBox(height: 8),
-            Text('$dia cobras ${rd(san.cobroDeUnidades(unidades))} por $por.',
+            Text('$dia cobras ${san.dinero(san.cobroDeUnidades(unidades))} por $por.',
                 style: t.textTheme.bodyLarge!.copyWith(color: k.sobreBandaSuave)),
           ],
         ),
@@ -438,7 +438,7 @@ class _EstadoHojaPedir extends State<_HojaPedir> {
           const SizedBox(height: 12),
           Text(
             'Los dos llevan ${_cuantos(widget.unidades, san.escala)} y cobran '
-            '${rd(san.cobroDeUnidades(widget.unidades))}: las dos fechas siguen cuadradas.',
+            '${san.dinero(san.cobroDeUnidades(widget.unidades))}: las dos fechas siguen cuadradas.',
             style: suave,
           ),
           const SizedBox(height: 8),

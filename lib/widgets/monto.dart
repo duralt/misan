@@ -6,11 +6,12 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../tema.dart';
 
-/// Monto en pesos: «RD$» en 500 al 60 % del tamaño, alineado a la base de la cifra.
+/// Monto de un san: el símbolo de su moneda («RD$», «US$») en 500 al 60 % del tamaño, alineado a la base de la cifra.
 class MontoRD extends StatelessWidget {
-  const MontoRD(this.valor, {super.key, this.tam = 28, this.color, this.peso = FontWeight.w600});
+  const MontoRD(this.valor, {super.key, required this.moneda, this.tam = 28, this.color, this.peso = FontWeight.w600});
 
   final int valor;
+  final Moneda moneda;
   final double tam;
   final Color? color;
   final FontWeight peso;
@@ -30,7 +31,7 @@ class MontoRD extends StatelessWidget {
         ),
         children: <InlineSpan>[
           TextSpan(
-            text: 'RD\$',
+            text: moneda.simbolo,
             style: TextStyle(fontSize: math.max(12.0, tam * 0.6), fontWeight: FontWeight.w500),
           ),
           TextSpan(text: miles(valor)),

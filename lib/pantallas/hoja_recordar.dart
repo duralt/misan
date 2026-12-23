@@ -91,7 +91,7 @@ class _HojaRecordar extends StatelessWidget {
               const SizedBox(height: 12),
               BurbujaMensaje(
                 texto:
-                    'Hola, ${ejemplo.miembro.nombre.split(' ').first}. Te recordamos la cuota del ${san.nombre} (${rd(san.cuota)}) del ${san.fechaCuota}. Este turno recibe $quienRecibe. — MiSan',
+                    'Hola, ${ejemplo.miembro.nombre.split(' ').first}. Te recordamos la cuota del ${san.nombre} (${san.dinero(san.cuota)}) del ${san.fechaCuota}. Este turno recibe $quienRecibe. — MiSan',
               ),
               const SizedBox(height: 8),
               Text(

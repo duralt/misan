@@ -352,7 +352,7 @@ void main() {
       final Armado a = cincoDeUno();
       expect(a.cuadra, isTrue);
       expect(a.razones, isEmpty);
-      expect(a.lineaLleganDe('p3'), 'Le llegan RD\$8,000 (menos su cuota de esa fecha).');
+      expect(a.lineaLleganDe('p3', moneda: Moneda.dop), 'Le llegan RD\$8,000 (menos su cuota de esa fecha).');
       for (int i = 0; i < 5; i++) {
         expect(a.puestosEn(i).length, 1);
       }

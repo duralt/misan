@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../datos.dart' show Moneda;
 import '../tema.dart';
 import 'iconos.dart';
 import 'monto.dart';
@@ -37,12 +38,14 @@ class TarjetaComprobante extends StatelessWidget {
   const TarjetaComprobante({
     super.key,
     required this.monto,
+    required this.moneda,
     required this.cuentaDestino,
     required this.referencia,
     required this.cuando,
   });
 
   final int monto;
+  final Moneda moneda;
   final String cuentaDestino;
   final String referencia;
   final String cuando;
@@ -88,7 +91,7 @@ class TarjetaComprobante extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
-              MontoRD(monto, tam: 28),
+              MontoRD(monto, moneda: moneda, tam: 28),
               Text('.00', style: t.textTheme.titleLarge!.copyWith(fontFamily: familiaLetra)),
             ],
           ),
@@ -108,6 +111,7 @@ class TarjetaComprobante extends StatelessWidget {
 Future<void> mostrarCaptura(
   BuildContext context, {
   required int monto,
+  required Moneda moneda,
   required String cuentaDestino,
   required String referencia,
   required String cuando,
@@ -121,7 +125,7 @@ Future<void> mostrarCaptura(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           TarjetaComprobante(
-              monto: monto, cuentaDestino: cuentaDestino, referencia: referencia, cuando: cuando),
+              monto: monto, moneda: moneda, cuentaDestino: cuentaDestino, referencia: referencia, cuando: cuando),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(

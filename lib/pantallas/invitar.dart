@@ -459,7 +459,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               san.porNumeros
-                  ? '${san.nombre} · ${rd(san.cuota)} el número · ${san.participantes} fechas · cupo de ${cantidadSola(san.cupo, san.escala)} números'
+                  ? '${san.nombre} · ${san.dinero(san.cuota)} el número · ${san.participantes} fechas · cupo de ${cantidadSola(san.cupo, san.escala)} números'
                   : '${san.nombre} · ${san.cuotaTexto} · ${san.participantes} participantes',
               style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
@@ -882,7 +882,7 @@ class _EstadoHojaSorteoSan extends State<_HojaSorteoSan> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '${san.nombre}: te tocó el número $n. Cobras el ${_fecha(n - 1)}: te llegan ${rd(san.netoDeU(1))} (tu turno de ${rd(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la comisión de quien organiza' : ''}).',
+                  '${san.nombre}: te tocó el número $n. Cobras el ${_fecha(n - 1)}: te llegan ${san.dinero(san.netoDeU(1))} (tu turno de ${san.dinero(san.entrega)} menos tu cuota${san.gananciaPct > 0 ? ' y la comisión de quien organiza' : ''}).',
                   style: t.textTheme.bodyMedium,
                 ),
               ),

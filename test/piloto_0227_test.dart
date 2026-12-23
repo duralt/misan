@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/moneda.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/detalle_cobro.dart';
 import 'package:misan/real/pagos_reales.dart';
@@ -55,18 +56,18 @@ void main() {
   test('«Tu comisión» con 0, parte y todo entregado', () {
     expect(
         textoTuComision(
-            total: 3000, entregado: 0, vencido: 1500, porCobro: 750, fechasVencidas: <String>['26 nov', '3 dic']),
+            total: 3000, entregado: 0, vencido: 1500, porCobro: 750, fechasVencidas: <String>['26 nov', '3 dic'], moneda: Moneda.dop),
         'Tu comisión: RD\$3,000 en el san (RD\$750 por cobro). Todavía no te han mandado nada. '
         'Ya vencieron RD\$1,500 (cobros del 26 nov y 3 dic). Faltan RD\$1,500 por venir.');
-    expect(textoTuComision(total: 900, entregado: 300, vencido: 300, porCobro: 300, fechasVencidas: <String>['6 dic']),
+    expect(textoTuComision(total: 900, entregado: 300, vencido: 300, porCobro: 300, fechasVencidas: <String>['6 dic'], moneda: Moneda.dop),
         'Tu comisión: RD\$900 en el san (RD\$300 por cobro). Te han mandado RD\$300. '
         'Ya vencieron RD\$300 (cobro del 6 dic). Faltan RD\$600 por venir.');
-    expect(textoTuComision(total: 900, entregado: 0, vencido: 0),
+    expect(textoTuComision(total: 900, entregado: 0, vencido: 0, moneda: Moneda.dop),
         'Tu comisión: RD\$900 en el san. Todavía no te han mandado nada. Todavía no vence ningún cobro. Faltan RD\$900 por venir.');
     // F7 (0.41.0): si ya pasó alguna fecha sin comisión, no dice «Todavía no vence ningún cobro»; nunca «RD\$0».
-    expect(textoTuComision(total: 900, entregado: 0, vencido: 0, pasoAlguna: true), isNot(contains('RD\$0')));
-    expect(textoComisionAlEntregar(pct: 5, porEntrega: 300), 'Tu comisión: 5 % de cada entrega (RD\$300). La descuentas al entregar.');
-    expect(textoTuComision(total: 900, entregado: 900, vencido: 900, fechasVencidas: <String>['1 ene', '2 feb', '3 mar']),
+    expect(textoTuComision(total: 900, entregado: 0, vencido: 0, pasoAlguna: true, moneda: Moneda.dop), isNot(contains('RD\$0')));
+    expect(textoComisionAlEntregar(pct: 5, porEntrega: 300, moneda: Moneda.dop), 'Tu comisión: 5 % de cada entrega (RD\$300). La descuentas al entregar.');
+    expect(textoTuComision(total: 900, entregado: 900, vencido: 900, fechasVencidas: <String>['1 ene', '2 feb', '3 mar'], moneda: Moneda.dop),
         'Tu comisión: RD\$900 en el san. Te han mandado RD\$900. Ya vencieron RD\$900 (cobros del 1 ene, 2 feb y 3 mar).');
   });
 

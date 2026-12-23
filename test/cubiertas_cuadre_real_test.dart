@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/archivos/archivos.dart' show ArchivoElegido, elegirComprobante;
 import 'package:misan/main.dart';
+import 'package:misan/moneda.dart';
 import 'package:misan/pantallas/real/cuadre_real.dart';
 import 'package:misan/real/pagos_reales.dart';
 import 'package:misan/real/sanes_reales.dart';
@@ -250,7 +251,7 @@ void main() {
     final List<FilaCuadreReal> filas = <FilaCuadreReal>[
       for (final Map<String, Object?> f in cuadre) FilaCuadreReal.deFila(f),
     ];
-    final List<List<String>> x = filasDelCuadreReal(filas);
+    final List<List<String>> x = filasDelCuadreReal(filas, moneda: Moneda.dop);
     expect(x.first, <String>['Persona', 'Pagado', 'Cobrado', 'Debía pagar', 'Debía cobrar', 'Debe', 'Se le debe']);
     expect(x[1].first, 'Berta Luna');
     expect(x[1].last, '\u00011500');

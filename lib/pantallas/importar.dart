@@ -395,8 +395,8 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
     final String personas = '${_filas.length} ${_filas.length == 1 ? 'persona' : 'personas'}';
     final String resumen = _inferido != null && _hayFechas
         ? '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'}. '
-            'Cada número paga ${rd(valor)} por fecha y cobra ${rd(valor * k)}.'
-        : '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'} · ${rd(valor)} el número';
+            'Cada número paga ${pesos(valor)} por fecha y cobra ${pesos(valor * k)}.'
+        : '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'} · ${pesos(valor)} el número';
     final int conFecha = _filas.where((FilaImportada f) => f.fechaTexto.trim().isNotEmpty).length;
     return <Widget>[
       if (modoReal)
@@ -418,7 +418,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
             controller: _valorCtl,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-            decoration: campo('Valor del número (RD\$)'),
+            decoration: campo('Valor del número (${Moneda.dop.simbolo})'),
             onChanged: (String _) => setState(() {}),
           ),
         ),
@@ -630,7 +630,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
                       if (_filas[i].telefono.isNotEmpty) celularBonito(_filas[i].telefono),
                       if (_filas[i].unidades != null)
                         '${cantidadTexto(_filas[i].unidades!, 2)} · '
-                            'cobra ${rd(_filas[i].unidades! * valor * (k < 1 ? 1 : k) ~/ 2)}',
+                            'cobra ${pesos(_filas[i].unidades! * valor * (k < 1 ? 1 : k) ~/ 2)}',
                       if (_filas[i].fechaTexto.isNotEmpty)
                         _filas[i].fecha == null ? _filas[i].fechaTexto : fechaConAnio(_filas[i].fecha!),
                     ].join(' · '),
@@ -866,7 +866,7 @@ String textoFilaRevision({int? unidades, int? paga, String? fecha, String? telef
       : (varios ? 'cobra el $fecha y otra fecha que pone MiSan' : (cobranPorFecha != null ? 'cobra el $fecha' : fecha));
   final String primera = <String>[
     if (unidades != null) cantidadTexto(unidades, 2),
-    if (paga != null) 'paga ${rd(paga)} cada fecha',
+    if (paga != null) 'paga ${pesos(paga)} cada fecha',
     cobra,
   ].join(' · ');
   return telefono == null ? primera : '$primera\n$telefono';

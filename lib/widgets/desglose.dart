@@ -60,13 +60,13 @@ class DesgloseCobroTarjeta extends StatelessWidget {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: ExcludeSemantics(child: fila('Te llegan', rd(d.neto), fuerte: true)),
+                    child: ExcludeSemantics(child: fila('Te llegan', d.moneda.escribe(d.neto), fuerte: true)),
                   ),
                   const BotonAyuda(Ayudas.teLlegan),
                 ],
               ),
             ),
-            for (final String l in textosDeDondeSale(neto: d.neto, ganancia: d.ganancia))
+            for (final String l in textosDeDondeSale(neto: d.neto, ganancia: d.ganancia, moneda: d.moneda))
               ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(top: 4), child: Text(l, style: base))),
             ExcludeSemantics(
               child: Padding(

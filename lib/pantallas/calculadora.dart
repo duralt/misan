@@ -10,6 +10,7 @@ import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/registro.dart' show ErrorConIcono;
 import '../widgets/seleccion.dart';
+import '../widgets/selector_moneda.dart';
 
 /// Calculadora del san: se prueban los números antes de crear uno. No llama al servidor ni guarda nada.
 class PantallaCalculadora extends StatefulWidget {
@@ -28,6 +29,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
   Frecuencia _frecuencia = Frecuencia.mensual;
   late DateTime _primero;
   int _comision = 0;
+  Moneda _moneda = Moneda.dop;
   bool _todas = false;
   bool _yendo = false;
 
@@ -71,10 +73,10 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
   Widget _dato(ThemeData t, String rotulo, String valor, [String? nota]) {
     // Los montos van como renglones (rótulo a la izquierda, cifra a la derecha en Plex tabular), no como cifra
     // grande con etiqueta; lo que no es dinero («10 fechas: del …») queda en dos líneas.
-    final bool dinero = valor.startsWith('RD\$');
+    final bool esDinero = Moneda.values.any((Moneda m) => valor.startsWith(m.simbolo));
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: dinero
+      child: esDinero
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -115,7 +117,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
         children: <Widget>[
           Expanded(child: Text(rotulo, style: base)),
           Text(
-            resta ? '− ${rd(monto)}' : rd(monto),
+            resta ? '− ${_moneda.escribe(monto)}' : _moneda.escribe(monto),
             style: base.copyWith(
               fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -141,7 +143,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             'Quien organiza no cobra comisión en su propio turno: '
-            '${rd(r.comisionPorFecha)} × ${r.san.participantes - 1} = ${rd(r.comisionTotal)}.',
+            '${_moneda.escribe(r.comisionPorFecha)} × ${r.san.participantes - 1} = ${_moneda.escribe(r.comisionTotal)}.',
             style: t.textTheme.bodyMedium!.copyWith(color: context.col.tintaSuave),
           ),
         ),
@@ -154,9 +156,9 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
     final List<DateTime> fechas = r.fechas;
     final List<DateTime> vistas = _todas || fechas.length <= 6 ? fechas : fechas.take(6).toList();
     return <Widget>[
-      _dato(t, 'En cada fecha se recoge', rd(r.seRecoge)),
+      _dato(t, 'En cada fecha se recoge', _moneda.escribe(r.seRecoge)),
       ..._cuentasAlCobrar(t, r),
-      _dato(t, 'Cada persona aporta en total', rd(r.aporteTotal), '${d.numeros} cuotas de ${rd(d.cuota)}'),
+      _dato(t, 'Cada persona aporta en total', _moneda.escribe(r.aporteTotal), '${d.numeros} cuotas de ${_moneda.escribe(d.cuota)}'),
       _dato(t, 'Dura',
           '${fechas.length} fechas: del ${fechaConAnio(fechas.first)} al ${fechaConAnio(fechas.last)}'),
       Semantics(header: true, child: Text('Calendario de cobros', style: t.textTheme.titleMedium)),
@@ -177,11 +179,11 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
-    final String? error = errorDeCalculadora(_n, _c);
+    final String? error = errorDeCalculadora(_n, _c, moneda: _moneda);
     final DatosCalculadora? datos = error != null
         ? null
         : DatosCalculadora(
-            numeros: _n!, cuota: _c!, frecuencia: _frecuencia, primerCobro: _primero, comision: _comision);
+            numeros: _n!, cuota: _c!, frecuencia: _frecuencia, primerCobro: _primero, comision: _comision, moneda: _moneda);
     return Scaffold(
       appBar: AppBar(title: const Text('Calculadora de san'), leading: const BotonVolver('/inicio')),
       body: ListView(
@@ -197,11 +199,13 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
             onChanged: (String _) => setState(() => _todas = false),
           ),
           const SizedBox(height: 12),
+          SelectorMoneda(moneda: _moneda, alCambiar: (Moneda m) => setState(() => _moneda = m)),
+          const SizedBox(height: 12),
           TextField(
             controller: _cuota,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-            decoration: campo('Cuota por número en RD\$'),
+            decoration: campo('Cuota por número en ${_moneda.simbolo}'),
             onChanged: (String _) => setState(() {}),
           ),
           const SizedBox(height: 16),

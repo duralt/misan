@@ -42,9 +42,9 @@ class _HojaReglas extends StatelessWidget {
     final bool quincenal = san.frecuencia == 'quincenal';
     final List<String> reglas = <String>[
       quincenal
-          ? 'Cada quincena, el 15 y el 30, cada miembro aporta ${rd(san.cuota)}.'
-          : 'Cada sábado, cada miembro aporta ${rd(san.cuota)}.',
-      'En cada fecha, el turno que toca recibe ${rd(san.entrega)}.',
+          ? 'Cada quincena, el 15 y el 30, cada miembro aporta ${san.dinero(san.cuota)}.'
+          : 'Cada sábado, cada miembro aporta ${san.dinero(san.cuota)}.',
+      'En cada fecha, el turno que toca recibe ${san.dinero(san.entrega)}.',
       san.seRifa
           ? 'El orden no se decide al empezar: en cada entrega se rifa entre los que faltan por cobrar.'
           : 'El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si quien administra lo aprueba.',

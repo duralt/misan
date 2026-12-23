@@ -98,8 +98,8 @@ void main() {
     });
 
     test('F7 y F72', () {
-      expect(textoComisionAlEntregar(pct: 5, porEntrega: 300), 'Tu comisión: 5 % de cada entrega (RD\$300). La descuentas al entregar.');
-      expect(textoTuComision(total: 600, entregado: 0, vencido: 0, pasoAlguna: true),
+      expect(textoComisionAlEntregar(pct: 5, porEntrega: 300, moneda: Moneda.dop), 'Tu comisión: 5 % de cada entrega (RD\$300). La descuentas al entregar.');
+      expect(textoTuComision(total: 600, entregado: 0, vencido: 0, pasoAlguna: true, moneda: Moneda.dop),
           'Tu comisión: RD\$600 en el san. Todavía no te han mandado nada. Faltan RD\$600 por venir.');
       expect(textoPagarLaDe(DateTime(2026, 12, 24)), 'Pagar la del 24 dic');
       expect(seccionesDelSan, <String>['Cobros', 'Ahora', 'Miembros']);

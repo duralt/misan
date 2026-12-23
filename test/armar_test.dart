@@ -6,7 +6,7 @@ import 'package:misan/excel.dart' show miembroImportado;
 void main() {
   group('cuentasPorNumeros', () {
     test('1,000 por número y 100,000 por fecha en 10 fechas: 100 números, 10 por fecha', () {
-      final CuentasPorNumeros c = cuentasPorNumeros(1000, 100000, 10);
+      final CuentasPorNumeros c = cuentasPorNumeros(1000, 100000, 10, moneda: Moneda.dop);
       expect(c.cuadra, isTrue);
       expect(c.numeros, 100);
       expect(c.porFecha, 10);
@@ -16,26 +16,26 @@ void main() {
     });
 
     test('un reparto que no da números enteros lo dice', () {
-      final CuentasPorNumeros c = cuentasPorNumeros(1500, 100000, 10);
+      final CuentasPorNumeros c = cuentasPorNumeros(1500, 100000, 10, moneda: Moneda.dop);
       expect(c.cuadra, isFalse);
       expect(c.error, 'RD\$100,000 no da números enteros de RD\$1,500.');
     });
 
     test('100 números en 7 fechas: propone 5 o 10', () {
-      final CuentasPorNumeros c = cuentasPorNumeros(1000, 100000, 7);
+      final CuentasPorNumeros c = cuentasPorNumeros(1000, 100000, 7, moneda: Moneda.dop);
       expect(c.cuadra, isFalse);
       expect(c.error, '100 números no se reparten parejo en 7 fechas. Prueba con 5 o con 10.');
     });
 
     test('con datos que faltan no hay error ni cuadra', () {
-      final CuentasPorNumeros c = cuentasPorNumeros(0, 100000, 10);
+      final CuentasPorNumeros c = cuentasPorNumeros(0, 100000, 10, moneda: Moneda.dop);
       expect(c.cuadra, isFalse);
       expect(c.error, isNull);
       expect(c.completa, isFalse);
     });
 
     test('una sola fecha y un solo número usan el singular', () {
-      expect(fraseDeCuentas(cuentasPorNumeros(1000, 1000, 1)),
+      expect(fraseDeCuentas(cuentasPorNumeros(1000, 1000, 1, moneda: Moneda.dop)),
           'Son 1 número. Cada número cobra RD\$1,000. En cada fecha cobra 1 número.');
     });
   });

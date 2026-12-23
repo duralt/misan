@@ -104,13 +104,13 @@ class _EstadoInvitacionesDelSan extends State<PantallaInvitacionesDelSan> {
       if (sanesReales.filaDeMiembro(san.id, pa.miembro) != fila) continue;
       if (san.aMedida) {
         // «5 números · RD$5,000 por fecha (10 fechas)».
-        return '${cantidadTexto(pa.numeros, san.escala)} · ${rd(san.cuotaDeUnidades(pa.numeros))} por fecha '
+        return '${cantidadTexto(pa.numeros, san.escala)} · ${san.dinero(san.cuotaDeUnidades(pa.numeros))} por fecha '
             '(${san.fechasCobro.length} fechas)';
       }
       final String frec = san.calendario == null
           ? san.frecuencia
           : frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro);
-      return '${cantidadTexto(pa.numeros, san.escala)} · ${rd(san.cuotaDeUnidades(pa.numeros))} $frec';
+      return '${cantidadTexto(pa.numeros, san.escala)} · ${san.dinero(san.cuotaDeUnidades(pa.numeros))} $frec';
     }
     return null;
   }

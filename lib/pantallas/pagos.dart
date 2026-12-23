@@ -13,11 +13,12 @@ import 'pagar.dart' show ArgumentosAtrasada;
 Widget filaPago({
   required String titulo,
   required int monto,
+  required Moneda moneda,
   String? subtitulo,
   EstadoCuota? estadoCuota,
   VoidCallback? alTocar,
 }) {
-  final Widget cifra = MontoRD(monto, tam: 17);
+  final Widget cifra = MontoRD(monto, moneda: moneda, tam: 17);
   return Fila(
     titulo: titulo,
     subtitulo: subtitulo,
@@ -55,15 +56,15 @@ List<Widget> filasCuotasFamiliar({required bool conSan}) {
     case EstadoPagoYo.enviado:
       primera = filaPago(
           titulo: titulo,
-          monto: proximo.monto,
+          monto: proximo.monto, moneda: proximo.san.moneda,
           subtitulo: 'Enviada, falta que ${proximo.para} confirme');
       break;
     case EstadoPagoYo.confirmado:
-      primera = filaPago(titulo: titulo, monto: proximo.monto, subtitulo: 'Confirmada hoy');
+      primera = filaPago(titulo: titulo, monto: proximo.monto, moneda: proximo.san.moneda, subtitulo: 'Confirmada hoy');
       break;
     default:
       primera = filaPago(
-          titulo: titulo, monto: proximo.monto, estadoCuota: EstadoCuota.pendiente);
+          titulo: titulo, monto: proximo.monto, moneda: proximo.san.moneda, estadoCuota: EstadoCuota.pendiente);
   }
   return <Widget>[
     primera,
@@ -71,7 +72,7 @@ List<Widget> filasCuotasFamiliar({required bool conSan}) {
       if (p.san.id == 'familiar')
         filaPago(
           titulo: '$pre${cuota(p.fecha)}',
-          monto: p.monto,
+          monto: p.monto, moneda: p.san.moneda,
           subtitulo: 'Pagaste el ${p.pagoEl}',
         ),
   ];
@@ -91,8 +92,8 @@ class PantallaPagos extends StatelessWidget {
       final int faltan = estado.faltanPorPagar(r);
       final int n = r.participaciones.length;
       final String detalle = faltan == 0
-          ? '${r.nombre} · ${rd(r.entrega)} de $n · falta rifarla'
-          : '${r.nombre} · ${rd((n - faltan) * r.cuota)} de ${rd(r.entrega)} · faltan $faltan por pagar';
+          ? '${r.nombre} · ${r.dinero(r.entrega)} de $n · falta rifarla'
+          : '${r.nombre} · ${r.dinero((n - faltan) * r.cuota)} de ${r.dinero(r.entrega)} · faltan $faltan por pagar';
       filas.add((
         entrega,
         Fila(
@@ -115,7 +116,7 @@ class PantallaPagos extends StatelessWidget {
         inicio: const CuadritoIcono(IconoMiSan.comprobante),
         titulo: 'Cuota del ${oficina.fechaCuota}',
         subtitulo:
-            '${oficina.nombre} · ${rd(confirmado)} de ${rd(total)}${pc > 0 ? ' · $pc por confirmar' : ''}',
+            '${oficina.nombre} · ${oficina.dinero(confirmado)} de ${oficina.dinero(total)}${pc > 0 ? ' · $pc por confirmar' : ''}',
         flecha: true,
         alTocar: () => Navigator.of(context).pushNamed('/validar'),
       ),
@@ -130,7 +131,7 @@ class PantallaPagos extends StatelessWidget {
       final int suma = recibe.fold(0, (int a, Transferencia x) => a + x.monto);
       final Set<Miembro> personas = <Miembro>{for (final Transferencia x in recibe) x.de};
       // El detalle («se los pasas a …», lo confirmado) vive en la pantalla del mes.
-      final String detalle = '${nu.nombre} · ${rd(suma)} de ${contar(personas.length, 'persona', 'personas')}';
+      final String detalle = '${nu.nombre} · ${nu.dinero(suma)} de ${contar(personas.length, 'persona', 'personas')}';
       filas.add((
         f,
         Fila(
@@ -154,11 +155,11 @@ class PantallaPagos extends StatelessWidget {
       filas.add(v.enviada
           ? filaPago(
               titulo: v.san.nombre,
-              monto: v.monto,
+              monto: v.monto, moneda: v.san.moneda,
               subtitulo: '${v.titulo} · enviada, falta que ${v.para.corto} confirme')
           : filaPago(
               titulo: v.san.nombre,
-              monto: v.monto,
+              monto: v.monto, moneda: v.san.moneda,
               subtitulo: '${v.titulo} · a ${v.para.corto}',
               estadoCuota: EstadoCuota.atrasado,
               alTocar: () =>
@@ -175,17 +176,17 @@ class PantallaPagos extends StatelessWidget {
             case EstadoPagoYo.enviado:
               filas.add(filaPago(
                   titulo: p.san.nombre,
-                  monto: p.monto,
+                  monto: p.monto, moneda: p.san.moneda,
                   subtitulo: '$cuota · enviada, falta que $quien confirme'));
               break;
             case EstadoPagoYo.confirmado:
               filas.add(filaPago(
-                  titulo: p.san.nombre, monto: p.monto, subtitulo: '$cuota · confirmada hoy'));
+                  titulo: p.san.nombre, monto: p.monto, moneda: p.san.moneda, subtitulo: '$cuota · confirmada hoy'));
               break;
             default:
               filas.add(filaPago(
                 titulo: p.san.nombre,
-                monto: p.monto,
+                monto: p.monto, moneda: p.san.moneda,
                 subtitulo: '$cuota · a $quien',
                 estadoCuota: EstadoCuota.pendiente,
                 alTocar: () => Navigator.of(context).pushNamed('/pagar'),
@@ -195,7 +196,7 @@ class PantallaPagos extends StatelessWidget {
         case 'contabilidad':
           filas.add(filaPago(
             titulo: p.san.nombre,
-            monto: p.monto,
+            monto: p.monto, moneda: p.san.moneda,
             subtitulo: '$cuota · a ${p.para}',
             estadoCuota: EstadoCuota.pendiente,
             alTocar: () =>
@@ -205,7 +206,7 @@ class PantallaPagos extends StatelessWidget {
         default:
           filas.add(filaPago(
             titulo: p.san.nombre,
-            monto: p.monto,
+            monto: p.monto, moneda: p.san.moneda,
             subtitulo: p.estado == EstadoPagoYo.propiaLaRecoges
                 ? 'Tu propia cuota · la recoges tú'
                 : 'Tu propia cuota · cuenta como pagada',
@@ -221,7 +222,7 @@ class PantallaPagos extends StatelessWidget {
       for (final PagoDeYokasta p in estado.pagosHechosDeYokasta())
         filaPago(
           titulo: p.san.nombre,
-          monto: p.monto,
+          monto: p.monto, moneda: p.san.moneda,
           subtitulo: p.san.id == 'contabilidad'
               ? 'Cuota del ${fechaSinDia(p.fecha)} · a ${p.para} · pagaste el ${p.pagoEl}'
               : 'Cuota del ${fechaSinDia(p.fecha)} · pagaste el ${p.pagoEl}',

@@ -177,8 +177,8 @@ void main() {
         gananciaPct: 5,
         organizaId: 'p1',
       );
-      expect(a.lineaLleganDe('p1'), 'Le llegan RD\$2,000 (menos su cuota de esa fecha).');
-      expect(a.lineaLleganDe('p2'), 'Le llegan RD\$1,800 (menos su cuota y la comisión de esa fecha).');
+      expect(a.lineaLleganDe('p1', moneda: Moneda.dop), 'Le llegan RD\$2,000 (menos su cuota de esa fecha).');
+      expect(a.lineaLleganDe('p2', moneda: Moneda.dop), 'Le llegan RD\$1,800 (menos su cuota y la comisión de esa fecha).');
       const ContextoDivision c = ContextoDivision(
         clave: 'x',
         sanNombre: 'San',
@@ -242,7 +242,7 @@ void main() {
       expect(find.text('Tu propia cuota no te la pagas a ti.'), findsOneWidget);
       expect(find.textContaining('son la comisión de quien organiza'), findsOneWidget);
       expect(find.text('Te llegan'), findsOneWidget);
-      expect(find.text(rd(2800)), findsOneWidget);
+      expect(find.text(pesos(2800)), findsOneWidget);
       expect(find.text('Quien cobra le pasa la comisión a quien organiza.'), findsOneWidget);
       final DesgloseCobro sin = desgloseDeCobro(turnos(pct: 0), Gente.ana, 0)!;
       await tester.pumpWidget(MaterialApp(

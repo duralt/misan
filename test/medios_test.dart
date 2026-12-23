@@ -36,23 +36,23 @@ void main() {
 
   group('las cuentas con medio número', () {
     test('1,000 por número: medio número paga RD\$500 por fecha y cobra RD\$5,000', () {
-      final CuentasPorNumeros c = cuentasPorNumeros(1000, 100000, 10, medios: true);
+      final CuentasPorNumeros c = cuentasPorNumeros(1000, 100000, 10, medios: true, moneda: Moneda.dop);
       expect(c.cuadra, isTrue);
       expect(c.numeros, 100);
       expect(c.porFecha, 10);
       expect(fraseDeCuentas(c),
           'Son 100 números. Cada número cobra RD\$10,000. En cada fecha cobran 10 números. Medio número paga RD\$500 por fecha y cobra RD\$5,000.');
       // Sin medio número la frase es la de siempre.
-      expect(fraseDeCuentas(cuentasPorNumeros(1000, 100000, 10)),
+      expect(fraseDeCuentas(cuentasPorNumeros(1000, 100000, 10, moneda: Moneda.dop)),
           'Son 100 números. Cada número cobra RD\$10,000. En cada fecha cobran 10 números.');
     });
 
     test('lo que paga cada número tiene que ser par', () {
-      final CuentasPorNumeros c = cuentasPorNumeros(1001, 100100, 10, medios: true);
+      final CuentasPorNumeros c = cuentasPorNumeros(1001, 100100, 10, medios: true, moneda: Moneda.dop);
       expect(c.cuadra, isFalse);
       expect(c.error, 'Con medio número, lo que paga cada número tiene que ser par.');
-      expect(cuentasPorNumeros(1001, 100100, 10).cuadra, isTrue);
-      expect(cuentasPorNumeros(500, 50000, 10, medios: true).cuadra, isTrue);
+      expect(cuentasPorNumeros(1001, 100100, 10, moneda: Moneda.dop).cuadra, isTrue);
+      expect(cuentasPorNumeros(500, 50000, 10, medios: true, moneda: Moneda.dop).cuadra, isTrue);
     });
 
     test('muchas mitades suman exacto: cada medio número vale la mitad de un número', () {

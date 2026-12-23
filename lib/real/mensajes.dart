@@ -28,6 +28,7 @@ String mensajeEnlaceGeneral({
   int escala = 1,
   bool eligen = false,
   int? personas,
+  required Moneda moneda,
 }) {
   final String detalle;
   if (porNumeros) {
@@ -41,11 +42,11 @@ String mensajeEnlaceGeneral({
         llevar = topeUnidades <= 1 ? ', un número por persona' : ', y puedes llevar hasta $topeUnidades números';
       }
     }
-    detalle = 'Es de ${rd(cuota)} por número, $cada$llevar. ${cobra == null ? '' : 'Cada número cobra ${rd(cobra)} una vez. '}';
+    detalle = 'Es de ${moneda.escribe(cuota)} por número, $cada$llevar. ${cobra == null ? '' : 'Cada número cobra ${moneda.escribe(cobra)} una vez. '}';
   } else {
     detalle = personas == null
-        ? 'Es de ${rd(cuota)} $cada. '
-        : 'Es de ${rd(cuota)} $cada entre $personas personas: cada quien cobra ${rd(cuota * personas)} una vez. ';
+        ? 'Es de ${moneda.escribe(cuota)} $cada. '
+        : 'Es de ${moneda.escribe(cuota)} $cada entre $personas personas: cada quien cobra ${moneda.escribe(cuota * personas)} una vez. ';
   }
   return '$organiza te invita a su san “$san” en MiSan. ${detalle}Entra aquí para ver los detalles y aceptar: $enlace';
 }
@@ -64,6 +65,7 @@ String mensajeInvitacionPersonal({
   DateTime? fechaCobro,
   bool porSorteo = false,
   required String enlace,
+  required Moneda moneda,
 
   /// 0.33.0: todas sus fechas, si cobra en más de una («Cobras el 17 dic y el 17 mar.»).
   List<DateTime> fechasCobro = const <DateTime>[],
@@ -80,10 +82,10 @@ String mensajeInvitacionPersonal({
     final String dias = <String>[for (final DateTime d in fechasSuyas) 'el ${fechaLarga(d).toLowerCase()}']
         .reduce((String a, String b) => '$a y $b');
     final String cobras = fechasSuyas.length > 1
-        ? 'Cobras ${fechasSuyas.length} veces, ${rd(cobroPorTurno)} cada vez: $dias.'
-        : 'Cobras ${rd(cobroPorTurno)} $dias.';
+        ? 'Cobras ${fechasSuyas.length} veces, ${moneda.escribe(cobroPorTurno)} cada vez: $dias.'
+        : 'Cobras ${moneda.escribe(cobroPorTurno)} $dias.';
     return '${sinNombre0 ? 'Hola' : 'Hola $nombre'}, $organiza te invita a su san “$san” en MiSan: '
-        'llevas ${cantidadTexto(unidades, escala)} y pagas ${rd(pagas)} $cadaTexto. $cobras '
+        'llevas ${cantidadTexto(unidades, escala)} y pagas ${moneda.escribe(pagas)} $cadaTexto. $cobras '
         'Entra aquí para ver los detalles y aceptar o no: $enlace';
   }
   final String turno = fechasCobro.length > 1
@@ -95,7 +97,7 @@ String mensajeInvitacionPersonal({
   // Sin nombre, o con «Invitación 2» (lo que pone el servidor), no se saluda por nombre.
   final bool sinNombre = nombre.trim().isEmpty || RegExp(r'^Invitación \d+$').hasMatch(nombre.trim());
   return '${sinNombre ? 'Hola' : 'Hola $nombre'}, $organiza te invita a su san “$san” en MiSan: '
-      '${cantidadTexto(unidades, escala)}, ${rd(total)} $frecuencia. '
+      '${cantidadTexto(unidades, escala)}, ${moneda.escribe(total)} $frecuencia. '
       '${turno}Entra aquí para ver los detalles y aceptar o no: $enlace';
 }
 
@@ -125,10 +127,11 @@ String mensajeDivision({
   int? llegaB,
   DateTime? fechaCobro,
   required String enlace,
+  required Moneda moneda,
 }) =>
     '$de quiere dividir su número del san “$san” contigo en MiSan: tú llevarías $parte'
-    '${cuotaB == null ? '' : ', pagarías ${rd(cuotaB)} cada fecha'}'
-    '${cuotaB == null || llegaB == null ? '' : ' y recibirías ${rd(llegaB)}${fechaCobro == null ? '' : ' el ${fechaLarga(fechaCobro).toLowerCase()}'}'}. '
+    '${cuotaB == null ? '' : ', pagarías ${moneda.escribe(cuotaB)} cada fecha'}'
+    '${cuotaB == null || llegaB == null ? '' : ' y recibirías ${moneda.escribe(llegaB)}${fechaCobro == null ? '' : ' el ${fechaLarga(fechaCobro).toLowerCase()}'}'}. '
     'Entra aquí para aceptar o decir que no: $enlace';
 
 /// A4. El recordatorio de pago por WhatsApp a alguien con la app. Con [cuotas] de 2 en adelante junta
@@ -141,11 +144,12 @@ String mensajeRecordatorioDePago({
   int cuotas = 1,
   int? total,
   required String enlace,
+  required Moneda moneda,
 }) =>
     cuotas > 1
-        ? 'Hola $nombre, te recuerdo tus $cuotas cuotas del san “$san”: ${rd(total ?? monto)}. '
+        ? 'Hola $nombre, te recuerdo tus $cuotas cuotas del san “$san”: ${moneda.escribe(total ?? monto)}. '
             'Puedes pagarlas aquí: $enlace'
-        : 'Hola $nombre, te recuerdo tu cuota de ${rd(monto)} del san “$san” ($fecha). '
+        : 'Hola $nombre, te recuerdo tu cuota de ${moneda.escribe(monto)} del san “$san” ($fecha). '
             'Puedes pagarla aquí: $enlace';
 
 /// A5. «Avisarle por WhatsApp» de la forma de cobro: el aviso de siempre y el enlace a sus sanes.
@@ -187,6 +191,7 @@ String mensajeEnlaceDelSan(San san, String enlace) {
     eligen: san.asignaNumeros == AsignaNumeros.cadaQuien || san.quienOrganiza != null,
     personas: san.porNumeros || san.numeros <= 0 ? null : san.numeros ~/ san.escala,
     enlace: enlace,
+    moneda: san.moneda,
   );
 }
 
@@ -245,6 +250,7 @@ String mensajeInvitacionDeLaPersona(San san, Miembro? m, {required String nombre
       cadaTexto: _cadaDe(san),
       porSorteo: san.orden == OrdenSan.sorteo,
       enlace: enlace,
+      moneda: san.moneda,
     );
 
 /// A3 con los datos de la división [d].
@@ -256,11 +262,17 @@ String mensajeDivisionDe(DivisionReal d, String enlace) => mensajeDivision(
       llegaB: d.llegaB,
       fechaCobro: d.fechaCobro,
       enlace: enlace,
+      moneda: d.moneda,
     );
 
 /// Recordarle una cuota a quien no tiene la app (sin enlace: no puede entrar).
-String mensajeDeRecordatorio({required String nombre, required int monto, required String san, required String dia}) =>
-    'Hola, $nombre. Te recuerdo tu cuota de ${rd(monto)} del san $san (fecha $dia).';
+String mensajeDeRecordatorio(
+        {required String nombre,
+        required int monto,
+        required String san,
+        required String dia,
+        required Moneda moneda}) =>
+    'Hola, $nombre. Te recuerdo tu cuota de ${moneda.escribe(monto)} del san $san (fecha $dia).';
 
 /// A2 para alguien con enlace que se agregó en Armar: con los números y el turno tal como están en [a].
 String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required String enlace}) {
@@ -292,6 +304,7 @@ String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required S
     cadaTexto: _cadaDe(san),
     porSorteo: san.orden == OrdenSan.sorteo,
     enlace: enlace,
+    moneda: san.moneda,
   );
 }
 

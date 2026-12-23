@@ -177,14 +177,14 @@ void main() {
         frecuencia: 'mensual',
         fechaCobro: DateTime(2027, 1, 17),
         fechasCobro: <DateTime>[DateTime(2027, 1, 17), DateTime(2027, 4, 17)],
-        enlace: 'https://ejemplo.invalid/u/x',
+        enlace: 'https://ejemplo.invalid/u/x', moneda: Moneda.dop
       );
       expect(msj, contains('2 números, RD\$2,000 mensual.'));
       expect(msj, contains('Cobras el 17 ene y el 17 abr.'));
       final Armado a = elDeAlexis().acomodar(semilla: 'K7M2-QX9P').armado;
       // 7,000 de cobro menos su cuota de 2,000 en cada una de sus dos fechas.
-      expect(a.lineaLleganDe('p4'), contains('RD\$5,000'));
-      expect(a.lineaLleganDe('p2'), 'Le llegan RD\$6,000 (menos su cuota de esa fecha).');
+      expect(a.lineaLleganDe('p4', moneda: Moneda.dop), contains('RD\$5,000'));
+      expect(a.lineaLleganDe('p2', moneda: Moneda.dop), 'Le llegan RD\$6,000 (menos su cuota de esa fecha).');
     });
   });
 

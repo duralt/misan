@@ -98,7 +98,7 @@ void main() {
       // Cuotas: sin la cuota propia, 9 cuotas de 2,000.
       await abrir(tester, '/cuotas');
       expect(monto(a.confirmado), findsWidgets);
-      expect(find.text(' confirmados de ${rd(a.total)}'), findsOneWidget);
+      expect(find.text(' confirmados de ${pesos(a.total)}'), findsOneWidget);
       expect(find.text('4 de 9 confirmados · 2 por confirmar · faltan 3 (1 atrasada)'),
           findsOneWidget);
       expect(find.text('Todos 9'), findsOneWidget);
@@ -115,10 +115,10 @@ void main() {
 
       // Inicio y Pagos: el total que te llega y lo que ya está confirmado.
       await abrir(tester, '/inicio');
-      expect(find.text('Te llegan ${rd(a.total)}'), findsOneWidget);
+      expect(find.text('Te llegan ${pesos(a.total)}'), findsOneWidget);
       await cerrar(tester);
       await abrir(tester, '/pagos');
-      expect(find.textContaining('San de la oficina · ${rd(a.confirmado)} de ${rd(a.total)}'),
+      expect(find.textContaining('San de la oficina · ${pesos(a.confirmado)} de ${pesos(a.total)}'),
           findsOneWidget);
       await cerrar(tester);
     });

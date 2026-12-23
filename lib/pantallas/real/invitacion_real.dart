@@ -9,6 +9,7 @@ import '../../real/sanes_reales.dart' show frecuenciaDe, personaCargada, sanesRe
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/selector_moneda.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/caja_eleccion.dart';
 import '../../widgets/cerrar_hoja.dart';
@@ -478,10 +479,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       veces = inv.cupo;
     }
     if (veces <= 0) return null;
-    if (!inv.porNumeros) return (total: inv.cuota * veces, detalle: '$veces × ${rd(inv.cuota)}');
+    if (!inv.porNumeros) return (total: inv.cuota * veces, detalle: '$veces × ${inv.dinero(inv.cuota)}');
     return (
       total: inv.cuota * _unidades ~/ inv.escala * veces,
-      detalle: '${cantidadTexto(_unidades, inv.escala)} × ${rd(inv.cuota * veces)}',
+      detalle: '${cantidadTexto(_unidades, inv.escala)} × ${inv.dinero(inv.cuota * veces)}',
     );
   }
 
@@ -544,9 +545,9 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
   String _cobrasEnTurnos(int total, int turnos, InvitacionReal inv) {
     final int? n = inv.numeros;
     if (n != null && n % turnos == 0 && total % turnos == 0) {
-      return 'Cobras ${rd(total ~/ turnos)} en cada turno (${rd(total)} en total)';
+      return 'Cobras ${inv.dinero(total ~/ turnos)} en cada turno (${inv.dinero(total)} en total)';
     }
-    return 'Cobras ${rd(total)} en total, en $turnos turnos';
+    return 'Cobras ${inv.dinero(total)} en total, en $turnos turnos';
   }
 
   /// «dom 17 ene 2027 y mié 17 mar 2027».
@@ -570,22 +571,22 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     if (cuotas != null && fechasSan > 0) {
       final String numeros = inv.numeros == null
           ? ''
-          : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${rd(inv.cuota)})';
-      final String total = '${rd(paga * cuotas)} en total';
-      if (inv.aMedida) return 'Pagas ${rd(paga)} en $cuotas de las $fechasSan fechas$numeros: $total.';
+          : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${inv.dinero(inv.cuota)})';
+      final String total = '${inv.dinero(paga * cuotas)} en total';
+      if (inv.aMedida) return 'Pagas ${inv.dinero(paga)} en $cuotas de las $fechasSan fechas$numeros: $total.';
       final DateTime? d = inv.primeraFecha;
       if (!inv.dias.isEmpty && d != null) {
         final (String cuando, DateTime primera) p =
             partesPagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
-        return 'Pagas ${rd(paga)} ${p.$1}$numeros, en $cuotas de las $fechasSan fechas: $total.';
+        return 'Pagas ${inv.dinero(paga)} ${p.$1}$numeros, en $cuotas de las $fechasSan fechas: $total.';
       }
     }
     if (inv.aMedida) {
       final String numeros = inv.numeros == null
           ? ''
-          : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${rd(inv.cuota)})';
+          : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${inv.dinero(inv.cuota)})';
       final String? son = _sonFechas(inv);
-      return 'Pagas ${rd(paga)} en cada fecha$numeros.${son == null ? '' : ' $son'}';
+      return 'Pagas ${inv.dinero(paga)} en cada fecha$numeros.${son == null ? '' : ' $son'}';
     }
     final DateTime? d = inv.primeraFecha;
     if (inv.dias.isEmpty || d == null) return null;
@@ -593,8 +594,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         partesPagoDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d);
     final String numeros = inv.numeros == null
         ? ''
-        : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${rd(inv.cuota)})';
-    return 'Pagas ${rd(paga)} ${p.$1}$numeros. Primera cuota: ${fechaCorta(p.$2)} ${p.$2.year}.';
+        : ' (${cantidadTexto(inv.numeros!, inv.escala)} × ${inv.dinero(inv.cuota)})';
+    return 'Pagas ${inv.dinero(paga)} ${p.$1}$numeros. Primera cuota: ${fechaCorta(p.$2)} ${p.$2.year}.';
   }
 
   /// Lo que le llega en un turno de [bruto]: menos su cuota [paga] y la comisión (la misma cuenta del san).
@@ -643,23 +644,23 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         : conCuotas
             ? (neto == null
                 ? '$cuandoNoPagas: se descuenta tu cuota.'
-                : '$cuandoNoPagas: ${inv.gananciaPct > 0 ? 'se descuenta también la comisión y ' : ''}te llegan ${rd(neto)}${turnos > 1 ? ' cada vez' : ''}.')
+                : '$cuandoNoPagas: ${inv.gananciaPct > 0 ? 'se descuenta también la comisión y ' : ''}te llegan ${inv.dinero(neto)}${turnos > 1 ? ' cada vez' : ''}.')
             : neto == null
                 ? '$cuandoNoMandas: se descuenta.'
-                : '$cuandoNoMandas: se descuenta${inv.gananciaPct > 0 ? ' junto con la comisión' : ''} y te llegan ${rd(neto)}${turnos > 1 ? ' cada vez' : ''}.';
+                : '$cuandoNoMandas: se descuenta${inv.gananciaPct > 0 ? ' junto con la comisión' : ''} y te llegan ${inv.dinero(neto)}${turnos > 1 ? ' cada vez' : ''}.';
     final String cobraTitulo = !conFechas
         ? (turnos > 1
             ? _cobrasEnTurnos(total, turnos, inv)
-            : 'Cobras ${rd(total)} una vez ($veces × ${rd(paga)})')
+            : 'Cobras ${inv.dinero(total)} una vez ($veces × ${inv.dinero(paga)})')
         : turnos > 1
             ? (iguales
-                ? 'Cobras $turnos veces, ${rd(porTurno)} cada vez: $frases.'
-                : 'Cobras ${rd(total)} en total, en $turnos turnos: $frases.')
-            : 'Cobras ${rd(total)} el $frases.';
+                ? 'Cobras $turnos veces, ${inv.dinero(porTurno)} cada vez: $frases.'
+                : 'Cobras ${inv.dinero(total)} en total, en $turnos turnos: $frases.')
+            : 'Cobras ${inv.dinero(total)} el $frases.';
     return Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
       Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
-        titulo: lineaPago ?? 'Pagas ${rd(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
+        titulo: lineaPago ?? 'Pagas ${inv.dinero(paga)} cada ${inv.frecuencia == 'semanal' ? _diaSemanaDe(inv) : _cada(inv.frecuencia)}',
         subtitulo: lineaPago == null
             ? _cuando(inv)
             : (conCuotas && primeraCuota != null ? 'Tu primera cuota: ${fechaCorta(primeraCuota)} ${primeraCuota.year}.' : null),
@@ -677,10 +678,26 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           titulo: 'Ver las ${inv.fechas.length} fechas',
           alTocar: () => verFechasAMedida(context, inv.fechas,
               suyas: suyas,
-              monto: iguales ? rd(porTurno) : null,
+              monto: iguales ? inv.dinero(porTurno) : null,
               puso: inv.organiza.isEmpty ? 'quien organiza' : inv.organiza),
         ),
       if (personas != null)
+        Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),
+      if (inv.organiza.isNotEmpty)
+        Fila(inicio: const CuadritoIcono(IconoMiSan.persona), titulo: 'Organiza ${inv.organiza}'),
+    ]);
+  }
+
+  /// El servidor no mandó la moneda (el san ya empezó, igual que la cuota): sin importes, solo quién y cuántos.
+  Widget _grupoSinImportes(InvitacionReal inv) {
+    final int? personas = inv.topePersonas ?? (inv.porNumeros ? null : inv.cupo);
+    return Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
+      if (inv.numeros != null)
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.persona),
+          titulo: 'Tus números: ${cantidadTexto(inv.numeros!, inv.escala)}',
+        ),
+      if (personas != null && personas > 0)
         Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),
       if (inv.organiza.isNotEmpty)
         Fila(inicio: const CuadritoIcono(IconoMiSan.persona), titulo: 'Organiza ${inv.organiza}'),
@@ -718,6 +735,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       ),
       const SizedBox(height: 4),
       Semantics(header: true, child: Text(inv.nombre, style: t.textTheme.headlineSmall)),
+      if (inv.moneda == Moneda.usd && !inv.sinImportes)
+        const Padding(padding: EdgeInsets.only(top: 8), child: PastillaDolares()),
       // La pregunta y «¿Cuántos números quieres llevar?» van ARRIBA, antes de los datos del san: abajo quedaban
       // fuera de la vista y casi nadie bajaba a cambiar la cantidad.
       if (_confirmando && !inv.personal && !_cerrado(inv) && !lleno) ...<Widget>[
@@ -728,14 +747,14 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           child: Text('¿Estás de acuerdo?', style: t.textTheme.titleMedium),
         ),
         const SizedBox(height: 8),
-        if (!inv.porNumeros)
-          Text('Llevas 1 número: ${rd(inv.cuota)} cada ${_cada(inv.frecuencia)}.', style: t.textTheme.bodyLarge),
+        if (!inv.porNumeros && !inv.sinImportes)
+          Text('Llevas 1 número: ${inv.dinero(inv.cuota)} cada ${_cada(inv.frecuencia)}.', style: t.textTheme.bodyLarge),
       ],
-      if (_confirmando && inv.porNumeros && inv.libres > 0 && !_lleno(inv) && !inv.personal && !_cerrado(inv))
+      if (_confirmando && !inv.sinImportes && inv.porNumeros && inv.libres > 0 && !_lleno(inv) && !inv.personal && !_cerrado(inv))
         Grupo(margen: const EdgeInsets.only(top: 8), hijos: <Widget>[
           Fila(
             titulo: '¿Cuántos números quieres llevar?',
-            subtitulo: '${cantidadTexto(_unidades, inv.escala)} · Pagas ${rd(inv.cuota * _unidades ~/ inv.escala)} cada ${_cada(inv.frecuencia)}',
+            subtitulo: '${cantidadTexto(_unidades, inv.escala)} · Pagas ${inv.dinero(inv.cuota * _unidades ~/ inv.escala)} cada ${_cada(inv.frecuencia)}',
             fin: BotonesContador(
               texto: cantidadCorta(_unidades, inv.escala),
               escala: inv.escala,
@@ -757,13 +776,15 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             style: t.textTheme.bodyLarge,
           ),
         )
+      else if (inv.sinImportes)
+        _grupoSinImportes(inv)
       else if (inv.personal)
         _grupoPersonal(inv)
       else
       Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.cuota),
-          titulo: inv.porNumeros ? '${rd(inv.cuota)} el número' : '${rd(inv.cuota)} cada quien',
+          titulo: inv.porNumeros ? '${inv.dinero(inv.cuota)} el número' : '${inv.dinero(inv.cuota)} cada quien',
           subtitulo: _cuando(inv),
         ),
         if (inv.personal && inv.numeros != null)
@@ -775,10 +796,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         if (inv.personal && inv.numeros != null && _pagaPorFecha(inv) != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuota),
-            titulo: 'Pagas ${rd(_pagaPorFecha(inv)!)} por fecha',
+            titulo: 'Pagas ${inv.dinero(_pagaPorFecha(inv)!)} por fecha',
             subtitulo: _recibeTotal(inv) == null
                 ? null
-                : (_turnos(inv) > 1 ? _cobrasEnTurnos(_recibeTotal(inv)!, _turnos(inv), inv) : 'Al cobrar recibes ${rd(_recibeTotal(inv)!)}'),
+                : (_turnos(inv) > 1 ? _cobrasEnTurnos(_recibeTotal(inv)!, _turnos(inv), inv) : 'Al cobrar recibes ${inv.dinero(_recibeTotal(inv)!)}'),
           ),
         if (inv.personal && inv.miFecha != null)
           Fila(
@@ -820,7 +841,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
         if (cobra != null)
           Fila(
             inicio: const CuadritoIcono(IconoMiSan.cuenta),
-            titulo: 'Cobras ${rd(cobra.total)} una vez',
+            titulo: 'Cobras ${inv.dinero(cobra.total)} una vez',
             subtitulo: cobra.detalle,
           ),
         if (!inv.personal)
@@ -879,7 +900,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     final List<FechaParaPedir> fechas = _fechas!.fechas;
     final int llevo = _llevo(inv);
     final String cuantos = cantidadTexto(llevo, inv.escala);
-    final String cobro = rd(inv.cuota * llevo * fechas.length ~/ inv.escala);
+    final String cobro = inv.dinero(inv.cuota * llevo * fechas.length ~/ inv.escala);
     const TextStyle fuerte = TextStyle(fontWeight: FontWeight.w700);
     final bool letraGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final double ancho = MediaQuery.sizeOf(context).width - 32;
@@ -910,8 +931,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
               TextSpan(children: <InlineSpan>[
                 const TextSpan(text: 'Llevas '),
                 TextSpan(text: cuantos, style: fuerte),
-                const TextSpan(text: ' · cobras '),
-                TextSpan(text: cobro, style: fuerte),
+                if (!inv.sinImportes) ...<InlineSpan>[
+                  const TextSpan(text: ' · cobras '),
+                  TextSpan(text: cobro, style: fuerte),
+                ],
               ]),
               style: t.textTheme.bodyMedium,
             ),

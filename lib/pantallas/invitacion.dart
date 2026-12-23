@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/selector_moneda.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/avatar.dart';
@@ -108,7 +109,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Text(
-          'Pagas ${rd(san.cuotaDeU(n))} cada fecha · cobras ${rd(san.cobroDeU(n))} una vez',
+          'Pagas ${san.dinero(san.cuotaDeU(n))} cada fecha · cobras ${san.dinero(san.cobroDeU(n))} una vez',
           style: t.textTheme.bodyLarge,
         ),
       ),
@@ -238,7 +239,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
         Grupo(
           hijos: <Widget>[
             if (san.porNumeros) ...<Widget>[
-              Fila(titulo: 'Cada número vale ${rd(san.cuota)}'),
+              Fila(titulo: 'Cada número vale ${san.dinero(san.cuota)}'),
               Fila(titulo: san.frecuenciaLinea),
               Fila(titulo: '${san.participantes} fechas de cobro'),
               Fila(titulo: 'Hasta ${cantidadSola(san.topeNumeros, san.escala)} números por persona'),
@@ -246,12 +247,12 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
                 titulo:
                     'Cupo de ${cantidadSola(san.cupo, san.escala)} números · quedan ${cantidadSola(san.quedan, san.escala)}',
               ),
-              Fila(titulo: 'Cada número cobra ${rd(san.cobroPorNumero)}'),
+              Fila(titulo: 'Cada número cobra ${san.dinero(san.cobroPorNumero)}'),
             ] else ...<Widget>[
-              Fila(titulo: 'Cuota ${rd(san.cuota)}'),
+              Fila(titulo: 'Cuota ${san.dinero(san.cuota)}'),
               Fila(titulo: san.frecuenciaLinea),
               Fila(titulo: '${san.participantes} participantes, ${san.dentro} ya dentro'),
-              Fila(titulo: 'Cada turno recibe ${rd(san.entrega)}'),
+              Fila(titulo: 'Cada turno recibe ${san.dinero(san.entrega)}'),
               Fila(titulo: san.lineaNeto(1)),
             ],
             Fila(titulo: 'Primer pago ${san.primerPagoTexto}'),
@@ -448,6 +449,8 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
                 style: t.textTheme.titleLarge,
               ),
             ),
+            if (_san.moneda == Moneda.usd)
+              const Padding(padding: EdgeInsets.only(top: 8), child: PastillaDolares()),
           ],
         ),
       ),
@@ -462,7 +465,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         hijos: <Widget>[
           Fila(
               titulo:
-                  '${rd(san.cuota)} por número en cada fecha · cada número cobra ${rd(san.cobroPorNumero)}'),
+                  '${san.dinero(san.cuota)} por número en cada fecha · cada número cobra ${san.dinero(san.cobroPorNumero)}'),
           Fila(
               titulo:
                   '${f.length} fechas: del ${fechaCorta(f.first)} al ${fechaCorta(f.last)}'),
@@ -507,7 +510,7 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
         child: Semantics(
           liveRegion: true,
           child: Text(
-            'Pagas ${rd(san.cuotaDeU(n))} en cada fecha y cobras ${rd(san.cobroDeU(n))}.',
+            'Pagas ${san.dinero(san.cuotaDeU(n))} en cada fecha y cobras ${san.dinero(san.cobroDeU(n))}.',
             style: t.textTheme.bodyLarge,
           ),
         ),

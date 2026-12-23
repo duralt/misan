@@ -42,7 +42,7 @@ List<String> movimientosSinTurno(San san, Miembro m) {
     for (final Rifa r in estado.rifasDe(san)) {
       final int suyos = r.salieron.where((Boleto b) => b.miembro == m).length;
       if (suyos > 0) {
-        lineas.add('Cobró el ${fechaCorta(r.fecha)} · ${rd(suyos * san.cobroPorNumero)}');
+        lineas.add('Cobró el ${fechaCorta(r.fecha)} · ${san.dinero(suyos * san.cobroPorNumero)}');
       }
     }
   } else {
@@ -120,6 +120,7 @@ class PantallaMiembro extends StatelessWidget {
                 onPressed: () => mostrarCaptura(
                   context,
                   monto: san.cuota,
+                  moneda: san.moneda,
                   cuentaDestino: recibe.cuenta.enmascarada,
                   referencia: _referencia(i),
                   cuando: q.confirmadoEn ?? '',

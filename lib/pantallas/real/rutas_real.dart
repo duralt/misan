@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../../datos.dart' show Frecuencia, San, puedeOrganizar;
+import '../../datos.dart' show Frecuencia, Moneda, San, puedeOrganizar;
 import '../../real/sanes_reales.dart';
 import '../../calculadora.dart' show DatosCalculadora, numerosMaximos, numerosMinimos;
 import '../../main.dart' show rutaDeLaDireccion;
@@ -77,7 +77,7 @@ DatosCalculadora? datosDeNuevoEnLaDireccion(String? direccion) {
     final int dia = int.parse(m.group(3)!);
     final DateTime fecha = DateTime(a, mes, dia);
     if (fecha.year != a || fecha.month != mes || fecha.day != dia) return null;
-    return DatosCalculadora(numeros: numeros, cuota: cuota, frecuencia: frecuencia, primerCobro: fecha, comision: 0);
+    return DatosCalculadora(numeros: numeros, cuota: cuota, frecuencia: frecuencia, primerCobro: fecha, comision: 0, moneda: Moneda.dop);
   } catch (_) {
     return null;
   }

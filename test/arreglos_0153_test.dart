@@ -157,11 +157,11 @@ void main() {
       final List<String> textos = <String>[for (final Aviso a in e.bandeja) a.texto];
       expect(
           textos,
-          contains('Le avisamos a ${llego.corto}: su pago de ${rd(sumaDe(pagos, llego))} '
+          contains('Le avisamos a ${llego.corto}: su pago de ${pesos(sumaDe(pagos, llego))} '
               'en «${contabilidad.nombre}» fue confirmado.'));
       expect(
           textos,
-          contains('Le avisamos a ${noLlego.corto}: su pago de ${rd(sumaDe(pagos, noLlego))} '
+          contains('Le avisamos a ${noLlego.corto}: su pago de ${pesos(sumaDe(pagos, noLlego))} '
               'en «${contabilidad.nombre}» no llegó. Puede volver a mandar el comprobante.'));
     });
 
@@ -218,7 +218,7 @@ void main() {
       final int ok = sumaDe(pagos, llego);
       expect(a.confirmado, ok);
       expect(a.faltan, total - ok);
-      expect(a.texto, 'Confirmados ${rd(ok)} · Faltan ${rd(total - ok)}');
+      expect(a.texto, 'Confirmados ${pesos(ok)} · Faltan ${pesos(total - ok)}');
     });
 
     testWidgets('Confirmar pagos muestra «Confirmados … · Faltan …» y se mueve al confirmar',
@@ -253,8 +253,8 @@ void main() {
       await tester.pump();
       final List<PagoRevisable> pagos = ajenos(estado, contabilidad);
       final int total = pagos.fold(0, (int a, PagoRevisable p) => a + p.monto);
-      expect(find.text('Te deben llegar ${rd(total)} en ${pagos.length} pagos.'), findsOneWidget);
-      expect(find.text('Confirmados RD\$0 · Faltan ${rd(total)}'), findsOneWidget);
+      expect(find.text('Te deben llegar ${pesos(total)} en ${pagos.length} pagos.'), findsOneWidget);
+      expect(find.text('Confirmados RD\$0 · Faltan ${pesos(total)}'), findsOneWidget);
       await cerrar(tester);
     });
 

@@ -48,7 +48,7 @@ String textoAvisale(San san, Miembro m) {
   final int? cuota = _cuotaDe(san, m);
   final String cobro = f == null ? 'te toca cobrar cuando salga tu fecha' : 'te toca cobrar el ${fechaSinDia(f)}';
   return '${m.corto}, te anoté en ${san.nombre}: $cobro. '
-      'Tu cuota es ${cuota == null ? '—' : rd(cuota)} cada ${_cada(san)}.';
+      'Tu cuota es ${cuota == null ? '—' : san.dinero(cuota)} cada ${_cada(san)}.';
 }
 
 /// Quién anotó el pago de [m] en la fecha en curso (nombre), o nulo si nadie lo anotó.
@@ -85,7 +85,7 @@ Future<void> anotarQuePago(BuildContext context, San san, Miembro m) async {
   final bool? si = await showDialog<bool>(
     context: context,
     builder: (BuildContext d) => AlertDialog(
-      title: Text('¿${m.corto} ya te pagó ${monto == null ? 'su cuota' : rd(monto)}?'),
+      title: Text('¿${m.corto} ya te pagó ${monto == null ? 'su cuota' : san.dinero(monto)}?'),
       content: const Text('Queda anotado a tu nombre y lo ve todo el san.'),
       actions: <Widget>[
         TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Todavía no')),

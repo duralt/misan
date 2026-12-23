@@ -933,6 +933,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       showDragHandle: true,
       useSafeArea: true,
       builder: (BuildContext hoja) => _HojaPersona(
+        moneda: widget.san.moneda,
         armado: () => _a,
         personaId: puesto.personaId,
         fecha: puesto.fecha,
@@ -997,8 +998,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     final bool repartir = _repartirLibres;
     final String segunda = (cuadra
             ? (a.fechas.length == 1
-                ? 'La fecha reparte ${rd(a.repartePorFecha)}'
-                : 'Las ${a.fechas.length} fechas reparten ${rd(a.repartePorFecha)} cada una')
+                ? 'La fecha reparte ${widget.san.dinero(a.repartePorFecha)}'
+                : 'Las ${a.fechas.length} fechas reparten ${widget.san.dinero(a.repartePorFecha)} cada una')
             : '${a.fechasCompletas} de ${contar(a.fechas.length, 'fecha completa', 'fechas completas')}'
                 '${sin > 0 ? ' · $sin ${sin == 1 ? 'persona sin fecha' : 'personas sin fecha'}' : ''}') +
         (tel > 0 ? ' · ${tel == 1 ? 'falta 1 teléfono' : 'faltan $tel teléfonos'}' : '');
@@ -1266,7 +1267,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
               t,
               p,
               subtitulo: _a.fechasDe(p.personaId).isEmpty && _a.pendientesDe(p.personaId) <= _a.porFecha
-                  ? '${_numerosTexto(p.numeros, _a.escala)} · cobra ${rd(_a.montoDe(p.numeros))}'
+                  ? '${_numerosTexto(p.numeros, _a.escala)} · cobra ${widget.san.dinero(_a.montoDe(p.numeros))}'
                   : '${cantidadCorta(_a.pendientesDe(p.personaId), _a.escala)} sin fecha',
             ),
         ],
@@ -1632,7 +1633,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           p,
           subtitulo: _numerosDePuesto(a, p),
           fin: Text(
-            rd(a.montoDe(p.numeros)),
+            widget.san.dinero(a.montoDe(p.numeros)),
             style: t.textTheme.bodyMedium!.copyWith(
               fontFamily: familiaLetra,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -1741,7 +1742,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
-              '${s.nombre} · ${rd(_a.cuota)} por número · ${contar(_a.fechas.length, 'fecha', 'fechas')} de ${rd(_a.repartePorFecha)}',
+              '${s.nombre} · ${s.dinero(_a.cuota)} por número · ${contar(_a.fechas.length, 'fecha', 'fechas')} de ${s.dinero(_a.repartePorFecha)}',
               style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),
           ),
@@ -2602,6 +2603,7 @@ class _EstadoHojaAgregar extends State<_HojaAgregar> {
 
 class _HojaPersona extends StatefulWidget {
   const _HojaPersona({
+    required this.moneda,
     required this.armado,
     required this.personaId,
     required this.fecha,
@@ -2610,6 +2612,7 @@ class _HojaPersona extends StatefulWidget {
     this.seSortea = false,
   });
 
+  final Moneda moneda;
   final ValueGetter<Armado> armado;
   final String personaId;
 
@@ -2717,7 +2720,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
     setState(() {});
   }
 
-  String? _llegan(Armado a) => a.lineaLleganDe(widget.personaId);
+  String? _llegan(Armado a) => a.lineaLleganDe(widget.personaId, moneda: widget.moneda);
 
   /// «Guardar»: lo demás ya se aplicó en vivo. Con el teléfono mal escrito o repetido no cierra:
   /// deja el error a la vista y lleva el foco al campo.
@@ -2742,7 +2745,7 @@ class _EstadoHojaPersona extends State<_HojaPersona> {
       final Puesto p = suyos.first;
       return p.fecha == null
           ? '${_numerosTexto(total, a.escala)} · sin fecha todavía'
-          : '${_numerosTexto(total, a.escala)} · cobra ${rd(a.montoDe(total))} el ${fechaCorta(a.fechas[p.fecha!])}';
+          : '${_numerosTexto(total, a.escala)} · cobra ${widget.moneda.escribe(a.montoDe(total))} el ${fechaCorta(a.fechas[p.fecha!])}';
     }
     final List<String> partes = <String>[
       for (final Puesto p in suyos)

@@ -1,4 +1,4 @@
-import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, rd, sanPorId;
+import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, Moneda, escribirDinero, monedaDe, sanPorId;
 import 'pagos_reales.dart';
 import 'sanes_reales.dart';
 
@@ -11,6 +11,7 @@ class Recibo {
     required this.quienPago,
     required this.quienCobro,
     required this.monto,
+    required this.moneda,
     required this.concepto,
     required this.confirmado,
     required this.anotadoPor,
@@ -26,6 +27,8 @@ class Recibo {
   final String quienPago;
   final String quienCobro;
   final int monto;
+  /// Nula si el san no está entre los de la persona: el monto va sin símbolo.
+  final Moneda? moneda;
 
   /// «Cuota del jueves 3 de diciembre de 2026» o «Comisión del cobro del …».
   final String concepto;
@@ -64,7 +67,7 @@ class Recibo {
     return confirmado == null ? 'Confirmado' : '$lineaConfirmado por $quienCobro';
   }
 
-  String get linea => '$quienPago le pagó ${rd(monto)} a $quienCobro';
+  String get linea => '$quienPago le pagó ${escribirDinero(monto, moneda)} a $quienCobro';
 
   /// El texto que se manda: una línea por dato.
   String get texto => 'Recibo MiSan N.º $numero\n'
@@ -108,6 +111,7 @@ Recibo? reciboDe(String pagoId) {
     quienPago: l.nombreDe(p.de),
     quienCobro: l.nombreDe(p.para),
     monto: p.monto,
+    moneda: monedaDe(sanId),
     concepto: concepto,
     confirmado: p.revisado,
     anotadoPor: anoto == null || anoto.isEmpty ? null : anoto,
