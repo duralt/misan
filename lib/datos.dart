@@ -1759,8 +1759,8 @@ ResumenRevision resumenDeRevision(List<PagoRevisable> pagos, Map<String, MarcaPa
   final String h12 = '${hora > 12 ? hora - 12 : hora}';
   return (
     tiene: !sin,
-    cuando: tr('{dia} dic, {h12}:{minutos} {v1}', {'dia': dia, 'h12': h12, 'minutos': minutos, 'v1': hora >= 12 ? tr('p. m.') : tr('a. m.')}),
-    referencia: tr('Ref. {v1}', {'v1': 4000 + h % 900}),
+    cuando: '$dia ${mesCorto(12)}, $h12:$minutos ${hora >= 12 ? tr('p. m.') : tr('a. m.')}',
+    referencia: 'Ref. ${4000 + h % 900}', // idiomas: no
   );
 }
 

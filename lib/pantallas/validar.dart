@@ -397,7 +397,8 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                         onPressed: () => mostrarDesglose(context, desglose,
                             titulo: tr('Las cuentas de tu turno')),
                         child: Text(
-                            tr('Ver las cuentas: {dinero} menos tu cuota{v1}', {'dinero': _san.dinero(desglose.turno), 'v1': desglose.ganancia > 0 ? tr(' y la ganancia de quien organiza') : ''})),
+                            // «ganancia» quedó aquí de antes: el texto no se cambia en 0.45.0 (comillas dobles: pendiente de decidir si pasa a «comisión»).
+                            tr('Ver las cuentas: {dinero} menos tu cuota{v1}', {'dinero': _san.dinero(desglose.turno), 'v1': desglose.ganancia > 0 ? tr(" y la ganancia de quien organiza") : ''})),
                       ),
                     ),
                   ),

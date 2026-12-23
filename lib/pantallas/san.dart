@@ -539,7 +539,8 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       lista = _vacio(
         tr('Nadie debe la cuota del {fechaCuota}.', {'fechaCuota': san.fechaCuota}),
         yoRecibo && desgloseTuyo(san) != null
-            ? tr('Te llegan {dinero} el {fecha} (tu turno de {dinero2} menos tu cuota{v1}).', {'dinero': san.dinero(desgloseTuyo(san)!.neto), 'fecha': san.turnoProximo.fecha, 'dinero2': san.dinero(san.entrega), 'v1': san.gananciaPct > 0 ? tr(' y la ganancia de quien organiza') : ''})
+            // «ganancia» quedó aquí de antes: el texto no se cambia en 0.45.0 (comillas dobles: pendiente de decidir si pasa a «comisión»).
+            ? tr('Te llegan {dinero} el {fecha} (tu turno de {dinero2} menos tu cuota{v1}).', {'dinero': san.dinero(desgloseTuyo(san)!.neto), 'fecha': san.turnoProximo.fecha, 'dinero2': san.dinero(san.entrega), 'v1': san.gananciaPct > 0 ? tr(" y la ganancia de quien organiza") : ''})
             : tr('{corto} recibe {dinero} el {fecha}.', {'corto': san.turnoProximo.miembro.corto, 'dinero': san.dinero(san.entrega), 'fecha': san.turnoProximo.fecha}),
       );
     } else if (visibles.isEmpty && _filtro == 1) {
