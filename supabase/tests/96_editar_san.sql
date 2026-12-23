@@ -106,6 +106,7 @@ select pg_temp.crear('t', '{"cupo":4,"numeros_por_fecha":4,"medios":true,"mis_nu
 select pg_temp.entra(2, 't', 1);
 select throws_ok($$ select public.tomar_mas(pg_temp.san('t'), 2) $$, 'P0001', 'Solo queda 1 número', 'tomar_mas: queda 1');
 select pg_temp.entra(3, 't', 0.5);
+select pg_temp.como(pg_temp.p(2));
 select throws_ok($$ select public.tomar_mas(pg_temp.san('t'), 1) $$, 'P0001', 'Solo queda ½ número', 'tomar_mas: queda ½');
 select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('t'), 2) $$, 'P0001', 'Solo queda ½ número', 'cambiar_mis_numeros: queda ½');
 
