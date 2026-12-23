@@ -799,7 +799,6 @@
 "El nombre va hasta 60 letras": "Le nom est limité à 60 lettres",
 "El orden de los turnos se acordó al empezar. Dos miembros pueden cambiarlo si quien administra lo aprueba.": "L’ordre des tours a été convenu au départ. Deux membres peuvent l’échanger si le gérant approuve.",
 "El orden no se decide al empezar: en cada entrega se rifa entre los que faltan por cobrar.": "L’ordre n’est pas fixé au départ : à chaque versement, on tire au sort parmi ceux qui n’ont pas reçu.",
-"El orden {ordenTexto}{ordenTexto2}": "L’ordre {ordenTexto}{ordenTexto2}",
 "El primero": "Le premier",
 "El puntaje va de 1 a 5": "La note va de 1 à 5",
 "El que usas con WhatsApp. Con él te encuentran quienes te invitan.": "Celui de votre WhatsApp. Ceux qui vous invitent vous trouvent avec.",
@@ -1654,7 +1653,6 @@
 "Los que tienen algo pendiente se quedan.": "Celles avec une tâche en attente restent.",
 "Los terminados están en Sanes.": "Les sans terminés sont dans Sans.",
 "Luxemburgo": "Luxembourg",
-"L{la} y {cabian}": "L{la} et {cabian}",
 "Líbano": "Liban",
 "MONTO": "MONTANT",
 "Macao": "Macao",
@@ -3692,7 +3690,6 @@
 "{sinRevisar} reportes sin revisar": "{sinRevisar} signalements à vérifier",
 "{sinRevisar} sin revisar: se quedan pendientes.": "{sinRevisar} non vérifiés : ils restent en attente.",
 "{sin} no tienen MiSan todavía: mándales el enlace.": "{sin} n’ont pas encore MiSan : envoyez-leur le lien.",
-"{s}{s2} de {year}": "{s}{s2} {year}",
 "{telefonoEnmascarado} · confirmado": "{telefonoEnmascarado} · confirmé",
 "{textoVersion} · versión conectada de prueba": "{textoVersion} · version d’essai connectée",
 "{textos} y {textos2}": "{textos} et {textos2}",
@@ -3822,5 +3819,11 @@
 "Última entrega que ya se hizo": "Dernier versement déjà fait",
 "Último paso": "Dernière étape",
 "Último recordatorio: {cuandoTexto}": "Dernier rappel : {cuandoTexto}",
-"Únete a mi san en MiSan: {misanApp}/": "Rejoignez mon san sur MiSan : {misanApp}/"
+"Únete a mi san en MiSan: {misanApp}/": "Rejoignez mon san sur MiSan : {misanApp}/",
+"{la} y {cabian}": "{la} et {cabian}",
+"El orden {orden}": "L’ordre : {orden}",
+"{fecha} de {year}": "{fecha} {year}",
+"ganancia": "commission",
+"sin comprobante": "sans reçu",
+"cambió el día de pago": "le jour de paiement a changé"
 }

@@ -90,13 +90,16 @@ String tn(num n, String uno, String otros, [Map<String, Object?>? valores]) =>
 
 /// Una clave del catálogo con `{0}`, `{1}`…, lista para reconocer un mensaje del servidor.
 class _Plantilla {
-  _Plantilla(this.clave, this.patron, this.indices, this.fijo);
+  _Plantilla(this.clave, this.patron, this.indices, this.vacios, this.fijo);
 
   final String clave;
   final RegExp patron;
 
-  /// El número de cada hueco, en el orden en que salen en la clave.
+  /// El número de cada hueco con valor, en el orden en que salen en la clave.
   final List<String> indices;
+
+  /// Los huecos pegados al anterior: van vacíos.
+  final List<String> vacios;
 
   /// Cuántas letras de la clave son texto fijo.
   final int fijo;
@@ -117,10 +120,18 @@ List<_Plantilla> _plantillasDelCatalogo() {
     final StringBuffer patron = StringBuffer('^');
     int desde = 0;
     int fijo = 0;
+    final List<String> indices = <String>[];
+    final List<String> vacios = <String>[];
     for (final RegExpMatch h in huecos) {
-      patron
-        ..write(RegExp.escape(clave.substring(desde, h.start)))
-        ..write('(.+?)');
+      // Dos huecos pegados (`{2}{3}`) no tienen dónde partirse: el primero se lleva todo y el otro queda vacío.
+      if (h.start == desde && desde > 0) {
+        vacios.add(h[1]!);
+      } else {
+        patron
+          ..write(RegExp.escape(clave.substring(desde, h.start)))
+          ..write('(.+?)');
+        indices.add(h[1]!);
+      }
       fijo += h.start - desde;
       desde = h.end;
     }
@@ -130,16 +141,25 @@ List<_Plantilla> _plantillasDelCatalogo() {
     fijo += clave.length - desde;
     // Sin nada fijo encajaría con cualquier mensaje.
     if (fijo == 0) continue;
-    todas.add(_Plantilla(clave, RegExp(patron.toString(), dotAll: true),
-        <String>[for (final RegExpMatch h in huecos) h[1]!], fijo));
+    todas.add(_Plantilla(clave, RegExp(patron.toString(), dotAll: true), indices, vacios, fijo));
   }
   todas.sort((_Plantilla a, _Plantilla b) => b.fijo.compareTo(a.fijo));
   _plantillasDe = _catalogo;
   return _plantillas = todas;
 }
 
+/// Los [p.indices] de [m], cada uno pasado por [traducir].
+Map<String, String> _capturados(_Plantilla p, RegExpMatch m, String Function(String) traducir) => <String, String>{
+      for (final String v in p.vacios) v: '',
+      for (int i = 0; i < p.indices.length; i++) p.indices[i]: traducir(m.group(i + 1)!),
+    };
+
+String? _armar(_Plantilla p, Map<String, String> valores) =>
+    _traducido(p.clave)?.replaceAllMapped(_huecoNumerado, (Match h) => valores[h[1]] ?? h[0]!);
+
 /// Traduce un mensaje que llega del servidor ya armado en español: por texto exacto o por plantilla
-/// (`Solo quedan {0} números`). Si no se reconoce, o en español, sale tal cual.
+/// (`Solo quedan {0} números`). Las fechas y las frases que la base mete dentro también salen en el idioma en uso.
+/// Si no se reconoce, o en español, sale tal cual.
 String trServidor(String mensaje) {
   if (_enUso.value == Idioma.es) return mensaje;
   final String? exacto = _traducido(mensaje);
@@ -147,17 +167,84 @@ String trServidor(String mensaje) {
   for (final _Plantilla p in _plantillasDelCatalogo()) {
     final RegExpMatch? m = p.patron.firstMatch(mensaje);
     if (m == null) continue;
-    final Map<String, String> valores = <String, String>{};
-    for (int i = 0; i < p.indices.length; i++) {
-      final String capturado = m.group(i + 1)!;
-      valores[p.indices[i]] = _traducido(capturado) ?? capturado;
-    }
-    final String? plantilla = _traducido(p.clave);
-    if (plantilla == null) return mensaje;
-    return plantilla
-        .replaceAllMapped(_huecoNumerado, (Match h) => valores[h[1]] ?? h[0]!);
+    return _armar(p, _capturados(p, m, _valorDeServidor)) ?? mensaje;
   }
   return mensaje;
+}
+
+/// Lo que une varias frases dentro de un mismo valor.
+final RegExp _union = RegExp(r' · |; ');
+
+/// Un valor capturado: texto del catálogo, fecha, frase conocida o varias de esas unidas. Lo demás (nombres, dinero)
+/// queda como está.
+String _valorDeServidor(String valor) =>
+    _traducido(valor) ?? valor.splitMapJoin(_union, onNonMatch: _parteDeServidor);
+
+/// Las frases que la base arma aparte y mete dentro de otro mensaje. Solo estas: así un nombre no se toma por frase.
+const Set<String> _frasesDentro = <String>{
+  '{0} del {1} en {2}',
+  'ahora es en {0}',
+  'la cuota pasó de {0} a {1}',
+  'ahora se paga {0}',
+  'el primer pago es el {0}',
+  'ahora son {0} {1}',
+  'ahora dura {0} {1}',
+  'la comisión pasó a {0} %',
+};
+
+/// Lo que puede ir delante de «del 6 dic en …».
+const Set<String> _conceptos = <String>{'cuota', 'ganancia', 'devolución'};
+
+String _parteDeServidor(String parte) {
+  final String? directa = _traducido(parte) ?? _fechaDeServidor(parte);
+  if (directa != null) return directa;
+  for (final _Plantilla p in _plantillasDelCatalogo()) {
+    if (!_frasesDentro.contains(p.clave)) continue;
+    final RegExpMatch? m = p.patron.firstMatch(parte);
+    if (m == null || (p.clave == '{0} del {1} en {2}' && !_conceptos.contains(m.group(1)))) continue;
+    return _armar(p, _capturados(p, m, (String v) => _traducido(v) ?? _fechaDeServidor(v) ?? v)) ?? parte;
+  }
+  return parte;
+}
+
+const List<String> _diasDeSemana = <String>[
+  'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo', // idiomas: no
+];
+const List<String> _diasCortos = <String>['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']; // idiomas: no
+const List<String> _meses = <String>[
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre', // idiomas: no
+];
+const List<String> _mesesAbreviados = <String>[
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', // idiomas: no
+];
+
+/// «6 dic», «15 de diciembre», «lunes 5 dic», con o sin año: el texto entero tiene que ser una fecha.
+final RegExp _fecha = RegExp('^(?:(${<String>[..._diasDeSemana, ..._diasCortos].join('|')}) )?'
+    '(\\d{1,2}) (?:de (${_meses.join('|')})(?: de (\\d{4}))?|(${_mesesAbreviados.join('|')})(?: (\\d{4}))?)\$',
+    caseSensitive: false);
+
+/// La fecha escrita en español [texto], en el idioma en uso; nulo si no es una fecha.
+String? _fechaDeServidor(String texto) {
+  final RegExpMatch? m = _fecha.firstMatch(texto);
+  if (m == null) return null;
+  final String? largo = m.group(3)?.toLowerCase();
+  String fecha;
+  if (largo != null) {
+    fecha = tr('{dia} de {mes}', <String, Object?>{'dia': m.group(2), 'mes': tr(largo)});
+    final String? anio = m.group(4);
+    if (anio != null) {
+      fecha = tr('{diaDelMesLargo} de {year}', <String, Object?>{'diaDelMesLargo': fecha, 'year': anio});
+    }
+  } else {
+    final String? anio = m.group(6);
+    fecha = '${m.group(2)} ${tr(m.group(5)!.toLowerCase())}${anio == null ? '' : ' $anio'}';
+  }
+  final String? dia = m.group(1);
+  if (dia == null) return fecha;
+  final String bajo = dia.toLowerCase();
+  String nombre = _diasCortos.contains(bajo) ? trx('día', bajo) : tr(bajo);
+  if (dia != bajo && nombre.isNotEmpty) nombre = '${nombre[0].toUpperCase()}${nombre.substring(1)}';
+  return '$nombre $fecha';
 }
 
 /// El catálogo de [idioma] (vacío en español); nulo si no se puede leer, y la próxima vez se reintenta.

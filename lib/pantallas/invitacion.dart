@@ -261,7 +261,7 @@ class _EstadoTarjetaInvitacion extends State<TarjetaInvitacion> {
             Fila(
                 titulo: san.orden == OrdenSan.rifaCadaEntrega
                     ? san.ordenTexto
-                    : tr('El orden {ordenTexto}{ordenTexto2}', {'ordenTexto': san.ordenTexto.substring(0, 1).toLowerCase(), 'ordenTexto2': san.ordenTexto.substring(1)})),
+                    : tr('El orden {orden}', {'orden': enMinuscula(san.ordenTexto)})),
             Fila(
               titulo: san.gracia == 0
                   ? tr('Sin días de gracia')

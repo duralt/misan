@@ -66,6 +66,14 @@ class AvisoReal {
   }
 }
 
+/// Palabras que la base mete dentro de un aviso y que la app no escribe en ningún otro sitio: aquí quedan como
+/// claves para que `trServidor` las encuentre en los catálogos.
+const List<String> palabrasDeAviso = <String>[
+  // idiomas: claves
+  'ganancia', 'sin comprobante', 'cambió el día de pago',
+  // idiomas: dentro
+];
+
 const List<String> _mesesCortos = <String>[
   'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', // idiomas: clave
 ];

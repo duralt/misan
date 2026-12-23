@@ -97,7 +97,8 @@ Recibo? reciboDe(String pagoId) {
   final DateTime? d = l.diaDeFecha(p.fechaId);
   String largo(DateTime x) {
     final String s = fechaLarga(x);
-    return tr('{s}{s2} de {year}', {'s': s[0].toLowerCase(), 's2': s.substring(1), 'year': x.year});
+    // En inglés los días y los meses van con mayúscula.
+    return tr('{fecha} de {year}', {'fecha': idiomaEnUso.value == Idioma.en ? s : enMinuscula(s), 'year': x.year});
   }
 
   final String concepto = p.tipo == 'ganancia'

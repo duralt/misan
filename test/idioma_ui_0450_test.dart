@@ -189,4 +189,31 @@ void main() {
     expect(find.text('Algo salió mal. Inténtalo otra vez.'), findsNothing);
     await cerrar(tester);
   });
+
+  testWidgets('primer «Tus datos» con idioma elegido aquí: tras guardar se le pone a la cuenta', (WidgetTester tester) async {
+    almacen.datos['misan.idioma'] = 'en';
+    almacen.datos['misan.idioma.aqui'] = '1';
+    await tester.runAsync(iniciarIdioma);
+    final ServidorFalso f = servidorConSesion(nombre: '', apellido: '');
+    prepararReal(f);
+    await abrir(tester);
+    await tester.enterText(find.byType(TextField).at(0), 'Ana');
+    await tester.enterText(find.byType(TextField).at(1), 'Pérez');
+    await tester.pump();
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    // Lo de antes de guardar (al entrar) no cuenta.
+    final int llamadasAntes = f.llamadas.length;
+    final int puestosAntes = puestos(f).length;
+    await tester.ensureVisible(find.byType(FilledButton));
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(f.tablas['personas']!.first['nombre'], 'Ana');
+    final List<String> despues = f.llamadas.sublist(llamadasAntes);
+    expect(despues.indexOf('rpc:poner_idioma'), greaterThan(despues.indexOf('cambiar:personas')), reason: '$despues');
+    expect(despues.indexOf('cambiar:personas'), greaterThanOrEqualTo(0), reason: '$despues');
+    expect(puestos(f).sublist(puestosAntes), <Map<String, Object?>>[<String, Object?>{'p_idioma': 'en'}]);
+    await cerrar(tester);
+  });
 }

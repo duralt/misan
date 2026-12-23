@@ -161,7 +161,7 @@ class _EstadoMiFecha extends State<PantallaMiFechaReal> {
     // Tras un cambio de turno esa fecha ya no es la mía: se dice qué pedí, sin decir que me tocó.
     final bool sigueMia = _misCobros(san).any((int i) => DateUtils.isSameDay(san.fechasCobro[i], d));
     final String cabian = s.cabian == 1 ? tr('cabía 1') : tr('cabían {cabian}', {'cabian': s.cabian});
-    final String cuantas = tr('L{la} y {cabian}', {'la': la.substring(1), 'cabian': cabian});
+    final String cuantas = enMayuscula(tr('{la} y {cabian}', {'la': la, 'cabian': cabian}));
     final String resto = !s.salio
         ? tr('. {cuantas}: se sorteó y no saliste.', {'cuantas': cuantas})
         : !sigueMia

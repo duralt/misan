@@ -125,7 +125,7 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     // Solo se abre el san si es uno de los míos.
     final bool mio = a.sanId != null && sanesReales.estadoDe.containsKey(a.sanId);
     final DestinoDeAviso? destino = destinoDeAviso(a, sanEsMio: mio);
-    final (String, String?) partes = partesDelAviso(a.texto);
+    final (String, String?) partes = partesDelAviso(trServidor(a.texto));
     final String cuando = cuandoTexto(a.creada, ahora);
     final Widget fila = Fila(
       inicio: CuadritoIcono(_icono(a.tipo)),

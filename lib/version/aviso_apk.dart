@@ -547,7 +547,7 @@ class _NovedadesApk extends StatelessWidget {
                         ),
                       ),
                       Expanded(
-                        child: Text(lista[i], style: tt.bodyLarge!.copyWith(color: k.tinta, height: 1.4)),
+                        child: Text(tr(lista[i]), style: tt.bodyLarge!.copyWith(color: k.tinta, height: 1.4)),
                       ),
                     ],
                   ),
