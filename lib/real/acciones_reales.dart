@@ -1050,11 +1050,15 @@ Map<String, Object?> datosEditables(SanNuevo n) {
   };
 }
 
-/// Solo las claves de [ahora] que no son iguales a las de [antes].
-Map<String, Object?> cambiosDeEdicion(Map<String, Object?> antes, Map<String, Object?> ahora) => <String, Object?>{
-      for (final MapEntry<String, Object?> e in ahora.entries)
-        if ('${e.value}' != '${antes[e.key]}') e.key: e.value,
-    };
+/// Solo las claves de [ahora] que no son iguales a las de [antes]. Si cambia la frecuencia, los días van siempre con
+/// ella aunque sean los mismos números (significan otra cosa: día de la semana o del mes).
+Map<String, Object?> cambiosDeEdicion(Map<String, Object?> antes, Map<String, Object?> ahora) {
+  final bool otraFrecuencia = ahora['frecuencia'] != antes['frecuencia'];
+  return <String, Object?>{
+    for (final MapEntry<String, Object?> e in ahora.entries)
+      if ('${e.value}' != '${antes[e.key]}' || (e.key == 'dias' && otraFrecuencia)) e.key: e.value,
+  };
+}
 
 /// Los cambios que les avisan a las demás personas del san (nombre, topes y fecha preferida no avisan).
 bool cambioQueAvisa(Map<String, Object?> cambios) => const <String>[

@@ -213,6 +213,40 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('de mensual a semanal viajan la frecuencia, los días y el primer pago', (WidgetTester tester) async {
+    final ServidorFalso f = sanEditable();
+    // Día 5 del mes y viernes (5 de la semana): el mismo número, y aun así los días viajan.
+    f.tablas['sanes']![0]['dias'] = <int>[5];
+    f.tablas['sanes']![0]['primer_pago'] = '2030-01-05';
+    await abrirEditar(tester, f);
+    await tocar(tester, find.text('Se paga'));
+    await tocar(tester, find.text('Semanal'));
+    await guardarYVolver(tester);
+    await tocar(tester, find.text('Guardar cambios'));
+    final Map<Object?, Object?> p = llamadas(f, 'editar_san').single['p']! as Map<Object?, Object?>;
+    expect(p.keys.toSet(), <String>{'frecuencia', 'dias', 'primer_pago'});
+    expect(p['frecuencia'], 'semanal');
+    expect(p['dias'], <int>[5]);
+    expect(DateTime.parse(p['primer_pago']! as String).weekday, DateTime.friday);
+    await cerrar(tester);
+  });
+
+  testWidgets('cambiar solo el día del mes manda los días y el primer pago, sin la frecuencia',
+      (WidgetTester tester) async {
+    final ServidorFalso f = sanEditable();
+    await abrirEditar(tester, f);
+    await tocar(tester, find.text('Se paga'));
+    await tocar(tester, find.byType(DropdownButtonFormField<int>));
+    await tocar(tester, find.text('28').last);
+    await guardarYVolver(tester);
+    await tocar(tester, find.text('Guardar cambios'));
+    final Map<Object?, Object?> p = llamadas(f, 'editar_san').single['p']! as Map<Object?, Object?>;
+    expect(p.keys.toSet(), <String>{'dias', 'primer_pago'});
+    expect(p['dias'], <int>[28]);
+    expect(DateTime.parse(p['primer_pago']! as String).day, 28);
+    await cerrar(tester);
+  });
+
   testWidgets('la flecha de una pregunta no guarda lo escrito', (WidgetTester tester) async {
     await abrirEditar(tester, sanEditable());
     await cambiarCampo(tester, 'Cada número', '9000');
