@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(129);
+select plan(137);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -89,10 +89,10 @@ select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('a'), 1) $$, '
 select pg_temp.crear('b', '{"cupo":8,"numeros_por_fecha":4,"mis_numeros":3}');
 select pg_temp.entra(2, 'b', 3);
 select pg_temp.entra(3, 'b', 1);
-select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('b'), 3) $$, 'P0001', 'Solo quedan 1 números', 'No más de lo que queda');
+select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('b'), 3) $$, 'P0001', 'Solo queda 1 número', 'No más de lo que queda');
 select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('b'), 2) $$, 'P0001', 'Con 2 el san ya no cuadra. Elige otra cantidad.', 'Ni descuadrando');
 select pg_temp.como(pg_temp.p(6));
-select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('b'), 5) $$, 'P0001', 'Solo quedan 1 números', 'Sin tope, primero lo que queda');
+select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('b'), 5) $$, 'P0001', 'Solo queda 1 número', 'Sin tope, primero lo que queda');
 select lives_ok($$ select public.cambiar_mis_numeros(pg_temp.san('b'), 1) $$, 'Quien organiza baja');
 select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('b'), 5) $$, 'P0001', 'Solo quedan 3 números', 'Quedan 3');
 
@@ -100,6 +100,25 @@ select pg_temp.crear('h', '{"cupo":4,"numeros_por_fecha":2,"medios":true}');
 select lives_ok($$ select public.cambiar_mis_numeros(pg_temp.san('h'), 0.5) $$, 'Con medios, ½ sí');
 select is(pg_temp.lleva('h', 6), '0.5', 'Lleva medio');
 select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('h'), 3) $$, 'P0001', 'Pasa el tope de 2 por persona', 'Sin tope puesto, el tope son los números por fecha');
+
+-- el singular, también en tomar_mas
+select pg_temp.crear('t', '{"cupo":4,"numeros_por_fecha":4,"medios":true,"mis_numeros":2}');
+select pg_temp.entra(2, 't', 1);
+select throws_ok($$ select public.tomar_mas(pg_temp.san('t'), 2) $$, 'P0001', 'Solo queda 1 número', 'tomar_mas: queda 1');
+select pg_temp.entra(3, 't', 0.5);
+select throws_ok($$ select public.tomar_mas(pg_temp.san('t'), 1) $$, 'P0001', 'Solo queda ½ número', 'tomar_mas: queda ½');
+select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('t'), 2) $$, 'P0001', 'Solo queda ½ número', 'cambiar_mis_numeros: queda ½');
+
+-- después de la rifa no se cambia, ni para subir ni para bajar
+select pg_temp.crear('s', '{"cupo":6,"numeros_por_fecha":3,"mis_numeros":3}');
+select pg_temp.entra(2, 's', 2);
+select pg_temp.entra(3, 's', 1);
+select pg_temp.como(pg_temp.p(6));
+select is((public.sortear_reparto(pg_temp.san('s')) ->> 'ok')::boolean, true, 'Se hace la rifa');
+select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('s'), 1) $$, 'P0001', 'Tu fecha ya está puesta: pídeselo a quien organiza.', 'Después de la rifa quien organiza no baja');
+select pg_temp.como(pg_temp.p(2));
+select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('s'), 3) $$, 'P0001', 'Tu fecha ya está puesta: pídeselo a quien organiza.', 'Después de la rifa un miembro no sube');
+select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('s'), 1) $$, 'P0001', 'Tu fecha ya está puesta: pídeselo a quien organiza.', 'ni baja');
 
 select pg_temp.crear('i', '{"cupo":4,"modalidad":"igual"}');
 select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('i'), 2) $$, 'P0001', 'En este san todos llevan lo mismo.', 'En un san igual no se cambia');
@@ -290,6 +309,7 @@ select throws_ok(format('select pg_temp.crear(%L, %L)', 'z', t.j), 'P0001', t.ms
 -- Permisos
 -- =====================================================================
 select throws_ok($$ select public.revisar_san('x', 'igual', 'semanal', '{1}', 1, 2, 1, null, false, 'a_mano', '2027-01-01', null, 0::smallint) $$, '42501', null, 'revisar_san es interna');
+select throws_ok($$ select public.solo_quedan(1) $$, '42501', null, 'solo_quedan es interna');
 select pg_temp.como(null);
 select throws_ok($$ select public.cambiar_mis_numeros(pg_temp.san('a'), 1) $$, '42501', null, 'Sin sesión no se cambian los números');
 select throws_ok($$ select public.editar_san(pg_temp.san('a'), '{"cuota":1}') $$, '42501', null, 'Sin sesión no se edita');

@@ -195,6 +195,46 @@ begin
 end;
 $function$;
 
+-- «Solo queda 1 número», «Solo queda ½ número», «Solo quedan 3 números»
+create function public.solo_quedan(p_libres numeric) returns text language sql immutable set search_path = '' as $$
+  select case when p_libres = 0.5 then 'Solo queda ½ número'
+              when p_libres = 1 then 'Solo queda 1 número'
+              else format('Solo quedan %s números', public.num_txt(p_libres)) end;
+$$;
+
+-- tomar_mas: igual que en la 0.42.0; solo cambia el mensaje de lo que queda (singular)
+create or replace function public.tomar_mas(p_san uuid, p_numeros numeric) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_yo uuid := public.quien(); s public.sanes; m public.miembros; v_total numeric; v_libres numeric; v_tope numeric;
+begin
+  select * into s from public.sanes where id = p_san for update;
+  select * into m from public.miembros x where x.san_id = p_san and x.persona_id = v_yo and x.estado = 'activo' for update;
+  if not found then raise exception 'No eres miembro de este san'; end if;
+  if s.estado <> 'formando' then raise exception 'El san ya empezó.'; end if;
+  -- con turno fijo (o con fechas puestas a mano) cambiar la cantidad descuadraría la fecha
+  if exists (select 1 from public.cobros c where c.miembro_id = m.id and (c.pedido or s.orden <> 'sorteo_app')) then
+    raise exception 'Tu fecha ya está puesta: pídeselo a quien organiza.';
+  end if;
+  perform public.revisar_numeros(s.medios, p_numeros);
+  v_total := m.numeros + p_numeros;
+  perform public.revisar_numeros(s.medios, v_total);
+  v_libres := s.cupo - public.numeros_ocupados(p_san);
+  if p_numeros > v_libres then raise exception '%', public.solo_quedan(v_libres); end if;
+  v_tope := least(coalesce(s.tope_por_persona, s.numeros_por_fecha), s.numeros_por_fecha);
+  if v_total > v_tope then raise exception 'Pasa el tope de % por persona', public.num_txt(v_tope); end if;
+  if not public.cabe_en_san(p_san, v_total, m.id) then
+    raise exception 'Con % el san ya no cuadra. Elige otra cantidad.', public.num_txt(p_numeros);
+  end if;
+  update public.miembros set numeros = v_total where id = m.id;
+  if s.organizadora_id <> v_yo then
+    perform public.aviso(s.organizadora_id, 'tomo_mas',
+      format('%s tomó %s %s más en %s', public.nombre_corto(m.nombre), public.num_txt(p_numeros),
+             case when p_numeros <= 1 then 'número' else 'números' end, s.nombre),
+      jsonb_build_object('san_id', p_san, 'miembro_id', m.id));
+  end if;
+end;
+$$;
+
 -- =====================================================================
 -- 2. Cambiar mis números (la cantidad final, no «cuántos más»)
 -- =====================================================================
@@ -208,14 +248,14 @@ begin
   if s.estado <> 'formando' then raise exception 'El san ya empezó.'; end if;
   if s.modalidad <> 'por_numeros' then raise exception 'En este san todos llevan lo mismo.'; end if;
   if p_numeros = m.numeros then return; end if;  -- ya lleva esos: no es error
-  -- con turno fijo (o con fechas puestas a mano) cambiar la cantidad descuadraría la fecha (igual que en tomar_mas)
-  if exists (select 1 from public.cobros c where c.miembro_id = m.id and (c.pedido or s.orden <> 'sorteo_app')) then
+  -- con la rifa hecha o la fecha puesta a mano ya no se cambia (más estricto que tomar_mas)
+  if exists (select 1 from public.cobros c where c.miembro_id = m.id) then
     raise exception 'Tu fecha ya está puesta: pídeselo a quien organiza.';
   end if;
   perform public.revisar_numeros(s.medios, p_numeros);
   v_libres := s.cupo - public.numeros_ocupados(p_san);
   if p_numeros > m.numeros and p_numeros - m.numeros > v_libres then
-    raise exception 'Solo quedan % números', public.num_txt(v_libres);
+    raise exception '%', public.solo_quedan(v_libres);
   end if;
   v_tope := least(coalesce(s.tope_por_persona, s.numeros_por_fecha), s.numeros_por_fecha);
   if p_numeros > v_tope then raise exception 'Pasa el tope de % por persona', public.num_txt(v_tope); end if;
@@ -414,9 +454,10 @@ end;
 $$;
 
 -- =====================================================================
--- Permisos (crear_san conserva los suyos)
+-- Permisos (crear_san y tomar_mas conservan los suyos)
 -- =====================================================================
 revoke all on function public.revisar_san(text, public.modalidad_san, public.frecuencia_san, smallint[], integer, integer, integer,
   numeric, boolean, public.orden_san, date, integer, smallint, date[], numeric, boolean) from public, anon, authenticated;
+revoke all on function public.solo_quedan(numeric) from public, anon, authenticated;
 revoke all on function public.cambiar_mis_numeros(uuid, numeric), public.editar_san(uuid, jsonb) from public, anon;
 grant execute on function public.cambiar_mis_numeros(uuid, numeric), public.editar_san(uuid, jsonb) to authenticated;
