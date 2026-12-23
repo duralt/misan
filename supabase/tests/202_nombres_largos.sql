@@ -19,6 +19,6 @@ select throws_ok($$ select public.armar_san(current_setting('t.s')::uuid, '[{"n"
 select is((select count(*)::int from public.fechas where san_id = current_setting('t.s')::uuid), 0, 'y no deja nada armado');
 select lives_ok($$ select public.invitar(current_setting('t.s')::uuid, repeat('x', 60), '+18095550031', 1) $$, 'Uno de 60 letras sí entra');
 select is((select char_length(nombre) from public.miembros where id = (select id from public.miembros where san_id = current_setting('t.s')::uuid and nombre like 'xxx%')), 60, 'y se guarda entero');
-select throws_ok($$ select public.invitar(current_setting('t.s')::uuid, repeat(' ', 100) || 'Ana', '+18095550033', 1) $$, 'P0001', 'Solo quedan 0 números', 'Los espacios de más no cuentan (se recortan antes de medir)');
+select throws_ok($$ select public.invitar(current_setting('t.s')::uuid, repeat(' ', 100) || 'Ana', '+18095550033', 1) $$, 'P0001', 'Ya no quedan números', 'Los espacios de más no cuentan (se recortan antes de medir)');
 select * from finish();
 rollback;

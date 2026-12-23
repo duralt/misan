@@ -51,7 +51,7 @@ select set_config('t.clave2', (select clave from public.sanes where id = current
 select pg_temp.como('a0000000-0000-4000-8000-000000000005');
 select public.unirse_con_clave(current_setting('t.clave2'), 1);
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
-select throws_ok($$ select public.unirse_con_clave(current_setting('t.clave2'), 1) $$, 'P0001', 'Solo quedan 0 números', 'Un san lleno se niega');
+select throws_ok($$ select public.unirse_con_clave(current_setting('t.clave2'), 1) $$, 'P0001', 'Ya no quedan números', 'Un san lleno se niega');
 reset role;
 select is((select count(*)::int from public.notificaciones where persona_id = 'a0000000-0000-4000-8000-000000000006' and tipo = 'se_unio'), 3, 'Los intentos fallidos no dejaron avisos (solo los 3 de entradas buenas)');
 
