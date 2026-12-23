@@ -8,6 +8,10 @@ import 'servidor_falso.dart';
 
 /// 0.43.0: «Tú llevas N números» y la hoja «¿Cuántos números llevas tú?». Datos inventados.
 void main() {
+  /// El renglón de la fila: cada mitad va unida con U+00A0 y solo se puede partir después del «·».
+  String renglon(String pagas, String cobras) =>
+      '${pagas.replaceAll(' ', '\u00A0')}\u00A0· ${cobras.replaceAll(' ', '\u00A0')}';
+
   Future<void> cerrar(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
@@ -58,15 +62,17 @@ void main() {
   testWidgets('quien organiza ve su fila en singular, con lo que paga y cobra', (WidgetTester tester) async {
     await abrir(tester, conSan());
     expect(find.text('Tú llevas 1 número'), findsOneWidget);
-    expect(find.text('Pagas RD\$1,000 cada mes · cobras RD\$6,000'), findsOneWidget);
+    expect(find.text(renglon('Pagas RD\$1,000 cada mes', 'cobras RD\$6,000')), findsOneWidget);
     expect(find.text('Cambiar'), findsOneWidget);
+    // Lo que se lee (lector de pantalla y robots) lleva espacios normales.
+    expect(find.bySemanticsLabel(RegExp('Pagas RD\\\$1,000 cada mes · cobras RD\\\$6,000')), findsOneWidget);
     await cerrar(tester);
   });
 
   testWidgets('un miembro la ve en plural', (WidgetTester tester) async {
     await abrir(tester, conSan(organizo: false, mios: 2));
     expect(find.text('Tú llevas 2 números'), findsOneWidget);
-    expect(find.text('Pagas RD\$2,000 cada mes · cobras RD\$12,000'), findsOneWidget);
+    expect(find.text(renglon('Pagas RD\$2,000 cada mes', 'cobras RD\$12,000')), findsOneWidget);
     await cerrar(tester);
   });
 
