@@ -27,6 +27,7 @@ enum IconoMiSan {
   contrato,
   programado,
   gente,
+  mundo,
 }
 
 class IconoMS extends StatelessWidget {
@@ -230,6 +231,15 @@ class _PintorIcono extends CustomPainter {
           ..moveTo(5, 20)
           ..arcToPoint(const Offset(19, 20), radius: const Radius.circular(7), clockwise: true);
         canvas.drawPath(hombros, trazo);
+        break;
+      case IconoMiSan.mundo:
+        canvas.drawCircle(const Offset(12, 12), 9, trazo);
+        linea(3, 12, 21, 12);
+        final Path meridiano = Path()
+          ..moveTo(12, 3)
+          ..cubicTo(17.2, 8, 17.2, 16, 12, 21)
+          ..cubicTo(6.8, 16, 6.8, 8, 12, 3);
+        canvas.drawPath(meridiano, trazo);
         break;
       case IconoMiSan.gente:
         // Dos personas: la de atrás, un poco arriba y a la derecha, se recorta donde pasa la de delante.

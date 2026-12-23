@@ -302,7 +302,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       avisar(context, falloFecha == null ? tr('Ya estás en {nombre}.', {'nombre': inv.nombre}) : tr('Ya estás en {nombre}. {falloFecha}', {'nombre': inv.nombre, 'falloFecha': falloFecha}));
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
-      final int? quedan = inv.porNumeros ? _quedanSegun(e.mensaje, inv.escala) : null;
+      final int? quedan = inv.porNumeros ? _quedanSegun(e.original, inv.escala) : null;
       if (quedan != null && quedan > 0 && quedan < _unidades) {
         await _releer();
         if (!mounted) return;

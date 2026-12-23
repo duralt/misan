@@ -1,14 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../idioma.dart';
 import '../../real/celular_propio.dart';
+import '../../real/idioma_cuenta.dart';
 import '../../real/persona_real.dart';
 import '../../real/textos_legales.dart' show versionDeTerminos;
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/campo_celular.dart';
 import '../../widgets/registro.dart';
+import '../../widgets/selector_idioma.dart';
 import '../../widgets/cerrar_hoja.dart';
 
 /// Lo escrito en «Tus datos». Vive fuera de la pantalla: si la sesión vence a mitad de camino y la
@@ -118,6 +122,8 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
         return;
       }
       borradorDatos.borrar();
+      // La cuenta nueva aprende el idioma con que se creó.
+      unawaited(contarIdiomaALaCuenta());
       if (mounted) nav.pushNamedAndRemoveUntil('/inicio', (Route<dynamic> _) => false);
     } on ErrorDeServidor catch (e) {
       if (mounted) {
@@ -135,6 +141,10 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
       paso: 1,
       progreso: false,
       conVolver: _cambiando,
+      // 0.45.0: al crear la cuenta también se puede cambiar el idioma.
+      acciones: _cambiando
+          ? null
+          : const <Widget>[Padding(padding: EdgeInsets.only(right: 16), child: PastillaIdioma(sobreMarca: false))],
       titulo: tr('Tus datos'),
       detalle: tr('Así te van a ver quienes organizan un san contigo.'),
       boton: _cambiando ? tr('Guardar') : tr('Continuar'),

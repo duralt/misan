@@ -248,7 +248,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
       if (hayInvitaciones) nav.pushNamed('/invitaciones/${widget.san.id}');
       avisar(context, _seSortea ? tr('Guardado. Cuando todos acepten, sortea las fechas.') : tr('Guardado. Cuando todos acepten, ya puedes empezar el san.'));
     } on ErrorDeServidor catch (e) {
-      final RegExpMatch? entro = RegExp(r'Falta incluir a (.+): ya entró al san').firstMatch(e.mensaje);
+      final RegExpMatch? entro = RegExp(r'Falta incluir a (.+): ya entró al san').firstMatch(e.original);
       if (mounted) {
         setState(() {
           _ocupado = false;

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'almacen/almacen.dart';
+import 'idioma.dart';
 import 'sin_terminar.dart';
 import 'datos.dart';
 import 'navegador/fondo.dart';
@@ -49,6 +50,7 @@ import 'pantallas/validar.dart';
 import 'pantallas/real/arranque_real.dart';
 import 'pantallas/real/rutas_real.dart';
 import 'real/conectado.dart';
+import 'real/idioma_cuenta.dart' show olvidarTextosDelIdiomaAnterior;
 import 'real/sesion_real.dart' show sesionReal, usarAlmacenDeInvitacion;
 import 'servidor/modo.dart';
 import 'tema.dart';
@@ -76,6 +78,9 @@ Future<void> main() async {
   if (!kIsWeb) await prepararAlmacen();
   final AlmacenLocal almacen = almacenDelNavegador();
   apariencia.usarAlmacen(almacen);
+  // El idioma guardado en el aparato, con su catálogo, antes de dibujar.
+  usarAlmacenDeIdioma(almacen);
+  await iniciarIdioma();
   // La invitación sin terminar se recuerda también en el modo real (solo su código).
   usarAlmacenDeInvitacion(almacen);
   // En el modo real no se lee nada de la maqueta guardado en el navegador (mismo sitio): solo
@@ -156,7 +161,7 @@ String rutaDeLaDireccion(String direccion) {
   return u.hasQuery ? '${u.path}?${u.query}' : u.path;
 }
 
-class MisanApp extends StatelessWidget {
+class MisanApp extends StatefulWidget {
   const MisanApp({super.key, this.rutaInicial, this.arranque});
 
   /// Ruta con la que abre la app (las pruebas la usan; en la web viene del navegador).
@@ -558,12 +563,56 @@ class MisanApp extends StatelessWidget {
   }
 
   @override
+  State<MisanApp> createState() => _EstadoMisanApp();
+}
+
+class _EstadoMisanApp extends State<MisanApp> {
+  /// Tras cambiar de idioma: las rutas con que vuelve a arrancar la app. Nulo en el primer arranque.
+  List<String>? _alVolver;
+
+  @override
+  void initState() {
+    super.initState();
+    idiomaEnUso.addListener(_cambioDeIdioma);
+  }
+
+  @override
+  void dispose() {
+    idiomaEnUso.removeListener(_cambioDeIdioma);
+    super.dispose();
+  }
+
+  /// Toda la app se vuelve a crear: con sesión (y en la maqueta) en Inicio; sin ella, en el paso de entrada donde
+  /// estaba. Un enlace de invitación o de división abierto se vuelve a abrir encima de Inicio.
+  void _cambioDeIdioma() {
+    final String ruta = rutaVisible.value ?? '/';
+    final List<String> rutas = <String>[
+      if (modoReal && sesionReal.actual == null) ...<String>[
+        if (ruta.startsWith('/u/')) ruta else '/entrar',
+        if (ruta == '/entrar/codigo') ruta,
+      ] else ...<String>[
+        '/inicio',
+        if (ruta.startsWith('/u/') || ruta.startsWith('/d/')) ruta,
+      ],
+    ];
+    // Con las mismas claves globales, el navegador de antes (con sus pantallas sin traducir) se mudaría al nuevo.
+    claveNavegador = GlobalKey<NavigatorState>();
+    claveAvisos = GlobalKey<ScaffoldMessengerState>();
+    rastroDeRutas.pila.clear();
+    olvidarTextosDelIdiomaAnterior();
+    setState(() => _alVolver = rutas);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final String? rutaInicial = widget.rutaInicial;
+    final Arranque? arranque = widget.arranque;
     return ListenableBuilder(
       listenable: apariencia,
       builder: (BuildContext context, Widget? _) {
         final PaletaMiSan p = apariencia.paleta;
         return MaterialApp(
+          key: ValueKey<Idioma>(idiomaEnUso.value),
           title: 'MiSan',
           debugShowCheckedModeBanner: false,
           localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -571,8 +620,8 @@ class MisanApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          supportedLocales: const <Locale>[Locale('es')],
-          locale: const Locale('es'),
+          supportedLocales: <Locale>[for (final Idioma i in Idioma.values) Locale(i.codigo)],
+          locale: Locale(idiomaEnUso.value.codigo),
           theme: construirTema(p, Brightness.light),
           darkTheme: construirTema(p, Brightness.dark),
           themeMode: apariencia.modo,
@@ -600,8 +649,12 @@ class MisanApp extends StatelessWidget {
           navigatorKey: claveNavegador,
           scaffoldMessengerKey: claveAvisos,
           navigatorObservers: <NavigatorObserver>[ObservadorAvisos(), _ObservadorRuta(), rastroDeRutas],
-          onGenerateRoute: _generar,
+          onGenerateRoute: MisanApp._generar,
           onGenerateInitialRoutes: (String inicial) {
+            final List<String>? volver = _alVolver;
+            if (volver != null) {
+              return <Route<dynamic>>[for (final String r in volver) MisanApp._generar(RouteSettings(name: r))];
+            }
             // Modo real: tras recargar la página se reabre donde estaba (en silencio), con Inicio
             // debajo. Un enlace en la dirección (invitación o pestaña) siempre gana.
             final Arranque? ar = arranque;
@@ -620,13 +673,13 @@ class MisanApp extends StatelessWidget {
               }
               return <Route<dynamic>>[
                 for (final String r in re.rutas)
-                  _generar(RouteSettings(name: r, arguments: r == '/nuevo' ? restaurarNuevoSan : null)),
+                  MisanApp._generar(RouteSettings(name: r, arguments: r == '/nuevo' ? restaurarNuevoSan : null)),
               ];
             }
-            final Route<dynamic> r = _generar(RouteSettings(name: rutaInicial ?? inicial));
+            final Route<dynamic> r = MisanApp._generar(RouteSettings(name: rutaInicial ?? inicial));
             // Una hoja no puede ser la primera pantalla: debajo va Inicio.
             if (r is ModalBottomSheetRoute) {
-              return <Route<dynamic>>[_generar(const RouteSettings(name: '/inicio')), r];
+              return <Route<dynamic>>[MisanApp._generar(const RouteSettings(name: '/inicio')), r];
             }
             return <Route<dynamic>>[r];
           },

@@ -587,7 +587,7 @@ Future<void> revisarPagoReal(PagoReal pago, bool llego) async {
           'p_visto': pago.enviadoTexto,
         }));
   } on ErrorDeServidor catch (e) {
-    if (!e.sesionVencida && e.mensaje.startsWith('Ese pago cambió')) await recargarTrasGuardar();
+    if (!e.sesionVencida && e.original.startsWith('Ese pago cambió')) await recargarTrasGuardar();
     rethrow;
   }
   await recargarTrasGuardar();

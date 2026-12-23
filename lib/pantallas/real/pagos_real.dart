@@ -812,7 +812,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     } on ErrorDeServidor catch (e) {
       if (e.sesionVencida || !mounted) return;
       // «Todavía no puso su cuenta de cobro»: nadie ha dicho cómo va a cobrar.
-      if ((e.mensaje.startsWith('Todavía no puso su cuenta') || e.mensaje == textoSinCuentaDeCobro)) {
+      if (e.original.startsWith('Todavía no puso su cuenta')) {
         setState(() => _info[para] = const _InfoCobro(sabe: true));
       }
     }

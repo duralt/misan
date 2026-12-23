@@ -1113,7 +1113,7 @@ void volver(BuildContext context, String destino) {
   }
 }
 
-final GlobalKey<ScaffoldMessengerState> claveAvisos = GlobalKey<ScaffoldMessengerState>();
+GlobalKey<ScaffoldMessengerState> claveAvisos = GlobalKey<ScaffoldMessengerState>();
 
 /// Cierra el aviso visible cada vez que cambia la ruta.
 class ObservadorAvisos extends NavigatorObserver {

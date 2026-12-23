@@ -59,7 +59,7 @@ void main() {
       ];
 
   testWidgets('la versión es la 0.25.0', (tester) async {
-    expect(versionCompilada, '0.44.0+157');
+    expect(versionCompilada, '0.45.0+158');
   });
 
   test('crear_san lleva tope_personas solo si se puso (y solo por números)', () {

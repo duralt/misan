@@ -313,9 +313,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// El servidor viejo rechaza `frecuencia: 'a_medida'` como dato malo (o la función no lo acepta).
   static bool _noConoceAMedida(ErrorDeServidor e) =>
       e.funcionNoExiste ||
-      e.mensaje.contains('Revisa los datos del san') ||
-      e.mensaje.contains('frecuencia_san') ||
-      e.mensaje.contains('a_medida');
+      e.original.contains('Revisa los datos del san') ||
+      e.original.contains('frecuencia_san') ||
+      e.original.contains('a_medida');
 
   Future<void> _crearReal(SanNuevo san) async {
     if (_creando) return;

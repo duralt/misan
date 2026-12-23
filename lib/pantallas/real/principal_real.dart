@@ -52,6 +52,7 @@ import 'pagos_real.dart'
 import '../../widgets/piezas_telefono.dart';
 import '../../widgets/tarjeta_san.dart' show TarjetaSan, sanVivo, textoDeEstadoSan;
 import '../../widgets/cerrar_hoja.dart';
+import '../../widgets/selector_idioma.dart';
 
 /// Lo que se dice de los pagos mientras no están conectados.
 String get textoPagosLuego => tr('Cuando tengas cuotas que pagar o pagos que confirmar, salen aquí.');
@@ -1248,6 +1249,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
                     flecha: true,
                     alTocar: () => Navigator.of(context).pushNamed('/como-te-avisamos'),
                   ),
+                  const FilaIdioma(),
                   ListenableBuilder(
                     listenable: apariencia,
                     builder: (BuildContext context, Widget? _) => Fila(

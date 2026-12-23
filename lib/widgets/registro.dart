@@ -126,7 +126,11 @@ class PasoRegistro extends StatelessWidget {
     this.conVolver = true,
     this.ocupado = false,
     this.grande = false,
+    this.acciones,
   });
+
+  /// Lo que va arriba a la derecha (el idioma en «Tus datos»).
+  final List<Widget>? acciones;
 
   /// Título grande (~32 px), como en «Nuevo san».
   final bool grande;
@@ -157,6 +161,7 @@ class PasoRegistro extends StatelessWidget {
       appBar: AppBar(
         leading: conVolver ? BotonVolver('/bienvenida') : null,
         automaticallyImplyLeading: false,
+        actions: acciones,
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
