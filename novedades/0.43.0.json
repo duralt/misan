@@ -1,0 +1,10 @@
+{
+  "version": "0.43.0",
+  "fecha": "2026-12-23",
+  "nuevo": [
+    "En un san por números puedes cambiar cuántos números llevas tú, mientras no se haya hecho la rifa.",
+    "Quien organiza puede editar el san mientras se forma: la cuota, las fechas, los números y más, desde los tres puntos.",
+    "Si quien organiza cambia la cuota o las fechas, a quienes ya entraron les llega un aviso."
+  ],
+  "arreglado": []
+}
