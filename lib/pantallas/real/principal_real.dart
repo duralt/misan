@@ -616,7 +616,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
   /// «Di cómo vas a cobrar», sanes sin terminar); «Para organizar»; «Tus sanes» con «Nuevo san»; y «Unirme con un
   /// código» y «Calculadora».
   List<Widget> _inicioTelefono(BuildContext context) {
-    final ({List<CuotaReal> pagar, Map<Moneda, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    final ({List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
     final List<Widget> filas = _teTocaTelefono(context, r.confirmar.length);
     final List<Widget> organizar = _paraOrganizar(context);
     // F24: sin nada que pagar, sin nada que organizar y sin sanes, Inicio es un solo bloque: «Empieza tu primer san».
@@ -756,7 +756,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
 
   /// La ficha roja «Te toca»: lo que debo ahora (la cifra grande), de qué cuota y san, las atrasadas y el botón. Con
   /// una sola cuota, «Pagar mi cuota» abre esa cuota; con varias, «Ver mis cuotas» lleva a Pagos.
-  Widget _fichaTeToca(BuildContext context, List<CuotaReal> pagar, Map<Moneda, int> total, String? atrasadas) {
+  Widget _fichaTeToca(BuildContext context, List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas) {
     final ColoresMiSan k = context.col;
     final DateTime h = hoy;
     final CuotaReal? una = pagar.length == 1 ? pagar.first : null;
@@ -804,7 +804,8 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
               const SizedBox(height: 4),
               Text(
                 sumaDeMonedas(total),
-                style: estiloTitulo(36, altura: 1.1, color: k.sobreBanda)
+                // Con dos monedas la línea es larga: un poco más chica para que parta solo entre las dos cifras.
+                style: estiloTitulo(total.length > 1 ? 30 : 36, altura: 1.1, color: k.sobreBanda)
                     .copyWith(fontFeatures: cifrasTabulares),
               ),
               const SizedBox(height: 2),
@@ -1022,7 +1023,7 @@ class _EstadoPrincipalReal extends State<PantallaPrincipalReal> with WidgetsBind
   /// «Te toca» en computadora: fichas con la cifra grande (cuotas por pagar con su total, pagos por confirmar e
   /// invitaciones sin responder), de los mismos datos que las filas del teléfono; cada una lleva a donde lleva su fila.
   List<Widget> _fichasTeToca(BuildContext context) {
-    final ({List<CuotaReal> pagar, Map<Moneda, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    final ({List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
     final int invitaciones = sanesReales.misInvitaciones.length;
     return <Widget>[
       if (r.pagar.isNotEmpty)

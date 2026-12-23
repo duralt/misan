@@ -303,6 +303,7 @@ class InvitacionReal {
     required this.frecuencia,
     required this.cuota,
     required this.moneda,
+    this.sinImportes = false,
     required this.cupo,
     required this.organiza,
     required this.libres,
@@ -375,8 +376,11 @@ class InvitacionReal {
   final String frecuencia;
   final int cuota;
 
-  /// La moneda del san (nula o ausente en `ver_invitacion` = pesos).
+  /// La moneda del san (ausente en `ver_invitacion`, de un servidor sin monedas, = pesos).
   final Moneda moneda;
+
+  /// El servidor mandó `moneda` nula (el san ya empezó, igual que `cuota`): no se pinta ningún importe.
+  final bool sinImportes;
 
   /// Un importe de este san, con su moneda.
   String dinero(int n) => moneda.escribe(n);
@@ -401,6 +405,7 @@ class InvitacionReal {
       frecuencia: '${f['frecuencia'] ?? ''}',
       cuota: entero(f['cuota']),
       moneda: Moneda.deCodigo(f['moneda'] as String?),
+      sinImportes: f.containsKey('moneda') && f['moneda'] == null,
       cupo: entero(f['cupo']),
       organiza: '${f['organizadora'] ?? ''}',
       libres: unidadesDe(f['lugares_libres'], escala),

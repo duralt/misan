@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../tema.dart';
+import '../widgets/selector_moneda.dart';
 import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/avatar.dart';
@@ -448,6 +449,8 @@ class _EstadoTarjetaEleccion extends State<TarjetaEleccion> {
                 style: t.textTheme.titleLarge,
               ),
             ),
+            if (_san.moneda == Moneda.usd)
+              const Padding(padding: EdgeInsets.only(top: 8), child: PastillaDolares()),
           ],
         ),
       ),

@@ -1,3 +1,4 @@
+import '../version/version.dart';
 import 'dart:async';
 import 'dart:math' show Random;
 import 'dart:typed_data';
@@ -8,12 +9,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'servidor.dart';
 
 /// Implementación con Supabase. Es el ÚNICO archivo que importa `supabase_flutter`.
+/// Lo que la app dice de sí en cada petición: su versión, para que la base sepa que entiende los sanes en
+/// dólares (0.44.0). Se suma a las cabeceras de la librería.
+Map<String, String> get cabecerasDeLaApp => <String, String>{'x-misan-app': versionCorta};
+
 class ServidorSupabase implements Servidor {
   ServidorSupabase();
 
   /// Conecta la librería con el proyecto; se llama una vez, antes de crear el servidor.
   static Future<void> iniciar(String url, String llavePublica) async {
-    await Supabase.initialize(url: url, anonKey: llavePublica);
+    await Supabase.initialize(url: url, anonKey: llavePublica, headers: cabecerasDeLaApp);
   }
 
   SupabaseClient get _cliente => Supabase.instance.client;

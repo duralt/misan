@@ -40,12 +40,20 @@ String dinero(int n, Moneda m) => m.escribe(n);
 /// Lo que SIEMPRE es en pesos (MiSan Plus, portada, calculadora).
 String pesos(int n) => Moneda.dop.escribe(n);
 
+/// Un importe cuya moneda puede no conocerse (un san que no está en la lista): sin moneda va el número solo
+/// («1,500»), nunca «RD$» por las dudas.
+String escribirDinero(int n, Moneda? m) => m == null ? miles(n) : m.escribe(n);
+
+/// El título de una columna de importes: en dólares lo dice («Cobra en total (US$)»); en pesos queda como siempre.
+String conMoneda(String titulo, Moneda? m) => m == Moneda.usd ? '$titulo (${Moneda.usd.simbolo})' : titulo;
+
 /// Lo que suman varios sanes: una cifra por moneda, nunca una suma entre monedas. «RD$3,500», «US$100» o
 /// «RD$3,500 y US$100» (pesos primero); sin nada, «RD$0».
-String sumaDeMonedas(Map<Moneda, int> t) {
+String sumaDeMonedas(Map<Moneda?, int> t) {
   final List<String> partes = <String>[
     for (final Moneda m in Moneda.values)
       if ((t[m] ?? 0) != 0) m.escribe(t[m]!),
+    if ((t[null] ?? 0) != 0) miles(t[null]!),
   ];
   return partes.isEmpty ? pesos(0) : partes.join(' y ');
 }

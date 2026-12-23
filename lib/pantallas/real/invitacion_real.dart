@@ -9,6 +9,7 @@ import '../../real/sanes_reales.dart' show frecuenciaDe, personaCargada, sanesRe
 import '../../real/sesion_real.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/selector_moneda.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/caja_eleccion.dart';
 import '../../widgets/cerrar_hoja.dart';
@@ -687,6 +688,22 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     ]);
   }
 
+  /// El servidor no mandó la moneda (el san ya empezó, igual que la cuota): sin importes, solo quién y cuántos.
+  Widget _grupoSinImportes(InvitacionReal inv) {
+    final int? personas = inv.topePersonas ?? (inv.porNumeros ? null : inv.cupo);
+    return Grupo(margen: const EdgeInsets.only(top: 16), sangria: 72, hijos: <Widget>[
+      if (inv.numeros != null)
+        Fila(
+          inicio: const CuadritoIcono(IconoMiSan.persona),
+          titulo: 'Tus números: ${cantidadTexto(inv.numeros!, inv.escala)}',
+        ),
+      if (personas != null && personas > 0)
+        Fila(inicio: const CuadritoIcono(IconoMiSan.gente), titulo: '$personas personas, contándote a ti'),
+      if (inv.organiza.isNotEmpty)
+        Fila(inicio: const CuadritoIcono(IconoMiSan.persona), titulo: 'Organiza ${inv.organiza}'),
+    ]);
+  }
+
   String _diaSemanaDe(InvitacionReal inv) {
     final DateTime? d = inv.primeraFecha;
     if (inv.dias.isEmpty || d == null) return 'semana';
@@ -718,6 +735,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       ),
       const SizedBox(height: 4),
       Semantics(header: true, child: Text(inv.nombre, style: t.textTheme.headlineSmall)),
+      if (inv.moneda == Moneda.usd && !inv.sinImportes)
+        const Padding(padding: EdgeInsets.only(top: 8), child: PastillaDolares()),
       // La pregunta y «¿Cuántos números quieres llevar?» van ARRIBA, antes de los datos del san: abajo quedaban
       // fuera de la vista y casi nadie bajaba a cambiar la cantidad.
       if (_confirmando && !inv.personal && !_cerrado(inv) && !lleno) ...<Widget>[
@@ -728,10 +747,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
           child: Text('¿Estás de acuerdo?', style: t.textTheme.titleMedium),
         ),
         const SizedBox(height: 8),
-        if (!inv.porNumeros)
+        if (!inv.porNumeros && !inv.sinImportes)
           Text('Llevas 1 número: ${inv.dinero(inv.cuota)} cada ${_cada(inv.frecuencia)}.', style: t.textTheme.bodyLarge),
       ],
-      if (_confirmando && inv.porNumeros && inv.libres > 0 && !_lleno(inv) && !inv.personal && !_cerrado(inv))
+      if (_confirmando && !inv.sinImportes && inv.porNumeros && inv.libres > 0 && !_lleno(inv) && !inv.personal && !_cerrado(inv))
         Grupo(margen: const EdgeInsets.only(top: 8), hijos: <Widget>[
           Fila(
             titulo: '¿Cuántos números quieres llevar?',
@@ -757,6 +776,8 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
             style: t.textTheme.bodyLarge,
           ),
         )
+      else if (inv.sinImportes)
+        _grupoSinImportes(inv)
       else if (inv.personal)
         _grupoPersonal(inv)
       else
@@ -910,8 +931,10 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
               TextSpan(children: <InlineSpan>[
                 const TextSpan(text: 'Llevas '),
                 TextSpan(text: cuantos, style: fuerte),
-                const TextSpan(text: ' · cobras '),
-                TextSpan(text: cobro, style: fuerte),
+                if (!inv.sinImportes) ...<InlineSpan>[
+                  const TextSpan(text: ' · cobras '),
+                  TextSpan(text: cobro, style: fuerte),
+                ],
               ]),
               style: t.textTheme.bodyMedium,
             ),

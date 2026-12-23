@@ -1,4 +1,4 @@
-import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, Moneda, monedaDe, sanPorId;
+import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, Moneda, escribirDinero, monedaDe, sanPorId;
 import 'pagos_reales.dart';
 import 'sanes_reales.dart';
 
@@ -27,7 +27,8 @@ class Recibo {
   final String quienPago;
   final String quienCobro;
   final int monto;
-  final Moneda moneda;
+  /// Nula si el san no está entre los de la persona: el monto va sin símbolo.
+  final Moneda? moneda;
 
   /// «Cuota del jueves 3 de diciembre de 2026» o «Comisión del cobro del …».
   final String concepto;
@@ -66,7 +67,7 @@ class Recibo {
     return confirmado == null ? 'Confirmado' : '$lineaConfirmado por $quienCobro';
   }
 
-  String get linea => '$quienPago le pagó ${moneda.escribe(monto)} a $quienCobro';
+  String get linea => '$quienPago le pagó ${escribirDinero(monto, moneda)} a $quienCobro';
 
   /// El texto que se manda: una línea por dato.
   String get texto => 'Recibo MiSan N.º $numero\n'

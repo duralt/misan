@@ -8,29 +8,33 @@ class DatosCalculadora {
     required this.frecuencia,
     required this.primerCobro,
     required this.comision,
+    this.moneda = Moneda.dop,
   });
 
   /// Cuántos números (y cuántas fechas) tiene el san.
   final int numeros;
 
-  /// RD$ por número en cada fecha.
+  /// Por número en cada fecha, en [moneda].
   final int cuota;
   final Frecuencia frecuencia;
   final DateTime primerCobro;
 
   /// De 0 a 10 por ciento de cada entrega.
   final int comision;
+
+  /// La de los dos enlaces de fuera (la portada) es pesos.
+  final Moneda moneda;
 }
 
 const int numerosMinimos = 2;
 const int numerosMaximos = 100;
 
 /// Por qué no se puede calcular (nulo si se puede).
-String? errorDeCalculadora(int? numeros, int? cuota) {
+String? errorDeCalculadora(int? numeros, int? cuota, {required Moneda moneda}) {
   if (numeros == null || numeros < numerosMinimos || numeros > numerosMaximos) {
     return 'Pon entre $numerosMinimos y $numerosMaximos números.';
   }
-  if (cuota == null || cuota <= 0) return 'Pon la cuota por número, en pesos.';
+  if (cuota == null || cuota <= 0) return 'Pon la cuota por número, en ${moneda.palabra}.';
   return null;
 }
 
@@ -60,6 +64,7 @@ class ResultadoCalculadora {
           primerPago: d.primerCobro,
           organiza: yo,
           gananciaPct: d.comision,
+          moneda: d.moneda,
         );
 
   final SanNuevo san;

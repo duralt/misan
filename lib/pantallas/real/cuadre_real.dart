@@ -16,15 +16,19 @@ import '../../xlsx/escribir_xlsx.dart';
 import '../../widgets/cerrar_hoja.dart';
 
 /// El texto del saldo que da el servidor: positivo debe, negativo se le debe.
-String textoSaldoReal(int saldo, {required Moneda moneda}) {
+String textoSaldoReal(int saldo, {required Moneda? moneda}) {
   if (saldo == 0) return 'Al día';
-  if (saldo < 0) return 'Se le debe ${moneda.escribe(-saldo)}';
-  return 'Debe ${moneda.escribe(saldo)}';
+  if (saldo < 0) return 'Se le debe ${escribirDinero(-saldo, moneda)}';
+  return 'Debe ${escribirDinero(saldo, moneda)}';
 }
 
 /// Las filas del Excel del cuadre, tal cual las da el servidor (sin cuentas de la app).
-List<List<String>> filasDelCuadreReal(List<FilaCuadreReal> filas) => <List<String>>[
-      <String>['Persona', 'Pagado', 'Cobrado', 'Debía pagar', 'Debía cobrar', 'Debe', 'Se le debe'],
+List<List<String>> filasDelCuadreReal(List<FilaCuadreReal> filas, {required Moneda? moneda}) => <List<String>>[
+      <String>[
+        'Persona',
+        for (final String t in <String>['Pagado', 'Cobrado', 'Debía pagar', 'Debía cobrar', 'Debe', 'Se le debe'])
+          conMoneda(t, moneda),
+      ],
       for (final FilaCuadreReal f in filas)
         <String>[
           f.nombre,
@@ -182,7 +186,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                         child: OutlinedButton(
                           onPressed: () {
                             final String nombre = nombreDeCuadreReal(san, DateTime.now());
-                            descargarConAviso(context, nombre, escribirXlsx(filasDelCuadreReal(filas), hoja: 'Cuadre'));
+                            descargarConAviso(context, nombre, escribirXlsx(filasDelCuadreReal(filas, moneda: monedaDe(widget.sanId)), hoja: 'Cuadre'));
                           },
                           child: const Text('Descargar este cuadre (Excel)'),
                         ),

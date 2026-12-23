@@ -142,7 +142,7 @@ String? comprobanteEnviadoReal(CuotaReal c) {
 /// Lo que resume «Te toca»: las cuotas por pagar (lo ya enviado no cuenta) con su total, cuáles están atrasadas
 /// («1 atrasada: San de la oficina», o nulo) y los pagos que me toca confirmar. Filas del teléfono y fichas de la
 /// computadora.
-({List<CuotaReal> pagar, Map<Moneda, int> total, String? atrasadas, List<PagoReal> confirmar}) resumenDePagosReal() {
+({List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas, List<PagoReal> confirmar}) resumenDePagosReal() {
   final DateTime h = hoy;
   final List<CuotaReal> pagar = <CuotaReal>[for (final CuotaReal c in cuotasParaAhoraReal()) if (c.porMandar > 0) c];
   // F2: la cifra (lo que se debe en total) y, en rojo con icono, cuáles están atrasadas. F50: el san solo se nombra
@@ -161,9 +161,9 @@ String? comprobanteEnviadoReal(CuotaReal c) {
     if (deAntes > 0) deAntes == 1 ? '1 de antes de MiSan' : '$deAntes de antes de MiSan',
   ].join(' y ');
   // Cada moneda por su lado: nunca se suman entre sí.
-  final Map<Moneda, int> total = <Moneda, int>{};
+  final Map<Moneda?, int> total = <Moneda, int>{};
   for (final CuotaReal c in pagar) {
-    final Moneda m = monedaDe(c.sanId);
+    final Moneda? m = monedaDe(c.sanId);
     total[m] = (total[m] ?? 0) + c.porMandar;
   }
   return (
@@ -204,7 +204,7 @@ List<Widget> filasDePagosReal(BuildContext context, {bool resumen = false, bool 
     ));
   }
   if (resumen) {
-    final ({List<CuotaReal> pagar, Map<Moneda, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+    final ({List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
     if (pagar.isNotEmpty && !sinCuotas) {
       filas.add(Fila(
         inicio: const CuadritoIcono(IconoMiSan.cuota),
@@ -349,7 +349,7 @@ Widget _filaCuota(BuildContext context, CuotaReal c, DateTime h) {
 List<Widget> hijosDePagosTelefono(BuildContext context, {required String textoVacio}) {
   final DateTime h = hoy;
   final List<CuotaReal> paraAhora = cuotasParaAhoraReal();
-  final ({List<CuotaReal> pagar, Map<Moneda, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
+  final ({List<CuotaReal> pagar, Map<Moneda?, int> total, String? atrasadas, List<PagoReal> confirmar}) r = resumenDePagosReal();
   final List<Widget> otras = filasDePagosReal(context, sinCuotas: true);
   final List<Widget> masAdelante = filasMasAdelanteReal(context);
   final String? lineaMas = lineaMasAdelanteReal();
@@ -383,7 +383,7 @@ List<Widget> hijosDePagosTelefono(BuildContext context, {required String textoVa
 
 /// Los dos números de arriba de Pagos: «Por pagar ahora» (el total y cuántas cuotas) y «Por confirmar» (cuántos
 /// pagos me mandaron). F49: el que da cero no ocupa lugar.
-Widget _resumenPagosTelefono(BuildContext context, int cuotas, Map<Moneda, int> total, int confirmar) {
+Widget _resumenPagosTelefono(BuildContext context, int cuotas, Map<Moneda?, int> total, int confirmar) {
   final ColoresMiSan k = context.col;
   Widget caja(String etiqueta, String cifra, String linea, int flex) => Expanded(
         flex: flex,
@@ -640,13 +640,13 @@ Widget _filaCobro(BuildContext context, CuotaReal c) => filaDePago(
           : 'Cobras ${montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId))}',
     );
 
-String textoFilaCobro(String san, DateTime fecha, int neto, {required Moneda moneda}) {
+String textoFilaCobro(String san, DateTime fecha, int neto, {required Moneda? moneda}) {
   final String? llega = montoQueTeLlega(neto, moneda: moneda);
   return '$san · ${fechaCorta(fecha).toLowerCase()} ${fecha.year}: no pagas, cobras.${llega == null ? '' : ' Te llegan $llega.'}';
 }
 
 /// En una fecha en que cobro: lo que me llega («RD\$5,000»), o nulo si el servidor no da cifra (no se dice «Te llegan»).
-String? montoQueTeLlega(int neto, {required Moneda moneda}) => neto > 0 ? moneda.escribe(neto) : null;
+String? montoQueTeLlega(int neto, {required Moneda? moneda}) => neto > 0 ? escribirDinero(neto, moneda) : null;
 
 /// «pago por confirmar» / «pagos por confirmar» (sin la cifra: las fichas la ponen grande).
 String queDePagosPorConfirmar(int n) => n == 1 ? 'pago por confirmar' : 'pagos por confirmar';

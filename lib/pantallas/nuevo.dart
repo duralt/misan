@@ -20,6 +20,7 @@ import '../servidor/modo.dart';
 import '../servidor/servidor.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
+import '../widgets/selector_moneda.dart';
 import '../widgets/ayuda.dart';
 import '../widgets/barra.dart';
 import '../widgets/cerrar_hoja.dart';
@@ -657,6 +658,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Empieza con lo que se calculó: todos iguales, con esa cuota, frecuencia, primer cobro y comisión.
   void _ponerDeCalculadora(DatosCalculadora d) {
     _modalidad = ModalidadSan.igual;
+    _moneda = d.moneda;
     _participantes = d.numeros.clamp(modoReal ? 2 : 3, numerosMaximos).toInt();
     _cuota.text = '${d.cuota}';
     _frecuencia = d.frecuencia;
@@ -2105,6 +2107,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ayuda: 'Lo que se paga en cada fecha.',
           seguir: true,
           cuerpo: <Widget>[
+            SelectorMoneda(moneda: _moneda, alCambiar: (Moneda m) => setState(() => _moneda = m)),
+            if (_moneda == Moneda.usd)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(textoTodoEnDolares,
+                    style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ),
+            const SizedBox(height: 16),
             _campoGrande(
               llave: _porNumeros ? const Key('cuota-numero') : null,
               controlador: _porNumeros ? _valor : _cuota,
@@ -2116,7 +2126,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 if (_porNumeros) _sincronizar();
               },
             ),
-            _sugeridos(t, 'Montos sugeridos', <String>[_moneda.escribe(500), _moneda.escribe(1000), _moneda.escribe(2000), _moneda.escribe(5000)], (String s) {
+            _sugeridos(t, 'Montos sugeridos', <String>[for (final int n in montosSugeridos(_moneda)) _moneda.escribe(n)], (String s) {
               final String monto = s.replaceAll(RegExp(r'\D'), '');
               final TextEditingController ctl = _porNumeros ? _valor : _cuota;
               ctl.value = TextEditingValue(text: monto, selection: TextSelection.collapsed(offset: monto.length));

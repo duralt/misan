@@ -904,7 +904,11 @@ String _queFue(Movimiento x) {
 List<List<String>> filasDelCuadre(Cuadre c) {
   int suma(int Function(FilaCuadre) f) => c.filas.fold(0, (int a, FilaCuadre x) => a + f(x));
   return <List<String>>[
-    <String>['Persona', 'Números', 'Pagado', 'Cobrado', 'Debe', 'Se le debe'],
+    <String>[
+      'Persona',
+      'Números',
+      for (final String t in <String>['Pagado', 'Cobrado', 'Debe', 'Se le debe']) conMoneda(t, c.san.moneda),
+    ],
     for (final FilaCuadre f in c.filas)
       <String>[
         f.miembro.nombre,
@@ -928,7 +932,7 @@ List<List<String>> filasDelCuadre(Cuadre c) {
 /// La hoja «Movimientos»: fecha, entrega, quién, qué, monto, estado y comprobante sí/no. Las cuotas
 /// vencidas sin pago salen con el estado «atrasado».
 List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
-      <String>['Fecha', 'Entrega', '¿Quién?', '¿Qué?', 'Monto', 'Estado', 'Comprobante'],
+      <String>['Fecha', 'Entrega', '¿Quién?', '¿Qué?', conMoneda('Monto', c.san.moneda), 'Estado', 'Comprobante'],
       for (final Movimiento x in c.movimientos)
         <String>[
           _fecha(x.cuando),

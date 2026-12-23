@@ -13,6 +13,7 @@ import '../../real/sesion_real.dart';
 import '../../servidor/modo.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
+import '../../widgets/selector_moneda.dart';
 import '../../widgets/boton_volver.dart';
 import '../../widgets/campo_celular.dart';
 import '../../widgets/cerrar_hoja.dart';
@@ -36,8 +37,8 @@ String _organiza(String sanId) {
   return fila == null ? 'quien organiza' : _corto(l.nombreDe(fila));
 }
 
-const String textoCuentaNoDa =
-    'La cuenta de lo que hay que devolver no da pesos enteros; pídele a quien organiza que lo revise.';
+String textoCuentaNoDa(Moneda moneda) =>
+    'La cuenta de lo que hay que devolver no da ${moneda.palabra} enteros; pídele a quien organiza que lo revise.';
 
 /// Lo que dice la división, según quién la mira y en qué va.
 String textoDeDivision(DivisionReal d) {
@@ -426,7 +427,7 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
     final List<Widget> w = <Widget>[const SizedBox(height: 16)];
     final int? monto = d.monto, falta = d.falta;
     if (monto == null || falta == null) {
-      if (d.puedoPagar || soyA || d.miPapel == 'organizo') w.add(Text(textoCuentaNoDa, style: t.textTheme.bodyLarge));
+      if (d.puedoPagar || soyA || d.miPapel == 'organizo') w.add(Text(textoCuentaNoDa(d.moneda), style: t.textTheme.bodyLarge));
       return w;
     }
     w.add(Text('Lo ya pagado que le toca: ${d.dinero(monto)} · devuelto ${d.dinero(d.devuelto ?? 0)} · falta ${d.dinero(falta)}',
@@ -618,6 +619,10 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
     } else {
       cuerpo.add(Text(d.sanNombre, style: t.textTheme.titleMedium));
       cuerpo.add(const SizedBox(height: 8));
+      if (d.moneda == Moneda.usd) {
+        cuerpo.add(const PastillaDolares());
+        cuerpo.add(const SizedBox(height: 8));
+      }
       cuerpo.add(Text(
           d.numerosQuedan > 0 && d.numeros >= 1
               ? '${d.deNombre} se queda con ${numerosTexto(d.numerosQuedan)} y tú llevarías ${numerosTexto(d.numeros)}.'

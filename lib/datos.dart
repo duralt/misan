@@ -1429,7 +1429,7 @@ class DesgloseCobro {
   String get paraLector {
     final String g =
         ganancia > 0 ? '; de ahí, ${_sinRD(ganancia)} son la comisión de quien organiza' : '';
-    return 'Te llegan ${_sinRD(neto)} pesos. Los demás te pagan ${_sinRD(turno - cuotaPropia)}$g. '
+    return 'Te llegan ${_sinRD(neto)} ${moneda.palabra}. Los demás te pagan ${_sinRD(turno - cuotaPropia)}$g. '
         '$notaCuotaPropia${ganancia > 0 ? ' $notaGanancia' : ''}';
   }
 
@@ -5009,12 +5009,12 @@ String vistaPreviaRecordatorio(String id) {
   }
 }
 
-/// La moneda del san [sanId], para las filas del servidor que solo traen el id del san (cuotas, pagos). Si ese san
-/// no está entre los de la persona (no debería), pesos.
-Moneda monedaDe(String? sanId) => (sanId == null ? null : sanPorId(sanId))?.moneda ?? Moneda.dop;
+/// La moneda del san [sanId], para las filas del servidor que solo traen el id del san (cuotas, pagos). Nula si ese
+/// san no está entre los de la persona: nunca se da por hecho que es en pesos.
+Moneda? monedaDe(String? sanId) => sanId == null ? null : sanPorId(sanId)?.moneda;
 
-/// Un importe del san [sanId], con su moneda.
-String dineroDe(String? sanId, int n) => monedaDe(sanId).escribe(n);
+/// Un importe del san [sanId], con su moneda; de un san desconocido, el número solo («1,500»).
+String dineroDe(String? sanId, int n) => escribirDinero(n, monedaDe(sanId));
 
 /// La única puerta para leer un san por su id, con las divisiones aceptadas. Nulo si ese san no
 /// existe (nunca se cae a otro).

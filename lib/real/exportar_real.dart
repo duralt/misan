@@ -57,7 +57,12 @@ List<List<String>> cuadreDeSanReal(San san, int n) {
   }
   final List<List<String>> r = <List<String>>[
     <String>['Cuadre'],
-    <String>['Persona', for (int i = 0; i < n; i++) _dia(fechas[i]), 'Pagado', 'Le falta'],
+    <String>[
+      'Persona',
+      for (int i = 0; i < n; i++) _dia(fechas[i]),
+      conMoneda('Pagado', san.moneda),
+      conMoneda('Le falta', san.moneda),
+    ],
   ];
   final List<int> porFecha = List<int>.filled(n, 0);
   int pagadoTotal = 0;
@@ -103,13 +108,13 @@ List<List<String>> filasDeSanReal(San san) {
   final int n = fechas.length < cobros.length ? fechas.length : cobros.length;
   final List<List<String>> r = <List<String>>[
     <String>['MiSan', san.nombre],
-    <String>['Cuota por número', celdaNumerica(san.valorNumero)],
+    <String>[conMoneda('Cuota por número', san.moneda), celdaNumerica(san.valorNumero)],
     <String>['Fechas', '$n'],
     <String>[],
     ...cuadreDeSanReal(san, n),
     <String>[],
     <String>['Fechas de cobro'],
-    <String>['Fecha', 'Cobra', 'Números', 'Cobra en total'],
+    <String>['Fecha', 'Cobra', 'Números', conMoneda('Cobra en total', san.moneda)],
   ];
   int totalCobra = 0;
   int totalUnidades = 0;
@@ -129,7 +134,14 @@ List<List<String>> filasDeSanReal(San san) {
   r
     ..add(<String>[])
     ..add(<String>['Pagos por fecha'])
-    ..add(<String>['Fecha', 'Persona', 'Debe', 'Confirmado', 'Enviado', 'Estado']);
+    ..add(<String>[
+      'Fecha',
+      'Persona',
+      conMoneda('Debe', san.moneda),
+      conMoneda('Confirmado', san.moneda),
+      conMoneda('Enviado', san.moneda),
+      'Estado',
+    ]);
   int debe = 0;
   int confirmado = 0;
   int enviado = 0;
