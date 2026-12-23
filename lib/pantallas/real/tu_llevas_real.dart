@@ -110,6 +110,10 @@ class FilaTuLlevas extends StatelessWidget {
     final TextTheme tt = Theme.of(context).textTheme;
     final int mios = san.numerosDe(yo);
     final int paga = san.cuotaDeUnidades(mios);
+    final String pagas = 'Pagas ${rd(paga)} cada ${_periodo(san)}';
+    final String cobras = 'cobras ${rd(paga * _fechasDe(san))}';
+    // Si no cabe en un renglón, solo se parte después del «·» (espacios de no separación): la cifra nunca queda sola.
+    String junto(String t) => t.replaceAll(' ', '\u00A0');
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Row(
@@ -123,7 +127,8 @@ class FilaTuLlevas extends StatelessWidget {
                       style: TextStyle(
                           fontFamily: familiaLetra, fontSize: 15.5, height: 1.3, fontWeight: FontWeight.w700, color: k.tinta)),
                   const SizedBox(height: 2),
-                  Text('Pagas ${rd(paga)} cada ${_periodo(san)} · cobras ${rd(paga * _fechasDe(san))}',
+                  Text('${junto(pagas)}\u00A0· ${junto(cobras)}',
+                      semanticsLabel: '$pagas · $cobras',
                       style: tt.bodyMedium!.copyWith(color: k.tintaSuave)),
                 ],
               ),
