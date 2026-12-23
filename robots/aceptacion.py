@@ -5899,21 +5899,24 @@ def _r29_perfil(p, I, E):
     _r29_idioma_en_base(p, E["cuenta"], "es", "tras elegir «Español»")
 
 
+R29_LOCALES = {"en": "en-US", "fr": "fr-FR"}
+
+
 def _r29_invitacion(I, E, san):
-    """El enlace del san abierto sin sesión en un aparato nuevo: sale en español; si trae la pastilla, se cambia el idioma."""
-    ES = _r29_Idioma("es", "Español")
+    """El enlace del san abierto sin sesión en un aparato nuevo: sale en el idioma del aparato si es inglés o francés,
+    y en español con cualquier otro (0.45.0: el idioma se toma de la configuración del celular)."""
     Z = u.Robot(R26_TAG[0].lower() + "z", "Zoe")   # solo presta el navegador: no es una cuenta
+    ruta = "#/u/" + san["clave"].replace("-", "").upper()
     try:
-        p = g.contexto(Z, sesion=False)
-        u.abrir_app(Z, "#/u/" + san["clave"].replace("-", "").upper())
-        _r26_ver(p, r"te invita a su san|te invitó", "en un aparato nuevo la invitación debe salir en español", espera=25)
+        p = g.contexto(Z, sesion=False, locale=R29_LOCALES[I.codigo])
+        u.abrir_app(Z, ruta)
+        veo(p, I.Tx("{organiza} te invita a su san", fin=False),
+            f"aparato en {I.nombre}, sin sesión: la invitación debe salir en {I.nombre} («{I.T('{organiza} te invita a su san')}»)", espera=25)
         p.wait_for_timeout(1500)
-        hay_pastilla = _r29_hay_boton(p, _r29_pastilla(ES, ES), 3)
-        print(f"DIAG {R26_TAG[0]} invitación sin sesión: {'con' if hay_pastilla else 'sin'} pastilla de idioma", flush=True)
-        if hay_pastilla:
-            _r29_elegir_en_pastilla(p, ES, I, "invitación")
-        p.wait_for_timeout(1500)
-        _r29_capturar(p, I, E, "7-invitacion", traducida=hay_pastilla)
+        _r29_capturar(p, I, E, "7-invitacion")
+        p = g.contexto(Z, sesion=False, locale="de-DE")
+        u.abrir_app(Z, ruta)
+        _r26_ver(p, r"te invita a su san", "aparato en alemán, sin sesión: la invitación debe salir en español", espera=25)
     finally:
         u.cerrar_contexto(Z)
 
