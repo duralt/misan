@@ -5776,7 +5776,8 @@ def _r29_pregunta(p, I):
     """La clave (en español) de la pregunta del paso a paso que está en pantalla."""
     textos = [str(x) for x in u.leidos(p)]
     for clave in R29_PREGUNTAS:
-        rx = re.compile(I.Tx(clave, fin=False))
+        # sin anclar el principio: el encabezado se lee «Pregunta 1 · ¿Cómo se llama tu san? · …» (como TITULOS en español)
+        rx = re.compile(I.Tx(clave, fin=False)[1:])
         if any(rx.search(t) for t in textos):
             return clave
     return None
