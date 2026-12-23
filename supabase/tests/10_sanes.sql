@@ -34,7 +34,7 @@ select lives_ok($$ select public.invitar(current_setting('t.san')::uuid, 'Ana Lu
 select throws_ok($$ select public.invitar(current_setting('t.san')::uuid, 'Pedro', '809-555-0099', 4) $$,
   'P0001', 'Pasa el tope de 3 por persona', 'No se pasa el tope por persona');
 select throws_ok($$ select public.invitar(current_setting('t.san')::uuid, 'Pedro', '809-555-0099', 2) $$,
-  'P0001', 'Solo quedan 1 números', 'No se pasa el cupo');
+  'P0001', 'Solo queda 1 número', 'No se pasa el cupo');
 select throws_ok($$ select public.invitar(current_setting('t.san')::uuid, 'Ana', '+18095550004', 1) $$,
   'P0001', 'Ya invitaste a ese número', 'No se invita dos veces al mismo número');
 
@@ -78,7 +78,7 @@ select throws_ok($$ select public.unirse_con_clave('ZZZZ-9999', 1) $$,
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.unirse_con_clave(current_setting('t.clave'), 1) $$,
-  'P0001', 'Solo quedan 0 números', 'Con el cupo lleno nadie más entra');
+  'P0001', 'Ya no quedan números', 'Con el cupo lleno nadie más entra');
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select is((select count(*)::int from public.buscar_por_telefono(array['+18095550001', '+18095550099'])), 1,

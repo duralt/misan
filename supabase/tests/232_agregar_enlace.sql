@@ -44,7 +44,7 @@ select is(pg_temp.nom(current_setting('t.b')::uuid), 'Mamá', 'Con etiqueta: la 
 select set_config('t.c', (select miembro_id::text from public.agregar_enlace(current_setting('t.s')::uuid, 1)), true);
 select is(pg_temp.nom(current_setting('t.c')::uuid), 'Invitación 2', 'La siguiente sin etiqueta usa el menor número libre');
 select throws_ok($$ select * from public.agregar_enlace(current_setting('t.s')::uuid, 1, repeat('x', 61)) $$, 'P0001', 'El nombre va hasta 60 letras', 'Etiqueta de más de 60 letras');
-select throws_ok($$ select * from public.agregar_enlace(current_setting('t.s')::uuid, 1) $$, 'P0001', 'Solo quedan 0 números', 'Los números ya están reservados: no caben más');
+select throws_ok($$ select * from public.agregar_enlace(current_setting('t.s')::uuid, 1) $$, 'P0001', 'Ya no quedan números', 'Los números ya están reservados: no caben más');
 select is((select count(*)::int from public.invitaciones_del_san(current_setting('t.s')::uuid)), 3, 'invitaciones_del_san trae a quienes se crearon con agregar_enlace');
 select is((select count(*)::int from public.miembros_contacto c join public.miembros m on m.id = c.miembro_id where m.san_id = current_setting('t.s')::uuid and m.rol = 'miembro'), 0, 'Sin teléfono: no hay contacto');
 select pg_temp.como(pg_temp.p(2));
