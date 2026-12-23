@@ -8,7 +8,6 @@ import '../servidor/servidor.dart';
 import 'avisos_reales.dart';
 import 'sanes_reales.dart';
 import 'sesion_real.dart';
-import 'whatsapp_real.dart' show waPropio;
 
 Object? _servidorAlDia;
 String? _personaAlDia;
@@ -21,7 +20,6 @@ void olvidarTextosDelIdiomaAnterior() {
   sanesReales.error = null;
   sanesReales.franjaArmar.clear();
   avisosReales.error = null;
-  waPropio.error = null;
 }
 
 /// Con sesión, le dice a la cuenta el idioma elegido aquí (o el que se está usando).
