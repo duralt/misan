@@ -87,7 +87,7 @@ class _Recorrido {
   final WidgetTester tester;
   final List<String> fallos = <String>[];
   String donde = 'al abrir';
-  late final FlutterExceptionHandler? _antes;
+  late final void Function(FlutterErrorDetails)? _antes;
 
   /// Deja asentar la pantalla y baja por todo lo que tenga, para que las listas perezosas se construyan.
   Future<void> ver(String pantalla) async {

@@ -1,4 +1,4 @@
-import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, Moneda, escribirDinero, monedaDe, sanPorId;
+import '../datos.dart' show fechaCorta, fechaSinDia, fechaLarga, Moneda, escribirDinero, monedaDe, sanPorId, enMinuscula;
 import '../idioma.dart';
 import 'pagos_reales.dart';
 import 'sanes_reales.dart';
