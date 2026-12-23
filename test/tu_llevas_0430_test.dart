@@ -136,4 +136,36 @@ void main() {
     expect(find.text('¿Cuántos números llevas tú?'), findsOneWidget);
     await cerrar(tester);
   });
+
+  testWidgets('sin conexión: la hoja lo dice y los botones vuelven a servir', (WidgetTester tester) async {
+    final ServidorFalso f = conSan();
+    f.alLlamar = (String fn, Map<String, Object?> d) {
+      if (fn == 'cambiar_mis_numeros') throw Exception('sin red');
+    };
+    await abrir(tester, f);
+    await tocar(tester, find.text('Cambiar'));
+    await tocar(tester, boton(Icons.add_rounded));
+    await tocar(tester, find.widgetWithText(FilledButton, 'Guardar'));
+    expect(find.text('No pudimos guardar. Revisa tu conexión e inténtalo de nuevo.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar')).onPressed, isNotNull);
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cancelar')).onPressed, isNotNull);
+    await cerrar(tester);
+  });
+
+  testWidgets('si guardó pero volver a leer tarda, la hoja se cierra como guardada', (WidgetTester tester) async {
+    final ServidorFalso f = conSan();
+    f.alLlamar = (String fn, Map<String, Object?> d) {
+      if (fn == 'cambiar_mis_numeros') f.demora = const Duration(seconds: 25);
+    };
+    await abrir(tester, f);
+    await tocar(tester, find.text('Cambiar'));
+    await tocar(tester, boton(Icons.add_rounded));
+    await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cuántos números llevas tú?'), findsNothing);
+    expect(find.text('Listo: ahora llevas 2 números.'), findsOneWidget);
+    f.demora = null;
+    await cerrar(tester);
+  });
 }

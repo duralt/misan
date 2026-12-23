@@ -10,6 +10,7 @@ import '../excel.dart'
     show DatosExcel, FilaImportada, fechasAMedida, modeloXlsx, nombreDePlantilla, plantillaXlsx, porFechaDeFilas,
         sanDeImportacion, tamanoDeFecha;
 import 'importar.dart' show argumentoMigrar, verFechasAMedida;
+import 'real/tu_llevas_real.dart' show CajaTuLlevas, CuentasDeMisNumeros, periodoDeCobro;
 import '../datos.dart';
 import '../real/acciones_reales.dart';
 import '../real/caja_negra.dart' show cajaNegra, claveBorradorNuevo;
@@ -90,6 +91,8 @@ enum _Q {
   /// Solo en «Editar el san»: el tope de personas y la fecha preferida, cada uno en su pregunta.
   topePersonas,
   fechaPreferida,
+  /// Solo al crear por números, desde la fila «Tú llevas» del resumen: no es una pregunta numerada.
+  misNumeros,
   resumen,
 }
 
@@ -164,6 +167,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// 0.42.0: «Dejar que cada quien diga cuándo prefiere cobrar» (por números con sorteo).
   bool _pideFecha = false;
+
+  /// 0.43.0: «Tú llevas» al crear (por números), en MITADES de número, para que no cambie de sentido al poner o quitar
+  /// «Medio número»; nulo = sin elegir.
+  int? _llevoMitades;
 
   /// Por números con fechas a mano (0.33.0): «Pongo un máximo» (si no, «Sin tope») y ese máximo.
   bool _topeAMano = false;
@@ -454,6 +461,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'kVarios': _kVarios,
         'duracionTocada': _duracionTocada,
         'pideFecha': _pideFecha,
+        'llevoMitades': _llevoMitades,
         'codigo': _codigo,
         'nombre': _nombre.text,
         'cuota': _cuota.text,
@@ -534,6 +542,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _kVarios = (c['kVarios'] as bool?) ?? false;
     _duracionTocada = (c['duracionTocada'] as bool?) ?? false;
     _pideFecha = (c['pideFecha'] as bool?) ?? false;
+    _llevoMitades = c['llevoMitades'] as int?;
     _nombre.text = (c['nombre'] as String?) ?? '';
     _cuota.text = (c['cuota'] as String?) ?? '';
     _valor.text = (c['valor'] as String?) ?? _valor.text;
@@ -893,6 +902,27 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     return f < 1 ? _tope : (f > 10 ? 10 : f);
   }
 
+  /// 0.43.0: se ofrece «Tú llevas» al crear por números. Desde Excel no: mis números ya salen de la lista.
+  bool get _ofreceLlevo => modoReal && !_modoEditar && _porNumeros && _excel == null && !_listaPerdida;
+
+  int get _escalaLlevo => _medios ? 2 : 1;
+
+  /// Lo más que puedo llevar (en unidades): los números del san, el máximo por persona y, con sorteo, lo que cobra
+  /// una fecha (cada persona cobra todo el mismo día).
+  int get _maxLlevo {
+    int m = _numeros;
+    if (!_sinTope && _topeUsado < m) m = _topeUsado;
+    if (!_aMano && _porFecha > 0 && _porFecha < m) m = _porFecha;
+    return (m < 1 ? 1 : m) * _escalaLlevo;
+  }
+
+  /// Lo que llevo (en unidades): lo elegido, o un número; recortado a [_maxLlevo] si otra respuesta lo dejó fuera.
+  int get _llevo {
+    final int? mitades = _llevoMitades;
+    final int u = mitades == null ? _escalaLlevo : mitades * _escalaLlevo ~/ 2;
+    return u < 1 ? 1 : (u > _maxLlevo ? _maxLlevo : u);
+  }
+
   /// Cuántas fechas y cuántas cuotas: en «por números» son las fechas de cobro.
   int get _cantidad => _porNumeros ? _nFechas : _participantes;
 
@@ -1072,6 +1102,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       fechasAMedida: _medida,
       migrar: _migrar && modoReal,
       pideFecha: _pideFecha && _preguntaOrdenNumeros && !_aMano,
+      misUnidades: _ofreceLlevo ? _llevo : null,
     );
 
   void _crear() {
@@ -2380,6 +2411,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           seguir: true,
           cuerpo: <Widget>[_grupoOpciones(<Widget>[_filaPideFecha()])],
         );
+      case _Q.misNumeros:
+        return _preguntaMisNumeros();
       case _Q.resumen:
         return (
           titulo: _modoEditar ? 'Editar el san' : 'Así queda tu san',
@@ -2388,6 +2421,41 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           cuerpo: _modoEditar ? _cuerpoEditar(t) : _cuerpoResumen(t)
         );
     }
+  }
+
+  /// 0.43.0: «¿Cuántos números llevas tú?», con «Guardar y volver».
+  ({String titulo, String? ayuda, List<Widget> cuerpo, bool seguir}) _preguntaMisNumeros() {
+    final int escala = _escalaLlevo;
+    final int llevo = _llevo;
+    final int menos = anteriorCantidad(llevo, escala);
+    final int mas = siguienteCantidad(llevo, escala);
+    void poner(int u) => setState(() => _llevoMitades = u * 2 ~/ escala);
+    return (
+      titulo: '¿Cuántos números llevas tú?',
+      ayuda: 'Lo que pagas y lo que cobras sale de aquí. Podrás cambiarlo mientras no se haya hecho la rifa.',
+      seguir: true,
+      cuerpo: <Widget>[
+        CajaTuLlevas(
+          child: BotonesContador(
+            texto: cantidadCorta(llevo, escala),
+            escala: escala,
+            unidad: llevo <= escala ? 'número' : 'números',
+            tooltipMenos: 'Uno menos',
+            tooltipMas: 'Uno más',
+            alMenos: menos >= 1 ? () => poner(menos) : null,
+            alMas: mas <= _maxLlevo ? () => poner(mas) : null,
+          ),
+        ),
+        const SizedBox(height: 12),
+        CuentasDeMisNumeros(
+          periodo: periodoDeCobro(_frecuencia.name, aMedida: _medida != null),
+          unidades: llevo,
+          valorNumero: _valorNumero,
+          escala: escala,
+          fechas: _cantidad,
+        ),
+      ],
+    );
   }
 
   /// «Cambiar el nombre», «Cambiar la cuota»…: el título de una pregunta abierta desde el resumen.
@@ -2620,6 +2688,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             if (_preguntaOrdenNumeros && !_aMano)
               _filaResumen('Fecha preferida', _pideFecha ? 'Cada quien la dice' : 'No se pregunta', _Q.orden),
             _filaResumen('Máximo por persona', _sinTope ? 'Sin tope' : contar(_topeUsado, 'número', 'números'), _Q.maximo),
+            if (_ofreceLlevo) _filaResumen('Tú llevas', cantidadTexto(_llevo, _escalaLlevo), _Q.misNumeros),
             _filaResumen('Reparte los números', _asigna == AsignaNumeros.organizadora ? 'Tú' : 'Cada quien al entrar', _Q.reparte),
           ] else ...<Widget>[
             if (_migrar)
@@ -2976,7 +3045,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       _errorReal = null;
     });
     try {
-      await editarSanReal(san.id, cambios).timeout(const Duration(seconds: 20));
+      await editarSanReal(san.id, cambios);
     } on ErrorDeServidor catch (e) {
       if (!mounted) return;
       setState(() {
@@ -3080,7 +3149,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final int n = l.indexOf(_q);
     final bool numerada = n >= 0;
     // G9: al cambiar una respuesta desde el resumen no hay barra ni «Pregunta n de N».
-    final bool cambiando = _modoEditar ? _q != _Q.resumen : _editando && _q != _Q.resumen && numerada;
+    final bool cambiando = _modoEditar ? _q != _Q.resumen : _editando && _q != _Q.resumen && (numerada || _q == _Q.misNumeros);
     // 0.41.1: desde la segunda pregunta, «Atrás» a la izquierda de la barra (no al cambiar desde el resumen).
     // Si «Nuevo san» abrió en esta pregunta (calculadora, Excel), no hay anterior: «Atrás» saldría de la pantalla.
     final bool conAtras = numerada && n >= 1 && !cambiando && _q != _inicio;

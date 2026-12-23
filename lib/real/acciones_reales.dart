@@ -45,8 +45,9 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
   if (porNumeros && !n.sinTope && !cantidadValida(n.topeNumeros, escala)) {
     throw ErrorDeServidor(textoMediosOEnteros);
   }
-  // Mis números al crear: uno (o ½ si el tope es de medio); en /armar se ponen los de verdad.
-  final int misUnidades = porNumeros && !n.sinTope && n.topeNumeros < escala ? n.topeNumeros : escala;
+  // Mis números al crear: los elegidos en «Tú llevas»; si no, uno (o ½ si el tope es de medio). /armar parte de ellos.
+  final int misUnidades =
+      n.misUnidades ?? (porNumeros && !n.sinTope && n.topeNumeros < escala ? n.topeNumeros : escala);
   return <String, Object?>{
     'nombre': n.nombre.trim(),
     'modalidad': porNumeros ? 'por_numeros' : 'igual',
@@ -1023,9 +1024,19 @@ Future<void> tomarMasReal(String sanId, int unidades, int escala) async {
 
 // ---------- Cambiar mis números y «Editar el san» (0.43.0) ----------
 
+/// Como [_llamarYLeer], con 20 s para la llamada. Una vez que el servidor respondió bien ya quedó guardado: si volver
+/// a leer falla o tarda, no cuenta como error.
+Future<Object?> _guardarYLeer(String funcion, Map<String, Object?> datos) async {
+  final Object? r = await vigilarSesion(() => servidor.rpc(funcion, datos)).timeout(const Duration(seconds: 20));
+  try {
+    await recargarTrasGuardar().timeout(const Duration(seconds: 10));
+  } catch (_) {}
+  return r;
+}
+
 /// `cambiar_mis_numeros`: [unidades] es la cantidad FINAL que queda llevando quien llama.
 Future<void> cambiarMisNumerosReal(String sanId, int unidades, int escala) async {
-  await _llamarYLeer(
+  await _guardarYLeer(
       'cambiar_mis_numeros', <String, Object?>{'p_san': sanId, 'p_numeros': numerosDelServidor(unidades, escala)});
 }
 
@@ -1074,6 +1085,6 @@ bool cambioQueAvisa(Map<String, Object?> cambios) => const <String>[
 
 /// `editar_san`: solo lo que cambió. Devuelve a cuántas personas se les avisó.
 Future<int> editarSanReal(String sanId, Map<String, Object?> cambios) async {
-  final Object? r = await _llamarYLeer('editar_san', <String, Object?>{'p_san': sanId, 'p': cambios});
+  final Object? r = await _guardarYLeer('editar_san', <String, Object?>{'p_san': sanId, 'p': cambios});
   return r is Map ? _enteroDe(r['avisados']) : 0;
 }

@@ -23,11 +23,80 @@ bool puedeCambiarMisNumeros(San san) =>
     !(san.cobrosFijos ?? const <List<Cobro>>[]).any((List<Cobro> f) => f.any((Cobro c) => c.miembro == yo));
 
 /// «semana», «quincena», «mes» (o «fecha», con fechas a la medida).
-String _periodo(San san) => san.aMedida
-    ? 'fecha'
-    : (san.frecuencia == 'semanal' ? 'semana' : (san.frecuencia == 'quincenal' ? 'quincena' : 'mes'));
+String periodoDeCobro(String? frecuencia, {bool aMedida = false}) =>
+    aMedida ? 'fecha' : (frecuencia == 'semanal' ? 'semana' : (frecuencia == 'quincenal' ? 'quincena' : 'mes'));
+
+String _periodo(San san) => periodoDeCobro(san.frecuencia, aMedida: san.aMedida);
 
 int _fechasDe(San san) => san.numerosPorFecha <= 0 ? 0 : san.numeros ~/ san.numerosPorFecha;
+
+/// La caja de borde redondeado de «¿Cuántos números llevas tú?».
+class CajaTuLlevas extends StatelessWidget {
+  const CajaTuLlevas({super.key, this.fondo, required this.child});
+
+  final Color? fondo;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: fondo ?? context.col.tarjeta,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: context.col.borde),
+        ),
+        child: child,
+      );
+}
+
+/// «Pagas cada mes» y «Cobras una vez» llevando [unidades]: la usan la hoja y el paso a paso de «Nuevo san».
+class CuentasDeMisNumeros extends StatelessWidget {
+  const CuentasDeMisNumeros(
+      {super.key,
+      required this.periodo,
+      required this.unidades,
+      required this.valorNumero,
+      required this.escala,
+      required this.fechas});
+
+  final String periodo;
+  final int unidades;
+  final int valorNumero;
+  final int escala;
+  final int fechas;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData t = Theme.of(context);
+    final ColoresMiSan k = context.col;
+    final int paga = unidades * valorNumero ~/ escala;
+    Widget linea(String nombre, String valor) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: MergeSemantics(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 4,
+              children: <Widget>[
+                Text(nombre, style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
+                Text(valor, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+        );
+    return CajaTuLlevas(
+      fondo: Color.alphaBlend(k.primarioClaro.withValues(alpha: 0.5), k.tarjeta),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          linea('Pagas cada $periodo', rd(paga)),
+          Divider(height: 1, thickness: 1, color: k.borde),
+          linea('Cobras una vez', rd(paga * fechas)),
+        ],
+      ),
+    );
+  }
+}
 
 /// La fila «Tú llevas 1 número · Pagas… · cobras… · Cambiar».
 class FilaTuLlevas extends StatelessWidget {
@@ -155,6 +224,13 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
         _guardando = false;
         _error = e.sesionVencida ? null : e.mensaje;
       });
+    } catch (_) {
+      // Sin conexión o sin respuesta: los botones vuelven a servir.
+      if (!mounted) return;
+      setState(() {
+        _guardando = false;
+        _error = 'No pudimos guardar. Revisa tu conexión e inténtalo de nuevo.';
+      });
     }
   }
 
@@ -163,38 +239,12 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
     final ThemeData t = Theme.of(context);
     final ColoresMiSan k = context.col;
     final int escala = _san.escala;
-    final int paga = _san.cuotaDeUnidades(_unidades);
     final int menos = anteriorCantidad(_unidades, escala);
     final int mas = siguienteCantidad(_unidades, escala);
     final String libres = _libres == 0
         ? 'no quedan libres'
         : '${_libres <= escala ? 'queda' : 'quedan'} ${cantidadSola(_libres, escala)} '
             '${_libres <= escala ? 'libre' : 'libres'}';
-
-    Widget caja(Color fondo, Widget hijo) => Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: fondo,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: k.borde),
-          ),
-          child: hijo,
-        );
-
-    Widget linea(String nombre, String valor) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: MergeSemantics(
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
-              runSpacing: 4,
-              children: <Widget>[
-                Text(nombre, style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
-                Text(valor, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700)),
-              ],
-            ),
-          ),
-        );
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.viewPaddingOf(context).bottom),
@@ -207,9 +257,8 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
           Text('Puedes cambiarlo mientras no se haya hecho la rifa.',
               style: t.textTheme.bodyMedium!.copyWith(color: k.tintaSuave)),
           const SizedBox(height: 16),
-          caja(
-            k.tarjeta,
-            BotonesContador(
+          CajaTuLlevas(
+            child: BotonesContador(
               texto: cantidadCorta(_unidades, escala),
               escala: escala,
               unidad: _unidades <= escala ? 'número' : 'números',
@@ -220,16 +269,12 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
             ),
           ),
           const SizedBox(height: 12),
-          caja(
-            Color.alphaBlend(k.primarioClaro.withValues(alpha: 0.5), k.tarjeta),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                linea('Pagas cada ${_periodo(_san)}', rd(paga)),
-                Divider(height: 1, thickness: 1, color: k.borde),
-                linea('Cobras una vez', rd(paga * _fechasDe(_san))),
-              ],
-            ),
+          CuentasDeMisNumeros(
+            periodo: _periodo(_san),
+            unidades: _unidades,
+            valorNumero: _san.valorNumero,
+            escala: escala,
+            fechas: _fechasDe(_san),
           ),
           const SizedBox(height: 10),
           Text('Máximo ${cantidadSola(_tope, escala)} por persona · $libres.',
