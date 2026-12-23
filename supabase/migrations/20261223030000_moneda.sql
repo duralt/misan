@@ -745,8 +745,6 @@ begin
 end;
 $function$;
 
--- «El monto pasa…» y «El monto no cuadra…» escriben el importe sin la coma de miles, igual que antes: por eso el replace
-
 -- copia de 20261210100000_textos_pulido.sql
 CREATE OR REPLACE FUNCTION public.enviar_pago(p_fecha uuid, p_para_miembro uuid, p_monto integer, p_captura_path text DEFAULT NULL::text)
  RETURNS uuid
@@ -816,13 +814,13 @@ begin
   v_falta := v_debe - v_ya;
   if v_falta <= 0 then raise exception 'Ya no te falta nada por pagar en esa fecha'; end if;
   if p_monto > v_falta then
-    raise exception 'El monto pasa lo que te falta por pagar (%)', replace(public.dinero(v_falta, s.moneda), ',', '');
+    raise exception 'El monto pasa lo que te falta por pagar (%)', public.dinero(v_falta, s.moneda);
   end if;
   -- el monto y el destino salen de la misma liquidación que mis_pagos_de_fecha: ni de más, ni de menos, ni a otra persona
   select q.* into fila from public.cuotas_por_pagar(p_fecha, v_yo) q where q.para_miembro_id = p_para_miembro;
   if fila.para_miembro_id is null then raise exception 'A esa persona no le toca cobrar en esa fecha'; end if;
   if p_monto <> fila.monto then
-    raise exception 'El monto no cuadra: a % le tocan % de tu parte.', fila.para_nombre, replace(public.dinero(fila.monto, s.moneda), ',', '');
+    raise exception 'El monto no cuadra: a % le tocan % de tu parte.', fila.para_nombre, public.dinero(fila.monto, s.moneda);
   end if;
   select p.id, p.estado, p.captura_path into v_pago, v_estado, v_cap from public.pagos p
    where p.fecha_id = p_fecha and p.de_miembro_id = v_yo and p.para_miembro_id = p_para_miembro
@@ -887,7 +885,7 @@ begin
   -- lo enviado y todavía sin revisar también cuenta para no pasarse
   v_falta := v_falta - coalesce((select sum(g.monto) from public.pagos g where g.salida_id = p_salida and g.estado = 'enviado'), 0)::integer;
   if v_falta <= 0 then raise exception 'Ya no falta devolver nada'; end if;
-  if p_monto > v_falta then raise exception 'El monto pasa lo que falta devolver (%)', replace(public.dinero(v_falta, public.san_moneda(x.san_id)), ',', ''); end if;
+  if p_monto > v_falta then raise exception 'El monto pasa lo que falta devolver (%)', public.dinero(v_falta, public.san_moneda(x.san_id)); end if;
   insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado, captura_path, salida_id)
   values (public.fecha_de_cobro(l.id), t.id, l.id, 'devolucion', p_monto, 'enviado', p_captura_path, p_salida)
   returning id into v_pago;
@@ -922,7 +920,7 @@ begin
   select c.falta into v_falta from public.cuenta_de_division(p_division) c;
   v_falta := v_falta - coalesce((select sum(g.monto) from public.pagos g where g.division_id = p_division and g.estado = 'enviado'), 0)::integer;
   if v_falta <= 0 then raise exception 'Ya no falta pagar nada'; end if;
-  if p_monto > v_falta then raise exception 'El monto pasa lo que falta pagar (%)', replace(public.dinero(v_falta, public.san_moneda(d.san_id)), ',', ''); end if;
+  if p_monto > v_falta then raise exception 'El monto pasa lo que falta pagar (%)', public.dinero(v_falta, public.san_moneda(d.san_id)); end if;
   insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado, captura_path, division_id)
   values (public.fecha_de_cobro(d.miembro_id), d.nuevo_miembro_id, d.miembro_id, 'devolucion', p_monto, 'enviado', p_captura_path, p_division)
   returning id into v_pago;

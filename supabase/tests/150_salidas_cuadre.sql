@@ -94,7 +94,7 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000005');
 select lives_ok($$ select public.responder_salida(current_setting('t.sal')::uuid, true) $$, 'La persona nueva acepta');
 select is((select estado from public.salidas where id = current_setting('t.sal')::uuid), 'por_devolver', 'Queda por devolver');
 select results_eq($$ select monto, devuelto, falta from public.cuenta_de_salida(current_setting('t.sal')::uuid) $$, $$ values (6000, 0, 6000) $$, 'La cuenta: RD$6,000 confirmados, nada devuelto');
-select throws_ok($$ select public.pagar_devolucion(current_setting('t.sal')::uuid, 6500) $$, 'P0001', 'El monto pasa lo que falta devolver (RD$6000)', 'No devuelve de más');
+select throws_ok($$ select public.pagar_devolucion(current_setting('t.sal')::uuid, 6500) $$, 'P0001', 'El monto pasa lo que falta devolver (RD$6,000)', 'No devuelve de más');
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$ select public.pagar_devolucion(current_setting('t.sal')::uuid, 1000) $$, 'P0001', 'Solo quien toma el número devuelve lo pagado', 'Otro no devuelve por ella');
 select pg_temp.como('a0000000-0000-4000-8000-000000000005');
@@ -238,7 +238,7 @@ select results_eq($$ select monto, devuelto, falta from public.cuenta_de_divisio
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select throws_ok($$ select public.pagar_devolucion_division(current_setting('t.d4')::uuid, 1000) $$, 'P0001', 'Solo quien entra por la división paga su parte', 'Otra persona no paga por Eddy');
 select pg_temp.como('a0000000-0000-4000-8000-000000000005');
-select throws_ok($$ select public.pagar_devolucion_division(current_setting('t.d4')::uuid, 5000) $$, 'P0001', 'El monto pasa lo que falta pagar (RD$4000)', 'No paga de más');
+select throws_ok($$ select public.pagar_devolucion_division(current_setting('t.d4')::uuid, 5000) $$, 'P0001', 'El monto pasa lo que falta pagar (RD$4,000)', 'No paga de más');
 select lives_ok($$ select public.pagar_devolucion_division(current_setting('t.d4')::uuid, 4000) $$, 'Eddy paga RD$4,000');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select lives_ok($$ select public.revisar_pago((select id from public.pagos where division_id = current_setting('t.d4')::uuid and estado = 'enviado'), 'confirmado') $$, 'Darío confirma');

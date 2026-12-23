@@ -143,8 +143,8 @@ select is(public.recordar_pago(pg_temp.fecha('Usd', 1), pg_temp.m('paga')), 'avi
 select matches(pg_temp.aviso_a('paga', 'recordatorio'), 'te recuerda tu cuota de US\$1,500 ·', 'El recordatorio dice US$');
 select pg_temp.como(current_setting('t.paga')::uuid);
 select throws_ok($$ select public.enviar_pago(pg_temp.fecha('Usd', 1), pg_temp.m('cobra'), 2000) $$, 'P0001',
-  'El monto pasa lo que te falta por pagar (US$1500)', 'El error de pasarse, en dólares');
-select throws_like($$ select public.enviar_pago(pg_temp.fecha('Usd', 1), pg_temp.m('cobra'), 100) $$, 'El monto no cuadra: a % le tocan US$1500 de tu parte.', 'Y el de no cuadrar');
+  'El monto pasa lo que te falta por pagar (US$1,500)', 'El error de pasarse, en dólares');
+select throws_like($$ select public.enviar_pago(pg_temp.fecha('Usd', 1), pg_temp.m('cobra'), 100) $$, 'El monto no cuadra: a % le tocan US$1,500 de tu parte.', 'Y el de no cuadrar');
 select lives_ok($$ select public.enviar_pago(pg_temp.fecha('Usd', 1), pg_temp.m('cobra'), 1500) $$, 'Paga');
 select matches(pg_temp.aviso_a('cobra', 'pago_enviado'), 'te envió US\$1,500 ·', 'El aviso del pago dice US$');
 select pg_temp.como(current_setting('t.cobra')::uuid);
