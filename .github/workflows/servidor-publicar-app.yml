@@ -138,6 +138,13 @@ jobs:
           fi
           rm -rf "$RUNNER_TEMP/ll"
           test -f build/web/canvaskit/canvaskit.wasm || { echo "::error::falta canvaskit.wasm"; exit 1; }
+          # Las páginas de diagnóstico (web/prueba-*) son solo del entorno de pruebas: a la app real no llegan nunca.
+          if [ "$ENTORNO" = "piloto" ]; then
+            for f in build/web/prueba-*; do
+              if [ -e "$f" ]; then rm -f -- "$f"; echo "::notice::No se publica en real: ${f#build/web/}"; fi
+            done
+            if ls build/web/prueba-* > /dev/null 2>&1; then echo "::error::Quedó una página de diagnóstico en la app real"; exit 1; fi
+          fi
           bash .github/scripts/fijar_cache.sh build/web
           js="$(ls build/web/main.*.dart.js | head -1)"
           grep -q "${url#https://}" "$js" || { echo "::error::La app no lleva la dirección del servidor"; exit 1; }

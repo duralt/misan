@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prueba WA">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="prueba-whatsapp-manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Prueba de WhatsApp · MiSan</title>
+<!-- Página de diagnóstico TEMPORAL (solo en pruebas): cómo se porta el iPhone al abrir WhatsApp desde una app
+     instalada en la pantalla de inicio. No manda nada a ningún servidor: todo queda en el teléfono.
+     Se borra antes de publicar la siguiente versión en la app real. -->
+<style>
+  :root { --fondo:#F6F1EE; --papel:#FFFBF8; --linea:#E6D9D0; --tinta:#241612; --suave:#6E564C; --rojo:#A8341F; --ambar:#FBE8C4; --ambar-t:#6B4A00; --verde:#1F6B3A; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { -webkit-text-size-adjust:100%; }
+  body { background:var(--fondo); color:var(--tinta); font:16px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+         padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px); max-width:560px; margin:0 auto; }
+  h1 { font-family:Georgia, "Times New Roman", serif; font-size:25px; line-height:1.15; }
+  h2 { font-size:17px; margin:26px 0 8px; }
+  p { color:var(--suave); margin-top:8px; }
+  .estado { margin-top:14px; padding:12px 14px; border-radius:14px; background:var(--ambar); color:var(--ambar-t); font-size:15px; }
+  .estado.bien { background:#E3F1E7; color:var(--verde); }
+  ol { margin:10px 0 0 22px; color:var(--suave); }
+  ol li { margin-top:4px; }
+  .prueba { margin-top:12px; padding:14px; border-radius:16px; background:var(--papel); border:1px solid var(--linea); }
+  .prueba .nombre { font-weight:600; font-size:17px; }
+  .prueba .que { color:var(--suave); font-size:14px; margin-top:2px; }
+  .boton, a.boton { display:block; width:100%; margin-top:10px; min-height:50px; padding:13px 14px; border-radius:14px; border:0;
+           background:var(--rojo); color:#fff; font-family:inherit; font-weight:600; font-size:16px; line-height:1.3; text-align:center; text-decoration:none; cursor:pointer; }
+  .boton:active { opacity:.85; }
+  .pregunta { margin-top:12px; font-size:14.5px; color:var(--tinta); font-weight:600; }
+  .opciones { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .opcion { flex:1 1 30%; min-height:46px; padding:8px 10px; border-radius:12px; border:1.5px solid var(--linea); background:var(--papel);
+            color:var(--tinta); font-family:inherit; font-weight:500; font-size:14px; line-height:1.25; cursor:pointer; }
+  .opcion.on { border-color:var(--rojo); background:#FBEFE9; font-weight:700; }
+  .hecho { margin-top:8px; font-size:13.5px; color:var(--suave); }
+  table { width:100%; border-collapse:collapse; margin-top:8px; background:var(--papel); border:1px solid var(--linea); border-radius:14px; overflow:hidden; font-size:14.5px; }
+  td { padding:10px 12px; border-top:1px solid var(--linea); vertical-align:top; }
+  tr:first-child td { border-top:0; }
+  td.l { width:34px; font-weight:700; }
+  pre { margin-top:8px; padding:12px; border-radius:14px; background:#241612; color:#F3E9E2; font:12px/1.45 ui-monospace, Menlo, Consolas, monospace;
+        white-space:pre-wrap; word-break:break-word; max-height:320px; overflow:auto; }
+  .fila { display:flex; gap:10px; margin-top:10px; }
+  .secundario { flex:1; min-height:46px; border-radius:14px; border:1.5px solid var(--linea); background:var(--papel); color:var(--tinta);
+                font-family:inherit; font-weight:600; font-size:15px; line-height:1.2; cursor:pointer; }
+</style>
+</head>
+<body>
+<h1>Prueba de WhatsApp</h1>
+<p>Sirve para ver cómo abre WhatsApp tu iPhone desde una app instalada, y elegir la forma que no deja la pantalla en blanco. No se envía nada a ningún sitio.</p>
+
+<div id="estado" class="estado"></div>
+
+<h2>¿Cómo se usa?</h2>
+<ol>
+  <li>Toca un botón rojo.</li>
+  <li>Si se abre WhatsApp, no hace falta enviar nada: vuelve a esta pantalla.</li>
+  <li>Marca qué pasó. Así con las seis.</li>
+  <li>Al final, mándame una captura del resumen.</li>
+</ol>
+
+<div id="pruebas"></div>
+
+<h2>Resumen</h2>
+<table id="resumen"></table>
+<div class="fila">
+  <button class="secundario" id="copiar" type="button">Copiar el resultado</button>
+  <button class="secundario" id="borrar" type="button">Empezar de nuevo</button>
+</div>
+
+<h2>Registro técnico</h2>
+<pre id="registro"></pre>
+
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'misan-prueba-wa-v1';
+  var TEXTO = function (l) { return 'Prueba ' + l + ' de MiSan'; };
+  var PRUEBAS = [
+    { l: 'A', nombre: 'Como hoy', que: 'Ventana nueva con el enlace de WhatsApp.', tipo: 'js',
+      hacer: function () { window.open('https://wa.me/?text=' + encodeURIComponent(TEXTO('A')), '_blank'); } },
+    { l: 'B', nombre: 'WhatsApp directo', que: 'Llama a la app de WhatsApp sin pasar por un enlace web.', tipo: 'js',
+      hacer: function () { window.location.href = 'whatsapp://send?text=' + encodeURIComponent(TEXTO('B')); } },
+    { l: 'C', nombre: 'Enlace en esta misma ventana', que: 'El enlace de WhatsApp, sin abrir ventana nueva.', tipo: 'js',
+      hacer: function () { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(TEXTO('C')); } },
+    { l: 'D', nombre: 'Hoja de compartir', que: 'La hoja de compartir del iPhone: ahí eliges WhatsApp.', tipo: 'js',
+      hacer: function () {
+        if (!navigator.share) { anotar('D: este teléfono no ofrece navigator.share'); alert('Este teléfono no ofrece la hoja de compartir aquí.'); return; }
+        navigator.share({ text: TEXTO('D') + ' https://misan.do' }).then(function () { anotar('D: compartir terminó bien'); },
+          function (e) { anotar('D: compartir se canceló o falló (' + (e && e.name) + ')'); });
+      } },
+    { l: 'E', nombre: 'Enlace normal', que: 'Un enlace de verdad al enlace web de WhatsApp.', tipo: 'a',
+      href: 'https://wa.me/?text=' + encodeURIComponent(TEXTO('E')) },
+    { l: 'F', nombre: 'Enlace normal directo', que: 'Un enlace de verdad a la app de WhatsApp.', tipo: 'a',
+      href: 'whatsapp://send?text=' + encodeURIComponent(TEXTO('F')) }
+  ];
+  var OPCIONES = [
+    ['limpio', 'Abrió WhatsApp y volví aquí sin nada raro'],
+    ['pregunto', 'Me preguntó antes de abrir, y volví bien'],
+    ['blanco', 'Al volver había una pantalla en blanco'],
+    ['recargo', 'Al volver esta página se había recargado'],
+    ['no', 'No abrió WhatsApp']
+  ];
+
+  var datos = leer();
+  datos.cargas = (datos.cargas || 0) + 1;
+  var inicio = Date.now();
+  var instalada = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+
+  function leer() {
+    try { return JSON.parse(localStorage.getItem(CLAVE)) || { registro: [], respuestas: {} }; }
+    catch (e) { return { registro: [], respuestas: {} }; }
+  }
+  function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) {} }
+  function hora() { var d = new Date(); function p(n, c) { return ('00' + n).slice(-c); }
+    return p(d.getHours(), 2) + ':' + p(d.getMinutes(), 2) + ':' + p(d.getSeconds(), 2) + '.' + p(d.getMilliseconds(), 3); }
+  function anotar(t) {
+    datos.registro.push(hora() + '  ' + t);
+    if (datos.registro.length > 400) datos.registro = datos.registro.slice(-400);
+    guardar(); pintarRegistro();
+  }
+  function pintarRegistro() { document.getElementById('registro').textContent = datos.registro.join('\n'); }
+
+  function ios() {
+    var m = /OS (\d+)[_.](\d+)/.exec(navigator.userAgent);
+    return m ? 'iOS ' + m[1] + '.' + m[2] : 'no parece un iPhone';
+  }
+  function pintarEstado() {
+    var e = document.getElementById('estado');
+    if (instalada) { e.className = 'estado bien'; e.textContent = 'Bien: está abierta como app de la pantalla de inicio (' + ios() + ').'; }
+    else { e.className = 'estado'; e.textContent = 'Ojo: está abierta en Safari. Para la prueba, toca Compartir → «Agregar a inicio» y ábrela desde el icono nuevo (' + ios() + ').'; }
+  }
+
+  function pintarPruebas() {
+    var c = document.getElementById('pruebas'); c.innerHTML = '';
+    PRUEBAS.forEach(function (p) {
+      var d = document.createElement('div'); d.className = 'prueba';
+      var n = document.createElement('div'); n.className = 'nombre'; n.textContent = p.l + ' · ' + p.nombre; d.appendChild(n);
+      var q = document.createElement('div'); q.className = 'que'; q.textContent = p.que; d.appendChild(q);
+      var b;
+      if (p.tipo === 'a') { b = document.createElement('a'); b.href = p.href; }
+      else { b = document.createElement('button'); b.type = 'button'; }
+      b.className = 'boton'; b.textContent = 'Probar ' + p.l;
+      b.addEventListener('click', function () {
+        datos.ultima = p.l; anotar('—— tocaste ' + p.l + ' (' + p.nombre + ')');
+        if (p.tipo !== 'a') { try { p.hacer(); } catch (e) { anotar(p.l + ': error ' + (e && e.message)); } }
+      });
+      d.appendChild(b);
+      var pr = document.createElement('div'); pr.className = 'pregunta'; pr.textContent = '¿Qué pasó con la ' + p.l + '?'; d.appendChild(pr);
+      var o = document.createElement('div'); o.className = 'opciones';
+      OPCIONES.forEach(function (op) {
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'opcion' + (datos.respuestas[p.l] === op[0] ? ' on' : '');
+        x.textContent = op[1];
+        x.addEventListener('click', function () { datos.respuestas[p.l] = op[0]; anotar(p.l + ' → ' + op[1]); pintarPruebas(); pintarResumen(); });
+        o.appendChild(x);
+      });
+      d.appendChild(o);
+      c.appendChild(d);
+    });
+  }
+  function textoDe(clave) { for (var i = 0; i < OPCIONES.length; i++) if (OPCIONES[i][0] === clave) return OPCIONES[i][1]; return 'sin probar'; }
+  function pintarResumen() {
+    var t = document.getElementById('resumen'); t.innerHTML = '';
+    PRUEBAS.forEach(function (p) {
+      var tr = document.createElement('tr');
+      var a = document.createElement('td'); a.className = 'l'; a.textContent = p.l;
+      var b = document.createElement('td'); b.textContent = p.nombre + ': ' + textoDe(datos.respuestas[p.l]);
+      tr.appendChild(a); tr.appendChild(b); t.appendChild(tr);
+    });
+  }
+  function resultado() {
+    var l = ['Prueba de WhatsApp · MiSan', (instalada ? 'App instalada' : 'En Safari') + ' · ' + ios(), ''];
+    PRUEBAS.forEach(function (p) { l.push(p.l + ' · ' + p.nombre + ': ' + textoDe(datos.respuestas[p.l])); });
+    l.push('', 'Registro:'); return l.concat(datos.registro.slice(-120)).join('\n');
+  }
+
+  document.getElementById('copiar').addEventListener('click', function () {
+    var t = resultado(), b = this;
+    function listo() { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar el resultado'; }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(listo, function () { window.prompt('Copia este texto:', t); });
+    else window.prompt('Copia este texto:', t);
+  });
+  document.getElementById('borrar').addEventListener('click', function () {
+    datos = { registro: [], respuestas: {}, cargas: 1 }; guardar(); pintarPruebas(); pintarResumen(); pintarRegistro();
+    anotar('registro nuevo · ' + (instalada ? 'app instalada' : 'en Safari') + ' · ' + ios());
+  });
+
+  document.addEventListener('visibilitychange', function () { anotar('visibilitychange: ' + (document.hidden ? 'OCULTA' : 'visible')); });
+  window.addEventListener('blur', function () { anotar('blur (perdió el foco)'); });
+  window.addEventListener('focus', function () { anotar('focus (recuperó el foco)'); });
+  window.addEventListener('pagehide', function (e) { anotar('pagehide' + (e.persisted ? ' (guardada)' : '')); });
+  window.addEventListener('pageshow', function (e) { anotar('pageshow' + (e.persisted ? ' (recuperada sin recargar)' : '')); });
+
+  pintarEstado(); pintarPruebas(); pintarResumen();
+  anotar('página cargada (vez n.º ' + datos.cargas + ')' + (datos.ultima ? ' · la última prueba tocada fue ' + datos.ultima : '') +
+         ' · ' + (instalada ? 'app instalada' : 'en Safari') + ' · ' + ios());
+  // Si un temporizador de 2 s salta mucho más tarde, la página estuvo suspendida (lo que usa la app para saber si salió).
+  setInterval(function () {
+    var ahora = Date.now(), salto = ahora - inicio - 2000; inicio = ahora;
+    if (salto > 1500) anotar('la página estuvo suspendida ~' + Math.round(salto / 1000) + ' s');
+  }, 2000);
+})();
+</script>
+</body>
+</html>

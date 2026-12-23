@@ -1,0 +1,14 @@
+{
+  "name": "Prueba de WhatsApp",
+  "short_name": "Prueba WA",
+  "lang": "es-DO",
+  "start_url": "prueba-whatsapp.html",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#F6F1EE",
+  "theme_color": "#A8341F",
+  "icons": [
+    {"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
