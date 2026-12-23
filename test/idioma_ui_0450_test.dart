@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/almacen/almacen.dart';
+import 'package:misan/datos.dart' show estado;
 import 'package:misan/idioma.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/datos_real.dart';
@@ -103,6 +104,8 @@ void main() {
 
   testWidgets('maqueta: en Perfil, «Idioma» va antes de «Apariencia» y abre la hoja sin la nota',
       (WidgetTester tester) async {
+    estado.reiniciarCanalesRecordatorio();
+    addTearDown(estado.reiniciarCanalesRecordatorio);
     await abrir(tester, ruta: '/perfil', alto: 2400);
     expect(find.text('Idioma'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Idioma')).dy, lessThan(tester.getTopLeft(find.text('Apariencia')).dy));

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
-import '../idioma.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../version/version.dart';
