@@ -359,4 +359,22 @@ void main() {
       expect(destinoDeAviso(a, sanEsMio: true)!.ruta, '/san/s-1');
     }
   });
+
+  testWidgets('no tiene la fila «Tú llevas»; si guardó y volver a leer tarda, termina como guardado',
+      (WidgetTester tester) async {
+    final ServidorFalso f = sanEditable();
+    f.alLlamar = (String fn, Map<String, Object?> d) {
+      if (fn == 'editar_san') f.demora = const Duration(seconds: 40);
+    };
+    await abrirEditar(tester, f);
+    expect(find.text('Tú llevas'), findsNothing);
+    await cambiarCampo(tester, 'Nombre', 'San Febrero');
+    await guardarYVolver(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Guardar cambios'));
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios guardados.'), findsOneWidget);
+    f.demora = null;
+    await cerrar(tester);
+  });
 }

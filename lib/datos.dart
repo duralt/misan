@@ -415,6 +415,7 @@ class SanNuevo {
     this.fechasAMedida,
     this.migrar = false,
     this.pideFecha = false,
+    this.misUnidades,
   }) {
     // Validación de verdad (un assert no corre en la versión publicada).
     if (medios && cuota.isOdd) {
@@ -449,6 +450,9 @@ class SanNuevo {
 
   /// 0.42.0: por números con sorteo: cada quien puede decir cuándo prefiere cobrar (no es seguro).
   final bool pideFecha;
+
+  /// 0.43.0: por números, lo que lleva quien organiza al crear, en unidades; nulo = un número.
+  final int? misUnidades;
 
   bool get aMedida => fechasAMedida != null;
 
