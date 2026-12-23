@@ -70,7 +70,11 @@ class AvisoReal {
 /// claves para que `trServidor` las encuentre en los catálogos.
 const List<String> palabrasDeAviso = <String>[
   // idiomas: claves
-  'ganancia', 'sin comprobante', 'cambió el día de pago',
+  'comisión', 'ganancia', 'sin comprobante', 'cambió el día de pago',
+  // Sin san o sin nombre: «otro san», «lo envió otra persona», «Alguien».
+  'otro san', 'lo envió otra persona', 'Alguien',
+  '{concepto} del {fecha}',
+  'el {fecha}', // idiomas: clave (rifa)
   // idiomas: dentro
 ];
 

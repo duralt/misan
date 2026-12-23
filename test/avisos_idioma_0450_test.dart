@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/idioma.dart';
 import 'package:misan/main.dart';
+import 'package:misan/real/pagos_reales.dart' show textoComprobanteRepetido;
 import 'package:misan/tema.dart';
 import 'package:misan/version/aviso_apk.dart';
 
@@ -72,6 +73,75 @@ void main() {
         'Changement approuvé dans Prueba\u00a0: vous recevez le 15 décembre (avant le lundi 5 déc.).');
     expect(trServidor(_envio), contains('du 6 déc. dans Prueba · sans reçu'));
     expect(trServidor(_suelto), _suelto);
+  });
+
+  /// Cada trozo que la base mete dentro de un aviso: (español, inglés, francés).
+  const List<(String, String, String)> trozos = <(String, String, String)>[
+    (
+      'Berta Luna confirmó tu pago de RD$500 · comisión del 5 dic en Viaje',
+      'commission of 5 Dec in Viaje',
+      'commission du 5 déc. dans Viaje',
+    ),
+    (
+      'Berta Luna confirmó tu pago de RD$500 · ganancia del 5 dic en Viaje',
+      'commission of 5 Dec in Viaje',
+      'commission du 5 déc. dans Viaje',
+    ),
+    ('Alguien se unió a Viaje', 'Someone joined Viaje', 'Quelqu’un a rejoint Viaje'),
+    (
+      'Berta L. cambió Viaje: ahora se paga a_medida. Si no estás de acuerdo, puedes salir del san.',
+      "it's now paid on custom dates",
+      'on paie désormais à des dates sur mesure',
+    ),
+    (
+      'Ya se hizo la rifa de Viaje: te toca el 5 de enero. · Toca para ver tu fecha',
+      'The raffle for Viaje is done: you got January 5. · Tap to see your date',
+      'vous avez le 5 janvier. · ',
+    ),
+    (
+      'Ya se hizo la rifa de Viaje: te toca el 5 de enero, el 6 de febrero y el 7 de marzo. · '
+          'Puedes cambiar con Dora S. (15 de enero), que lleva los mismos números que tú',
+      'you got January 5, February 6 and March 7. · You can swap with Dora S. (January 15), who has the same numbers as you',
+      'le 5 janvier, le 6 février et le 7 mars. · Vous pouvez échanger avec Dora S. (15 janvier)',
+    ),
+    (
+      'Ya se hizo la rifa de Viaje: te toca el 5 de enero. · '
+          'Puedes cambiar con Dora S. (15 de enero) o con Ana P. (2 de abril), que llevan los mismos números que tú',
+      'You can swap with Dora S. (January 15) or Ana P. (April 2), who have the same numbers as you',
+      'avec Dora S. (15 janvier) ou Ana P. (2 avril)',
+    ),
+  ];
+
+  test('cada trozo de dentro de un aviso: español idéntico, inglés y francés traducidos', () {
+    for (final (String es, _, _) in trozos) {
+      expect(trServidor(es), es);
+    }
+    _poner(Idioma.en);
+    for (final (String es, String en, _) in trozos) {
+      expect(trServidor(es), contains(en));
+    }
+    _poner(Idioma.fr);
+    for (final (String es, _, String fr) in trozos) {
+      expect(trServidor(es), contains(fr));
+    }
+  });
+
+  test('dónde se usó un comprobante repetido: cada forma que arma la base', () {
+    const List<(String, String, String)> formas = <(String, String, String)>[
+      ('comisión del 5 dic', '(commission of 5 Dec)', '(commission du 5 déc.)'),
+      ('devolución del 5 dic en Viaje', '(refund of 5 Dec in Viaje)', '(remboursement du 5 déc. dans Viaje)'),
+      ('cuota del 5 dic (lo envió otra persona)', '(contribution of 5 Dec; sent by someone else)', '(cotisation du 5 déc.; '),
+      ('otro san', '(another san)', '(un autre san)'),
+    ];
+    expect(textoComprobanteRepetido('comisión del 5 dic'), contains('(comisión del 5 dic)'));
+    _poner(Idioma.en);
+    for (final (String donde, String en, _) in formas) {
+      expect(textoComprobanteRepetido(donde), contains(en));
+    }
+    _poner(Idioma.fr);
+    for (final (String donde, _, String fr) in formas) {
+      expect(textoComprobanteRepetido(donde), contains(fr));
+    }
   });
 
   testWidgets('la campana muestra el aviso en inglés y el dato guardado no se toca', (WidgetTester tester) async {

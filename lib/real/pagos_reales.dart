@@ -877,6 +877,7 @@ String textoComprobanteRepetido(String donde) {
   } else if (d.startsWith('(') && d.endsWith(')') && d.indexOf(')') == d.length - 1) {
     d = d.substring(1, d.length - 1).trim();
   }
+  d = trTrozoDeServidor(d);
   return tr('Este comprobante ya se usó en otro pago{v1}. Revisa en tu banco antes de confirmar.', {'v1': d.isEmpty ? '' : ' ($d)'});
 }
 

@@ -164,6 +164,8 @@ String trServidor(String mensaje) {
   if (_enUso.value == Idioma.es) return mensaje;
   final String? exacto = _traducido(mensaje);
   if (exacto != null) return exacto;
+  final RegExpMatch? rifa = _rifaYCola.firstMatch(mensaje);
+  if (rifa != null) return '${trServidor(rifa.group(1)!)}${trServidor(rifa.group(2)!)}';
   for (final _Plantilla p in _plantillasDelCatalogo()) {
     final RegExpMatch? m = p.patron.firstMatch(mensaje);
     if (m == null) continue;
@@ -171,6 +173,12 @@ String trServidor(String mensaje) {
   }
   return mensaje;
 }
+
+/// El aviso de la rifa son dos plantillas seguidas: «Ya se hizo la rifa de … · » y lo que viene después.
+final RegExp _rifaYCola = RegExp(r'^(Ya se hizo la rifa de .+?: te toca .+?\. · )(.+)$', dotAll: true); // idiomas: no
+
+/// Un trozo suelto que arma la base y la app mete en una frase suya (dónde se usó un comprobante repetido).
+String trTrozoDeServidor(String trozo) => _enUso.value == Idioma.es ? trozo : _valorDeServidor(trozo);
 
 /// Lo que une varias frases dentro de un mismo valor.
 final RegExp _union = RegExp(r' · |; ');
@@ -193,16 +201,58 @@ const Set<String> _frasesDentro = <String>{
 };
 
 /// Lo que puede ir delante de «del 6 dic en …».
-const Set<String> _conceptos = <String>{'cuota', 'ganancia', 'devolución'};
+const Set<String> _conceptos = <String>{'cuota', 'comisión', 'ganancia', 'devolución'}; // idiomas: no
+
+/// «comisión del 6 dic», sin el san.
+final RegExp _conceptoYFecha = RegExp('^(${_conceptos.join('|')}) del (.+)\$');
+
+/// «Ana P. (15 de enero)».
+final RegExp _nombreYFecha = RegExp(r'^(.+) \(([^()]+)\)$');
+
+/// «el 5 de enero, el 6 de enero y el 7 de enero»; nulo si algo no es «el» y una fecha.
+String? _variasFechas(String texto) {
+  if (!texto.startsWith('el ')) return null;
+  final List<String> fechas = <String>[];
+  for (final String parte in texto.split(RegExp(', | y '))) {
+    final String? fecha = parte.startsWith('el ') ? _fechaDeServidor(parte.substring(3)) : null;
+    if (fecha == null) return null;
+    // En inglés, «you got January 5», sin el «on» de las otras frases.
+    fechas.add(trx('rifa', 'el {fecha}').replaceAll('{fecha}', fecha));
+  }
+  if (fechas.length == 1) return fechas.first;
+  return tr('{textos} y {textos2}',
+      <String, Object?>{'textos': fechas.sublist(0, fechas.length - 1).join(', '), 'textos2': fechas.last});
+}
+
+/// «cuota del 6 dic» o «Ana P. (15 de enero)»; nulo si no es ninguna.
+String? _conFechaDentro(String parte) {
+  final RegExpMatch? c = _conceptoYFecha.firstMatch(parte);
+  if (c != null) {
+    final String? fecha = _fechaDeServidor(c.group(2)!);
+    if (fecha != null) return tr('{concepto} del {fecha}', <String, Object?>{'concepto': tr(c.group(1)!), 'fecha': fecha});
+  }
+  final RegExpMatch? n = _nombreYFecha.firstMatch(parte);
+  if (n != null) {
+    final String? fecha = _fechaDeServidor(n.group(2)!);
+    if (fecha != null) return '${n.group(1)} ($fecha)';
+  }
+  return null;
+}
+
+/// Un dato dentro de una de esas frases. La frecuencia a medida llega con el código que guarda la base.
+String _datoDeFrase(String v) => v == 'a_medida' // idiomas: no
+    ? tr('en fechas a la medida')
+    : _traducido(v) ?? _fechaDeServidor(v) ?? v;
 
 String _parteDeServidor(String parte) {
-  final String? directa = _traducido(parte) ?? _fechaDeServidor(parte);
+  final String? directa =
+      _traducido(parte) ?? _fechaDeServidor(parte) ?? _variasFechas(parte) ?? _conFechaDentro(parte);
   if (directa != null) return directa;
   for (final _Plantilla p in _plantillasDelCatalogo()) {
     if (!_frasesDentro.contains(p.clave)) continue;
     final RegExpMatch? m = p.patron.firstMatch(parte);
     if (m == null || (p.clave == '{0} del {1} en {2}' && !_conceptos.contains(m.group(1)))) continue;
-    return _armar(p, _capturados(p, m, (String v) => _traducido(v) ?? _fechaDeServidor(v) ?? v)) ?? parte;
+    return _armar(p, _capturados(p, m, _datoDeFrase)) ?? parte;
   }
   return parte;
 }

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/datos.dart' show Moneda;
 import 'package:misan/idioma.dart';
 import 'package:misan/main.dart';
+import 'package:misan/widgets/piezas_telefono.dart' show CabeceraPestana;
 import 'package:misan/widgets/selector_idioma.dart';
 
 import 'real_ayuda.dart';
@@ -74,7 +75,11 @@ ServidorFalso servidorCompleto() {
 
 /// Lo que Flutter reporta mientras se recorre una prueba, con la pantalla donde pasó.
 class _Recorrido {
-  _Recorrido(this.tester) {
+  _Recorrido(this.tester, this.idioma, this.catalogo)
+      : traducidos = <String>{
+          for (final MapEntry<String, String> e in catalogo.entries)
+            if (e.value != e.key && !catalogo.containsKey(e.value)) e.value,
+        } {
     _antes = FlutterError.onError;
     FlutterError.onError = (FlutterErrorDetails d) {
       final List<String> lineas = d.toString().split('\n');
@@ -85,6 +90,11 @@ class _Recorrido {
   }
 
   final WidgetTester tester;
+  final Idioma idioma;
+  final Map<String, String> catalogo;
+
+  /// Los textos del catálogo que no se escriben como ningún texto en español.
+  final Set<String> traducidos;
   final List<String> fallos = <String>[];
   String donde = 'al abrir';
   late final void Function(FlutterErrorDetails)? _antes;
@@ -93,6 +103,11 @@ class _Recorrido {
   Future<void> ver(String pantalla) async {
     donde = pantalla;
     await tester.pumpAndSettle();
+    // Una pantalla vacía o en español no vale como «sin desbordes».
+    if (idiomaEnUso.value != idioma) fallos.add('$donde: el idioma es ${idiomaEnUso.value.codigo}');
+    if (!tester.widgetList<Text>(find.byType(Text)).any((Text t) => traducidos.contains(t.data ?? t.textSpan?.toPlainText()))) {
+      fallos.add('$donde: no hay ningún texto traducido');
+    }
     final List<ScrollableState> listas = tester
         .stateList<ScrollableState>(find.byType(Scrollable))
         .where((ScrollableState s) => s.position.axis == Axis.vertical)
@@ -110,6 +125,15 @@ class _Recorrido {
       p.jumpTo(inicio);
       await tester.pump();
     }
+  }
+
+  /// La pantalla a la que el recorrido tenía que llegar: [texto] es suyo y está traducido.
+  void llegar(String es, {Map<String, Object?>? valores, Finder? dentroDe}) {
+    final String texto = tr(es, valores);
+    if ((catalogo[es] ?? es) == es) fallos.add('$donde: «$es» no tiene traducción');
+    Finder f = find.textContaining(texto, findRichText: true);
+    if (dentroDe != null) f = find.descendant(of: dentroDe, matching: f);
+    if (f.evaluate().isEmpty) fallos.add('$donde: no aparece «$texto»');
   }
 
   Future<void> terminar() async {
@@ -131,7 +155,6 @@ Future<void> _tocar(WidgetTester tester, Finder f) async {
 /// «Nuevo san» de principio a fin, mirando cada paso.
 Future<void> _nuevoSan(WidgetTester tester, _Recorrido r, {required bool porNumeros}) async {
   final String clase = porNumeros ? 'por números' : 'igual';
-  bool hay(String texto) => find.text(tr(texto)).evaluate().isNotEmpty;
   Future<void> paso(String nombre) => r.ver('Nuevo san ($clase), $nombre');
   Future<void> tocar(String texto) => _tocar(tester, find.text(tr(texto)));
   Future<void> escribir(String etiqueta, String valor) async {
@@ -142,7 +165,8 @@ Future<void> _nuevoSan(WidgetTester tester, _Recorrido r, {required bool porNume
   Future<void> seguir() => tocar('Seguir');
 
   await paso('qué quieres hacer');
-  if (hay('¿Qué quieres hacer?')) await tocar('Crear un san');
+  r.llegar('¿Qué quieres hacer?');
+  await tocar('Crear un san');
   await paso('nombre');
   await escribir(tr('Nombre del san'), 'San de la Oficina del Centro');
   await seguir();
@@ -163,13 +187,13 @@ Future<void> _nuevoSan(WidgetTester tester, _Recorrido r, {required bool porNume
     await seguir();
     await paso('fechas');
     await seguir();
-    if (hay('¿Cómo se decide quién cobra primero?')) {
-      await paso('orden');
-      await tocar('Que lo sortee la app');
-      await seguir();
-    }
+    await paso('orden');
+    r.llegar('¿Cómo se decide quién cobra primero?');
+    await tocar('Que lo sortee la app');
+    await seguir();
     await paso('máximo');
-    if (hay('Sin tope')) {
+    // La pregunta es obligatoria; según el san, la primera opción es «Sin tope» o «Hasta N».
+    if (find.text(tr('Sin tope')).evaluate().isNotEmpty) {
       await tocar('Sin tope');
     } else {
       final String hasta = tr('Hasta {contar}', <String, Object?>{'contar': ''}).trim();
@@ -183,16 +207,14 @@ Future<void> _nuevoSan(WidgetTester tester, _Recorrido r, {required bool porNume
     await paso('orden');
     await tocar('Que lo sortee la app');
   }
-  if (hay('¿A quién se le paga la cuota?')) {
-    await paso('a quién se le paga');
-    await tocar('Directo a quien cobra');
-  }
-  if (hay('¿Cobras comisión por organizar?')) {
-    await paso('comisión');
-    await tocar('No');
-  }
-  expect(find.text(tr('Así queda tu san')), findsOneWidget);
+  await paso('a quién se le paga');
+  r.llegar('¿A quién se le paga la cuota?');
+  await tocar('Directo a quien cobra');
+  await paso('comisión');
+  r.llegar('¿Cobras comisión por organizar?');
+  await tocar('No');
   await paso('resumen');
+  r.llegar('Así queda tu san');
 }
 
 void main() {
@@ -235,7 +257,7 @@ void main() {
           tester.view.physicalSize = talla;
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.reset);
-          final _Recorrido r = _Recorrido(tester);
+          final _Recorrido r = _Recorrido(tester, idioma, catalogos[idioma]!);
           try {
             await tester.pumpWidget(MisanApp(rutaInicial: ruta));
             await r.ver(nombre);
@@ -248,6 +270,7 @@ void main() {
       }
 
       prueba('entrada', ServidorFalso.new, '/', (WidgetTester tester, _Recorrido r) async {
+        r.llegar('Entra con tu correo');
         await _tocar(tester, find.byType(PastillaIdioma));
         await r.ver('entrada, hoja de idioma');
         await tester.tapAt(const Offset(5, 5));
@@ -256,19 +279,28 @@ void main() {
         await tester.pump();
         await _tocar(tester, find.byType(FilledButton));
         await r.ver('entrada, código');
+        r.llegar('Revisa tu correo');
       });
 
-      prueba('Tus datos', () => servidorConSesion(nombre: '', apellido: ''), '/', (WidgetTester tester, _Recorrido r) async {});
+      prueba('Tus datos', () => servidorConSesion(nombre: '', apellido: ''), '/', (WidgetTester tester, _Recorrido r) async {
+        r.llegar('Tus datos');
+        r.llegar('Continuar');
+      });
+
+      /// Cada pestaña se reconoce por el título de su cabecera; Inicio, por el botón de la cuota que se debe.
+      void enPestana(_Recorrido r, String titulo) => r.llegar(titulo, dentroDe: find.byType(CabeceraPestana));
 
       prueba('Inicio y pestañas', servidorCompleto, '/', (WidgetTester tester, _Recorrido r) async {
+        r.llegar('Pagar mi cuota');
         for (int i = 1; i < 4; i++) {
           await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byType(NavigationDestination)).at(i));
           await r.ver(<String>['Sanes', 'Pagos', 'Perfil'][i - 1]);
+          enPestana(r, <String>['Sanes', 'Pagos', 'Perfil'][i - 1]);
         }
       });
 
-      for (final String ruta in <String>['/sanes', '/pagos', '/perfil']) {
-        prueba('entrando por $ruta', servidorCompleto, ruta, (WidgetTester tester, _Recorrido r) async {});
+      for (final (String ruta, String titulo) in <(String, String)>[('/sanes', 'Sanes'), ('/pagos', 'Pagos'), ('/perfil', 'Perfil')]) {
+        prueba('entrando por $ruta', servidorCompleto, ruta, (WidgetTester tester, _Recorrido r) async => enPestana(r, titulo));
       }
 
       for (final bool porNumeros in <bool>[false, true]) {
@@ -293,13 +325,17 @@ void main() {
           },
         ];
         return f;
-      }, '/u/ABCDEFGH', (WidgetTester tester, _Recorrido r) async {});
+      }, '/u/ABCDEFGH', (WidgetTester tester, _Recorrido r) async {
+        r.llegar('{organiza} te invita a su san', valores: <String, Object?>{'organiza': 'Berta Luna'});
+      });
 
       prueba('el detalle de un san por números', () {
         final ServidorFalso f = servidorConSesion();
         ponerSanDeEjemplo(f, nombre: 'San de la Oficina del Centro');
         return f;
-      }, '/san/s-1', (WidgetTester tester, _Recorrido r) async {});
+      }, '/san/s-1', (WidgetTester tester, _Recorrido r) async {
+        r.llegar('Participas');
+      });
     }
   }
 }
