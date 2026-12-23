@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(137);
+select plan(142);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -164,7 +164,7 @@ select throws_ok(format('select pg_temp.editar(%L, %L)', 'e', t.j), 'P0001', t.m
     ('{"primer_pago":null}', 'Falta la fecha del primer pago'),
     ('{"dias":[]}', 'Faltan los días de pago'),
     ('{"dias":[8]}', 'Los días de pago no son válidos'),
-    ('{"frecuencia":"quincenal"}', 'Un san quincenal necesita dos días del mes'),
+    ('{"frecuencia":"quincenal","dias":[1]}', 'Un san quincenal necesita dos días del mes'),
     ('{"frecuencia":null}', 'Revisa los datos del san'),
     ('{"frecuencia":"a_medida"}', 'Eso no se puede cambiar en un san ya creado.'),
     ('{"tope_por_persona":0}', 'El tope tiene que ser mayor que cero'),
@@ -228,6 +228,17 @@ select is(pg_temp.txt(3, 'san_cambiado', 'e'),
   'Marisol C. cambió San nuevo: ahora se paga quincenal; ahora dura 1 fecha. Si no estás de acuerdo, puedes salir del san.', 'Con el nombre nuevo; una sola fecha');
 select pg_temp.como(pg_temp.p(2));
 select lives_ok($$ select public.salir_del_san(pg_temp.san('e')) $$, 'Quien no está de acuerdo puede salir');
+
+-- cambiar la frecuencia pide los días
+select pg_temp.crear('d', '{"cupo":4,"frecuencia":"mensual","dias":[3],"primer_pago":"2027-02-03"}');
+select pg_temp.entra(2, 'd', 1);
+select pg_temp.como(pg_temp.p(6));
+select throws_ok($$ select pg_temp.editar('d', '{"frecuencia":"semanal"}') $$, 'P0001', 'Faltan los días de pago', 'De mensual a semanal sin días no');
+select is(pg_temp.editar('d', '{"frecuencia":"mensual"}'), '{"avisados":0}'::jsonb, 'La misma frecuencia sin días no cambia nada');
+select is(pg_temp.editar('d', '{"frecuencia":"semanal","dias":[3]}'), '{"avisados":1}'::jsonb, 'Con los días sí');
+select is(pg_temp.txt(2, 'san_cambiado', 'd'),
+  'Marisol C. cambió d: ahora se paga semanal. Si no estás de acuerdo, puedes salir del san.', 'y el aviso lo dice');
+select throws_ok($$ select public.editar_san('b0000000-0000-4000-8000-0000000000ff', '{"cuota":1}') $$, 'P0001', 'Solo quien organiza cambia el san', 'Un san que no existe');
 
 -- san igual para todos
 select pg_temp.entra(n, 'i', 1) from generate_series(2, 3) n;

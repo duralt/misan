@@ -296,8 +296,10 @@ declare
   v_avisados integer := 0;
   r record;
 begin
+  -- primero quién llama; solo entonces se bloquea la fila
+  if not public.es_organizadora(p_san) then raise exception 'Solo quien organiza cambia el san'; end if;
   select * into s from public.sanes where id = p_san for update;
-  if not found or not public.es_organizadora(p_san) then raise exception 'Solo quien organiza cambia el san'; end if;
+  if not found then raise exception 'Solo quien organiza cambia el san'; end if;
   if s.estado <> 'formando' then raise exception 'El san ya empezó.'; end if;
   if p is null or p in ('{}'::jsonb, 'null'::jsonb) then raise exception 'No hay nada que cambiar.'; end if;
   if jsonb_typeof(p) <> 'object' then raise exception 'Revisa los datos del san'; end if;
@@ -345,6 +347,8 @@ begin
   if n.frecuencia = 'a_medida' and s.frecuencia <> 'a_medida' then
     raise exception 'Eso no se puede cambiar en un san ya creado.';
   end if;
+  -- los días de antes significan otra cosa con otra frecuencia (el 3 del mes no es el miércoles)
+  if n.frecuencia <> s.frecuencia and not p ? 'dias' then raise exception 'Faltan los días de pago'; end if;
   if n.frecuencia = 'a_medida' and (n.dias is distinct from s.dias or n.primer_pago is distinct from s.primer_pago) then
     raise exception 'Este san tiene las fechas a la medida: se ponen a mano.';
   end if;
