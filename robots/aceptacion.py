@@ -5650,6 +5650,26 @@ def _r29_pastilla(I, idioma_de_la_app):
     return "^" + r"\s*".join((re.escape(idioma_de_la_app.T("Idioma")) + ":", re.escape(I.nombre))) + "$"
 
 
+def _r29_marcar_casilla(p, casilla, paso):
+    """Marca una casilla tocando su cuadrito (el borde izquierdo): el centro de su nombre cae sobre un enlace
+    («términos de uso») y abriría ese documento en vez de marcarla."""
+    caja = u.caja_quieta(casilla)
+    if not caja:
+        raise Falla(f"{paso}: la casilla no tiene sitio en pantalla", leido(p, 300))
+    x, y = caja["x"] + min(20, caja["width"] / 4), caja["y"] + caja["height"] / 2
+    if u.TACTIL[0]:
+        p.touchscreen.tap(x, y)
+    else:
+        p.mouse.click(x, y)
+    p.wait_for_timeout(800)
+    try:
+        marcada = casilla.is_checked(timeout=2000)
+    except Exception:
+        marcada = None   # sin estado legible: lo dirá el paso siguiente
+    if marcada is False:
+        raise Falla(f"{paso}: se tocó la casilla y no quedó marcada", leido(p, 300))
+
+
 def _r29_hay_boton(p, patron, espera=10):
     fin = time.time() + espera
     while True:
@@ -5723,8 +5743,8 @@ def _r29_entrar(R, I, E):
     if not casilla.count():
         _r26_diag(p, "sin casilla de términos con su nombre traducido")
         raise Falla("«Tus datos»: no está la casilla de los términos con su nombre traducido", leido(p, 500))
-    u.pulsar(casilla.first)
-    p.wait_for_timeout(1000)
+    _r29_marcar_casilla(p, casilla.first, "«Tus datos»: marcar la casilla de los términos")
+    p.wait_for_timeout(600)
     toco(p, I.Tx("Continuar"), f"«Tus datos»: tocar «{I.T('Continuar')}»")
     for _ in range(3):   # el celular inventado puede tenerlo ya otra cuenta (resto de otra corrida): otro número
         p.wait_for_timeout(5000)
