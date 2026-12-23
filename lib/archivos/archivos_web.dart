@@ -168,7 +168,8 @@ external void _escucharVentana(String evento, JSFunction f);
 @JS('window.removeEventListener')
 external void _dejarVentana(String evento, JSFunction f);
 
-/// Si en 1.5 s MiSan nunca pasó a segundo plano (no hay WhatsApp en el teléfono), llama a [siNoSalio].
+/// Si en 2 s MiSan nunca salió de pantalla (no hay WhatsApp en el teléfono), llama a [siNoSalio]. Ante la duda no se
+/// llama: el respaldo, con WhatsApp ya abierto, volvería a abrir el navegador interno.
 void _vigilarSalida(void Function() siNoSalio) {
   bool salio = false;
   final JSFunction alOcultar = (JSAny? _) {
@@ -179,10 +180,20 @@ void _vigilarSalida(void Function() siNoSalio) {
   }.toJS;
   _escucharDocumento('visibilitychange', alOcultar);
   _escucharVentana('pagehide', alIrse);
-  Timer(const Duration(milliseconds: 1500), () {
+  // Con la pregunta de iOS «¿Abrir en WhatsApp?» la página no se oculta, pero pierde el foco: mientras la persona
+  // decide no se abre nada más.
+  _escucharVentana('blur', alIrse);
+  // 2000 ms: margen para que un iPhone lento alcance a cambiar de app.
+  const Duration plazo = Duration(milliseconds: 2000);
+  final DateTime inicio = DateTime.now();
+  Timer(plazo, () {
     _dejarDocumento('visibilitychange', alOcultar);
     _dejarVentana('pagehide', alIrse);
-    if (!salio) siNoSalio();
+    _dejarVentana('blur', alIrse);
+    // Reloj de pared: iOS congela los temporizadores en segundo plano. Si salta 1 s o más tarde, la app sí salió
+    // aunque el aviso de ocultarse no llegara.
+    final bool congelado = DateTime.now().difference(inicio) >= plazo + const Duration(seconds: 1);
+    if (!salio && !congelado) siNoSalio();
   });
 }
 
