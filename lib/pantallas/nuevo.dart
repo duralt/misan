@@ -2774,18 +2774,19 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Con las fechas ya repartidas (ya hay cobros) solo se cambia el nombre.
   bool get _fechasRepartidas => widget.editar?.cobrosFijos?.any((List<Cobro> f) => f.isNotEmpty) ?? false;
 
-  /// Cuántas personas con cuenta hay dentro, sin contar a quien organiza: a ellas les llegan los avisos.
-  int get _otrosDentro {
-    final San? san = widget.editar;
-    if (san == null) return 0;
+  /// Las demás personas con cuenta, sin quien organiza. A todas les llega el aviso de un cambio, también a las
+  /// invitadas que aún no aceptan.
+  List<Participacion> get _conCuenta {
+    final San san = widget.editar!;
     return <Participacion>[
       for (final Participacion p in san.participaciones)
-        if (p.miembro != san.organizadora &&
-            !p.miembro.id.startsWith('miembro:') &&
-            !sanesReales.esInvitado(san.id, p.miembro))
-          p,
-    ].length;
+        if (p.miembro != san.organizadora && !p.miembro.id.startsWith('miembro:')) p,
+    ];
   }
+
+  /// Cuántas de ellas ya entraron (aceptaron): las que nombra el recuadro.
+  int get _otrosDentro =>
+      _conCuenta.where((Participacion p) => !sanesReales.esInvitado(widget.editar!.id, p.miembro)).length;
 
   /// Lo más que lleva alguien (en unidades) y lo ya tomado.
   int get _maxLleva => widget.editar!.participaciones
@@ -2954,7 +2955,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final San san = widget.editar!;
     final Map<String, Object?> cambios = _cambios;
     if (cambios.isEmpty || _razonDeGuardar != null) return;
-    final int otros = _otrosDentro;
+    final int otros = _conCuenta.length;
     if (otros > 0 && cambioQueAvisa(cambios)) {
       final bool? si = await showDialog<bool>(
         context: context,

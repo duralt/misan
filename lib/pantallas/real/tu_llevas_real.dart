@@ -7,6 +7,7 @@ import '../../servidor/modo.dart';
 import '../../servidor/servidor.dart';
 import '../../tema.dart';
 import '../../widgets/cerrar_hoja.dart';
+import '../../widgets/piezas_telefono.dart' show radioTarjeta;
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../../widgets/seleccion.dart' show BotonesContador;
 

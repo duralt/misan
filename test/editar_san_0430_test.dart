@@ -190,6 +190,29 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('a quien está invitado con cuenta también le llega el aviso', (WidgetTester tester) async {
+    final ServidorFalso f = sanEditable(otros: 2);
+    f.tablas['miembros']![2]['estado'] = 'invitado';
+    await abrirEditar(tester, f);
+    expect(find.textContaining('Ya entró 1 persona.'), findsOneWidget);
+    await cambiarCampo(tester, 'Cada número', '2000');
+    await guardarYVolver(tester);
+    await tocar(tester, find.text('Guardar cambios'));
+    expect(find.text('Les llegará un aviso a 2 personas. ¿Guardar los cambios?'), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('san a la medida: ni los días ni el primer pago se tocan', (WidgetTester tester) async {
+    final ServidorFalso f = sanEditable();
+    f.tablas['sanes']![0]['frecuencia'] = 'a_medida';
+    await abrirEditar(tester, f);
+    expect(find.text('Primer pago'), findsNothing);
+    expect(find.text('Números'), findsNothing);
+    await tocar(tester, find.text('Se paga'));
+    expect(find.text('Guardar y volver'), findsNothing);
+    await cerrar(tester);
+  });
+
   testWidgets('la flecha de una pregunta no guarda lo escrito', (WidgetTester tester) async {
     await abrirEditar(tester, sanEditable());
     await cambiarCampo(tester, 'Cada número', '9000');
