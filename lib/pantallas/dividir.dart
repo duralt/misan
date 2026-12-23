@@ -492,9 +492,9 @@ class PantallaDivisionInvitada extends StatelessWidget {
               const SizedBox(height: 12),
               Text('Tu parte: ${cantidadTexto(m, 2)}', style: t.textTheme.bodyLarge),
               const SizedBox(height: 8),
-              Text('Pagas ${rd(d.cuotaDe(m))} por fecha', style: t.textTheme.bodyLarge),
+              Text('Pagas ${d.contexto.dinero(d.cuotaDe(m))} por fecha', style: t.textTheme.bodyLarge),
               const SizedBox(height: 8),
-              Text('Te llegan ${rd(d.netoDe(m))}', style: t.textTheme.bodyLarge),
+              Text('Te llegan ${d.contexto.dinero(d.netoDe(m))}', style: t.textTheme.bodyLarge),
               if (d.contexto.fecha != null) ...<Widget>[
                 const SizedBox(height: 8),
                 Text('Cobras el ${d.contexto.fecha}', style: t.textTheme.bodyLarge),

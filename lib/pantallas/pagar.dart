@@ -62,7 +62,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
     avisar(context, 'Enviado. Le avisamos a ${_recibe.corto} para que confirme.');
   }
 
-  Fila _filaMonto(int monto) => filaMontoCopiable(context, monto);
+  Fila _filaMonto(int monto) => filaMontoCopiable(context, monto, moneda: familiar.moneda);
 
   Fila _dato(String etiqueta, String valor, {Widget? extra}) {
     return Fila(
@@ -145,6 +145,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
             children: <Widget>[
               _PasosDePago(
                 monto: familiar.cuota,
+                moneda: familiar.moneda,
                 aQuien: recibe.corto,
                 quienes: 1,
               ),
@@ -304,10 +305,11 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
                 ),
                 _PasosDePago(
                   monto: pagos.fold(0, (int a, Transferencia x) => a + x.monto),
+                  moneda: san.moneda,
                   aQuien: pagos.map((Transferencia x) => x.para.corto).join(' y '),
                   quienes: pagos.length,
                 ),
-                for (final Transferencia x in pagos) _cuenta(context, x),
+                for (final Transferencia x in pagos) _cuenta(context, x, san),
                 Grupo(
                   titulo: 'Comprobante',
                   hijos: <Widget>[
@@ -352,12 +354,12 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
     );
   }
 
-  Widget _cuenta(BuildContext context, Transferencia x) {
+  Widget _cuenta(BuildContext context, Transferencia x, San san) {
     final CuentaCobro cuenta = x.para.cuenta;
     Fila dato(String etiqueta, Widget valor) => Fila(titulo: etiqueta, fin: valor);
     final TextStyle estilo = Theme.of(context).textTheme.bodyLarge!;
     return Grupo(
-      titulo: 'Transfiere ${rd(x.monto)} a ${x.para.nombre}',
+      titulo: 'Transfiere ${san.dinero(x.monto)} a ${x.para.nombre}',
       hijos: <Widget>[
         dato('Banco', Text(cuenta.banco, style: estilo)),
         dato('Tipo', Text(cuenta.tipo, style: estilo)),
@@ -379,20 +381,20 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
           ),
         ),
         dato('Titular', Text(cuenta.titular, style: estilo)),
-        filaMontoCopiable(context, x.monto),
+        filaMontoCopiable(context, x.monto, moneda: san.moneda),
       ],
     );
   }
 }
 
-/// Fila «Monto» con un botón para copiar la cifra (sin «RD$» ni comas).
-Fila filaMontoCopiable(BuildContext context, int monto) {
+/// Fila «Monto» con un botón para copiar la cifra (sin símbolo de moneda ni comas).
+Fila filaMontoCopiable(BuildContext context, int monto, {required Moneda moneda}) {
   return Fila(
     titulo: 'Monto',
     fin: Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        MontoRD(monto, tam: 20),
+        MontoRD(monto, moneda: moneda, tam: 20),
         IconButton(
           icon: const Icon(Icons.copy_rounded),
           tooltip: 'Copiar monto',
@@ -408,9 +410,10 @@ Fila filaMontoCopiable(BuildContext context, int monto) {
 
 /// «Cómo se paga»: tres pasos, para que se sepa que la transferencia se hace primero en el banco.
 class _PasosDePago extends StatelessWidget {
-  const _PasosDePago({required this.monto, required this.aQuien, required this.quienes});
+  const _PasosDePago({required this.monto, required this.moneda, required this.aQuien, required this.quienes});
 
   final int monto;
+  final Moneda moneda;
   final String aQuien;
 
   /// Cuántas personas reciben (con dos, «confirman que les llegó»).
@@ -419,7 +422,7 @@ class _PasosDePago extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<String> pasos = <String>[
-      'Transfiere ${rd(monto)} desde tu banco a esta cuenta.',
+      'Transfiere ${moneda.escribe(monto)} desde tu banco a esta cuenta.',
       'Sube el comprobante de la transferencia.',
       quienes == 1 ? '$aQuien confirma que le llegó.' : '$aQuien confirman que les llegó.',
     ];

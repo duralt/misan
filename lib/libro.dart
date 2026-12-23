@@ -679,6 +679,7 @@ List<DeudaDeCuota> deudasDe(San san, Miembro m, {DateTime? hoy}) {
             fecha: e.fecha,
             para: c.cubrio,
             monto: monto,
+            moneda: san.moneda,
             cubiertaPor: c.cubrio,
             cubierta: c));
       }
@@ -690,7 +691,7 @@ List<DeudaDeCuota> deudasDe(San san, Miembro m, {DateTime? hoy}) {
           (s.estado == EstadoMovimiento.confirmado || s.estado == EstadoMovimiento.enviado)) {
         continue;
       }
-      r.add(DeudaDeCuota(entrega: e.indice, fecha: e.fecha, para: t.$2, monto: t.$3));
+      r.add(DeudaDeCuota(entrega: e.indice, fecha: e.fecha, para: t.$2, monto: t.$3, moneda: san.moneda));
     }
   }
   return r;
@@ -714,6 +715,7 @@ class FilaCuadre {
     required this.cobrado,
     required this.saldo,
     required this.movimientos,
+    required this.moneda,
     this.nota = '',
     this.deudas = const <DeudaDeCuota>[],
     this.porConfirmar = 0,
@@ -734,6 +736,7 @@ class FilaCuadre {
   /// Sus cuotas atrasadas, con a quién se le deben y de qué fecha.
   final List<DeudaDeCuota> deudas;
 
+  final Moneda moneda;
   final Miembro miembro;
   final String numeros;
   final int pagado;
@@ -745,11 +748,11 @@ class FilaCuadre {
 
   String get textoSaldo {
     if (saldo == 0) return 'Al día';
-    if (saldo < 0) return 'Se le debe ${rd(-saldo)}';
+    if (saldo < 0) return 'Se le debe ${moneda.escribe(-saldo)}';
     if (debe == 0) return 'Enviado, falta confirmar';
     return porConfirmar > 0
-        ? 'Debe ${rd(debe)} · enviado ${rd(porConfirmar)}, falta confirmar'
-        : 'Debe ${rd(saldo)}';
+        ? 'Debe ${moneda.escribe(debe)} · enviado ${moneda.escribe(porConfirmar)}, falta confirmar'
+        : 'Debe ${moneda.escribe(saldo)}';
   }
 }
 
@@ -771,8 +774,8 @@ class Cuadre {
       0, (int a, FilaCuadre f) => f.saldo > 0 ? a + (f.porConfirmar < f.saldo ? f.porConfirmar : f.saldo) : a);
 
   String get linea {
-    if (porCuadrar > 0) return 'Faltan ${rd(porCuadrar)} por cuadrar.';
-    return porConfirmar > 0 ? 'Falta confirmar ${rd(porConfirmar)}.' : 'Todo cuadra.';
+    if (porCuadrar > 0) return 'Faltan ${san.dinero(porCuadrar)} por cuadrar.';
+    return porConfirmar > 0 ? 'Falta confirmar ${san.dinero(porConfirmar)}.' : 'Todo cuadra.';
   }
 }
 
@@ -836,6 +839,7 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
       if (x.para == m) cobrado += x.monto;
     }
     filas.add(FilaCuadre(
+      moneda: san.moneda,
       miembro: m,
       numeros: numeros,
       pagado: pagado,
@@ -853,7 +857,7 @@ Cuadre cuadreDe(San san, {DateTime? hoy}) {
 String _fecha(DateTime d) => fechaCorta(d);
 
 /// Qué dice un movimiento desde el punto de vista de [m].
-String textoDeMovimiento(Movimiento x, Miembro m) {
+String textoDeMovimiento(Movimiento x, Miembro m, {required Moneda moneda}) {
   final String suf = switch (x.estado) {
     EstadoMovimiento.confirmado => 'confirmado',
     EstadoMovimiento.enviado => 'enviado, falta confirmar',
@@ -862,18 +866,18 @@ String textoDeMovimiento(Movimiento x, Miembro m) {
   };
   switch (x.tipo) {
     case TipoMovimiento.cobro:
-      return 'Cobró su turno de ${rd(x.monto)} · $suf';
+      return 'Cobró su turno de ${moneda.escribe(x.monto)} · $suf';
     case TipoMovimiento.ganancia:
       return x.de == m
-          ? 'Comisión de quien organiza: ${rd(x.monto)} · $suf'
-          : 'Recibió ${rd(x.monto)} de comisión por organizar · $suf';
+          ? 'Comisión de quien organiza: ${moneda.escribe(x.monto)} · $suf'
+          : 'Recibió ${moneda.escribe(x.monto)} de comisión por organizar · $suf';
     case TipoMovimiento.cuota:
     case TipoMovimiento.pagoEntrePersonas:
     case TipoMovimiento.cuotaCubierta:
-      if (x.de == x.para) return 'Su cuota de ${rd(x.monto)} se descuenta de lo que cobra';
+      if (x.de == x.para) return 'Su cuota de ${moneda.escribe(x.monto)} se descuenta de lo que cobra';
       return x.de == m
-          ? 'Pagó ${rd(x.monto)} a ${x.para!.corto} · $suf'
-          : 'Recibió ${rd(x.monto)} de ${x.de!.corto} · $suf';
+          ? 'Pagó ${moneda.escribe(x.monto)} a ${x.para!.corto} · $suf'
+          : 'Recibió ${moneda.escribe(x.monto)} de ${x.de!.corto} · $suf';
   }
 }
 

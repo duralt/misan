@@ -300,7 +300,7 @@ void main() {
           for (final Puesto q in a.puestos)
             if (q.personaId == p.id && q.fecha != null) q,
         ];
-        final String? linea = a.lineaLleganDe(p.id);
+        final String? linea = a.lineaLleganDe(p.id, moneda: Moneda.dop);
         if (suyos.isEmpty) {
           expect(linea, isNull);
           continue;
@@ -309,7 +309,7 @@ void main() {
         final int cuota = a.numerosDe(p.id) * 1000 ~/ 2;
         if (suyos.length == 1) {
           final int cobra = suyos.first.numeros * 10000 ~/ 2;
-          expect(linea, 'Le llegan ${rd(cobra - cuota)} (menos su cuota de esa fecha).');
+          expect(linea, 'Le llegan ${pesos(cobra - cuota)} (menos su cuota de esa fecha).');
         } else {
           expect(linea, startsWith('Le llegan el '));
           expect(linea, endsWith('(menos su cuota de cada fecha).'));

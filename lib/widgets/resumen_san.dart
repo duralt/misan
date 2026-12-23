@@ -50,7 +50,7 @@ class ResumenSanNumeros extends StatelessWidget {
           ].join(' y ');
     final String rol = puedeOrganizar(san) ? 'administras' : 'participas';
     // F14: un san clásico (un turno cada quien) dice «la cuota», no «el número».
-    final String precio = modoReal && esSanClasico(san) ? '${rd(san.valorNumero)} la cuota' : '${rd(san.valorNumero)} el número';
+    final String precio = modoReal && esSanClasico(san) ? '${san.dinero(san.valorNumero)} la cuota' : '${san.dinero(san.valorNumero)} el número';
     final String linea = f == null
         ? (prox < 0 && san.fechasCobro.isNotEmpty ? '$precio · ya pasaron todas las fechas' : '$precio · todavía sin fechas')
         : (quienes.isEmpty

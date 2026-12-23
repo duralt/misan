@@ -71,6 +71,7 @@ void main() {
         'medios': true,
         'ganancia_pct': 5,
         'entran_solos': true,
+        'moneda': 'DOP',
       });
     });
 

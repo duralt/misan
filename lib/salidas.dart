@@ -92,14 +92,14 @@ class SalidaDeSan {
       );
 
   /// Lo que dice el estado a quien pidió salir.
-  String get textoEstado {
+  String textoEstado({required Moneda moneda}) {
     switch (estado) {
       case EstadoSalida.pedida:
         return 'Pediste salir. Falta quien organiza.';
       case EstadoSalida.aceptada:
-        return '${tomador!.corto} toma tu número. Falta que te pague ${rd(monto)}.';
+        return '${tomador!.corto} toma tu número. Falta que te pague ${moneda.escribe(monto)}.';
       case EstadoSalida.pagoEnviado:
-        return '${tomador!.corto} dice que te pagó ${rd(monto)}. Confirma que te llegó.';
+        return '${tomador!.corto} dice que te pagó ${moneda.escribe(monto)}. Confirma que te llegó.';
       case EstadoSalida.completada:
         return conPunto('Saliste del san. Tu número lo tomó ${tomador!.corto}');
       case EstadoSalida.rechazada:
@@ -254,9 +254,12 @@ class DeudaDeCuota {
     required this.fecha,
     required this.para,
     required this.monto,
+    required this.moneda,
     this.cubiertaPor,
     this.cubierta,
   });
+
+  final Moneda moneda;
 
   final int entrega;
   final DateTime fecha;
@@ -271,8 +274,8 @@ class DeudaDeCuota {
   String get texto {
     final String dia = fechaSinDia(fecha);
     return cubiertaPor == null
-        ? 'Debe ${rd(monto)} a ${para.corto} · $dia'
-        : 'Debe ${rd(monto)} a ${para.corto}, que cubrió su cuota del $dia';
+        ? 'Debe ${moneda.escribe(monto)} a ${para.corto} · $dia'
+        : 'Debe ${moneda.escribe(monto)} a ${para.corto}, que cubrió su cuota del $dia';
   }
 }
 
@@ -291,8 +294,10 @@ class CuentaDeSalida {
     required this.deudaAtrasada,
     required this.desdeEntrega,
     required this.unidades,
+    required this.moneda,
   });
 
+  final Moneda moneda;
   final Miembro quien;
 
   /// Lo que ha pagado (confirmado) y en cuántas cuotas.
@@ -317,17 +322,17 @@ class CuentaDeSalida {
   /// Lo que se le dice a quien pide salir, ya calculado.
   String get textoDelCaso {
     if (yaCobro) {
-      return 'Ya cobraste tu turno. Te faltan ${_cuotasTexto(faltan)} (${rd(deuda)}). '
+      return 'Ya cobraste tu turno. Te faltan ${_cuotasTexto(faltan)} (${moneda.escribe(deuda)}). '
           'No puedes salir hasta pagarlas.';
     }
     if (atrasadas > 0) {
-      return 'Tienes ${_cuotasTexto(atrasadas)} atrasada${atrasadas == 1 ? '' : 's'} (${rd(deudaAtrasada)}). '
+      return 'Tienes ${_cuotasTexto(atrasadas)} atrasada${atrasadas == 1 ? '' : 's'} (${moneda.escribe(deudaAtrasada)}). '
           'Págal${atrasadas == 1 ? 'a' : 'as'} antes de salir.';
     }
     if (pagado == 0) {
       return 'Todavía no has pagado nada. Para salir, alguien tiene que tomar tu número.';
     }
-    return 'Has pagado ${rd(pagado)} (${_cuotasTexto(cuotas)}). '
+    return 'Has pagado ${moneda.escribe(pagado)} (${_cuotasTexto(cuotas)}). '
         'Para salir, alguien tiene que tomar tu número y devolverte ese dinero.';
   }
 
@@ -335,10 +340,10 @@ class CuentaDeSalida {
   String get textoParaQuienOrganiza {
     final String nombre = quien.corto;
     if (yaCobro) {
-      return '$nombre ya cobró. Le faltan ${_cuotasTexto(faltan)} (${rd(deuda)}). '
+      return '$nombre ya cobró. Le faltan ${_cuotasTexto(faltan)} (${moneda.escribe(deuda)}). '
           'No se puede sacar: queda debiendo.';
     }
-    return '$nombre ha pagado ${rd(pagado)} en ${_cuotasTexto(cuotas)}. No ha cobrado.';
+    return '$nombre ha pagado ${moneda.escribe(pagado)} en ${_cuotasTexto(cuotas)}. No ha cobrado.';
   }
 }
 
@@ -400,6 +405,7 @@ CuentaDeSalida cuentaDeSalida(San san, Miembro m) {
   final int faltan = entregas.length - cubiertasYa.length - cubiertas.length;
   // Quien ya cobró no sale: no hay nada que devolverle (aunque quien llama no mire [puedeSalir]).
   return CuentaDeSalida(
+    moneda: san.moneda,
     quien: m,
     pagado: yaCobro ? 0 : pagado,
     cuotas: yaCobro ? 0 : pagadas.length,
@@ -422,12 +428,12 @@ String invitacionDeSalida(San san, SalidaDeSan s, String enlace) {
     for (final (Miembro, int) c in e.cobran) {
       if (c.$1 != s.quien && c.$1 != s.tomador) continue;
       final int neto = c.$2 - cuota - (c.$1 == san.organizadora ? 0 : san.gananciaDe(c.$2));
-      cobro = 'cobras ${rd(neto)} el ${fechaSinDia(e.fecha)}';
+      cobro = 'cobras ${san.dinero(neto)} el ${fechaSinDia(e.fecha)}';
     }
     if (cobro.startsWith('cobras')) break;
   }
-  return 'Tomas el número de ${s.quien.corto} en «${san.nombre}»: le pagas ${rd(s.monto)} por lo que '
-      'ya puso, sigues pagando ${rd(cuota)} por fecha y $cobro. Entra aquí: $enlace';
+  return 'Tomas el número de ${s.quien.corto} en «${san.nombre}»: le pagas ${san.dinero(s.monto)} por lo que '
+      'ya puso, sigues pagando ${san.dinero(cuota)} por fecha y $cobro. Entra aquí: $enlace';
 }
 
 /// Lo que vale una salida o una división si se confirma [hoy]: desde qué entrega paga quien toma

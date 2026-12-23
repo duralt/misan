@@ -71,7 +71,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
   Widget _dato(ThemeData t, String rotulo, String valor, [String? nota]) {
     // Los montos van como renglones (rótulo a la izquierda, cifra a la derecha en Plex tabular), no como cifra
     // grande con etiqueta; lo que no es dinero («10 fechas: del …») queda en dos líneas.
-    final bool dinero = valor.startsWith('RD\$');
+    final bool esDinero = Moneda.values.any((Moneda m) => valor.startsWith(m.simbolo));
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: dinero
@@ -115,7 +115,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
         children: <Widget>[
           Expanded(child: Text(rotulo, style: base)),
           Text(
-            resta ? '− ${rd(monto)}' : rd(monto),
+            resta ? '− ${pesos(monto)}' : pesos(monto),
             style: base.copyWith(
               fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -141,7 +141,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             'Quien organiza no cobra comisión en su propio turno: '
-            '${rd(r.comisionPorFecha)} × ${r.san.participantes - 1} = ${rd(r.comisionTotal)}.',
+            '${pesos(r.comisionPorFecha)} × ${r.san.participantes - 1} = ${pesos(r.comisionTotal)}.',
             style: t.textTheme.bodyMedium!.copyWith(color: context.col.tintaSuave),
           ),
         ),
@@ -154,9 +154,9 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
     final List<DateTime> fechas = r.fechas;
     final List<DateTime> vistas = _todas || fechas.length <= 6 ? fechas : fechas.take(6).toList();
     return <Widget>[
-      _dato(t, 'En cada fecha se recoge', rd(r.seRecoge)),
+      _dato(t, 'En cada fecha se recoge', pesos(r.seRecoge)),
       ..._cuentasAlCobrar(t, r),
-      _dato(t, 'Cada persona aporta en total', rd(r.aporteTotal), '${d.numeros} cuotas de ${rd(d.cuota)}'),
+      _dato(t, 'Cada persona aporta en total', pesos(r.aporteTotal), '${d.numeros} cuotas de ${pesos(d.cuota)}'),
       _dato(t, 'Dura',
           '${fechas.length} fechas: del ${fechaConAnio(fechas.first)} al ${fechaConAnio(fechas.last)}'),
       Semantics(header: true, child: Text('Calendario de cobros', style: t.textTheme.titleMedium)),
@@ -201,7 +201,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
             controller: _cuota,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-            decoration: campo('Cuota por número en RD\$'),
+            decoration: campo('Cuota por número en ${Moneda.dop.simbolo}'),
             onChanged: (String _) => setState(() {}),
           ),
           const SizedBox(height: 16),

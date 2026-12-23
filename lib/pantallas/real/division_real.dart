@@ -429,11 +429,11 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
       if (d.puedoPagar || soyA || d.miPapel == 'organizo') w.add(Text(textoCuentaNoDa, style: t.textTheme.bodyLarge));
       return w;
     }
-    w.add(Text('Lo ya pagado que le toca: ${rd(monto)} · devuelto ${rd(d.devuelto ?? 0)} · falta ${rd(falta)}',
+    w.add(Text('Lo ya pagado que le toca: ${d.dinero(monto)} · devuelto ${d.dinero(d.devuelto ?? 0)} · falta ${d.dinero(falta)}',
         style: t.textTheme.bodyLarge));
     for (final PagoReal p in enviados) {
       w.add(const SizedBox(height: 8));
-      w.add(Text('${_corto(l.nombreDe(p.de))} dice que pagó ${rd(p.monto)}.', style: t.textTheme.bodyLarge));
+      w.add(Text('${_corto(l.nombreDe(p.de))} dice que pagó ${d.dinero(p.monto)}.', style: t.textTheme.bodyLarge));
       if (soyA) {
         w.add(FilledButton(
           onPressed: () => _accionDeDivision(context, 'llego-${p.id}', d, () async {
@@ -457,7 +457,7 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
       w.add(CuentaParaDevolver(nombre: d.deNombre, division: d.id));
       if (enviados.isEmpty) {
         w.add(const SizedBox(height: 8));
-        w.add(Text('Le mandas ${rd(falta)}', style: t.textTheme.titleMedium));
+        w.add(Text('Le mandas ${d.dinero(falta)}', style: t.textTheme.titleMedium));
         w.add(const SizedBox(height: 8));
         w.add(OutlinedButton.icon(
           onPressed: _adjuntar,
@@ -499,8 +499,8 @@ class _EstadoDivisionReal extends State<PantallaDivisionReal> {
               '${d.deNombre} se queda con ${cantidadTexto(d.mitadesQuedan, 2)} y $b lleva ${cantidadTexto(d.mitadesPasa, 2)}.',
               style: t.textTheme.bodyMedium));
           if (d.cuotaB != null) {
-            cuerpo.add(Text('Cada fecha, ${d.miPapel == 'me_invitan' ? 'tú pagas' : '$b paga'} ${rd(d.cuotaB!)}'
-                '${d.llegaB == null ? '' : ' y le llegan ${rd(d.llegaB!)}'}.'));
+            cuerpo.add(Text('Cada fecha, ${d.miPapel == 'me_invitan' ? 'tú pagas' : '$b paga'} ${d.dinero(d.cuotaB!)}'
+                '${d.llegaB == null ? '' : ' y le llegan ${d.dinero(d.llegaB!)}'}.'));
           }
           if (d.fechaCobro != null) {
             cuerpo.add(Text('Cobran el ${fechaCorta(d.fechaCobro!)} ${d.fechaCobro!.year}.'));
@@ -626,11 +626,11 @@ class _EstadoDivisionClave extends State<PantallaDivisionClaveReal> {
       if (d.cuotaB != null) {
         cuerpo.add(const SizedBox(height: 8));
         cuerpo.add(Text(
-            'Pagarías ${rd(d.cuotaB!)} cada fecha'
-            '${d.llegaB == null ? '' : ' · cobrarías ${rd(d.llegaB!)}${d.fechaCobro == null ? '' : ' el ${fechaLarga(d.fechaCobro!).toLowerCase()}'}'}.'));
+            'Pagarías ${d.dinero(d.cuotaB!)} cada fecha'
+            '${d.llegaB == null ? '' : ' · cobrarías ${d.dinero(d.llegaB!)}${d.fechaCobro == null ? '' : ' el ${fechaLarga(d.fechaCobro!).toLowerCase()}'}'}.'));
       }
       if (d.sanEmpezado && d.monto != null) {
-        cuerpo.add(Text('El san ya empezó: para entrar pagas ${rd(d.monto!)}.'));
+        cuerpo.add(Text('El san ya empezó: para entrar pagas ${d.dinero(d.monto!)}.'));
       }
       if (_respuesta != null) {
         cuerpo.add(const SizedBox(height: 16));

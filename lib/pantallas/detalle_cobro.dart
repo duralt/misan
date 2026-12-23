@@ -21,8 +21,8 @@ import 'real/recibo_real.dart' show BotonVerRecibo;
 import '../widgets/cerrar_hoja.dart';
 
 /// «Luis G. cobra RD$7,000 el lun 17 may 2027.» (con el san formándose); en primera persona, «Cobras …».
-String textoCobroFormando(String nombre, bool mio, int bruto, DateTime fecha) =>
-    '${mio ? 'Cobras' : '$nombre cobra'} ${rd(bruto)} el ${fechaCorta(fecha).toLowerCase()} ${fecha.year}.';
+String textoCobroFormando(String nombre, bool mio, int bruto, DateTime fecha, {required Moneda moneda}) =>
+    '${mio ? 'Cobras' : '$nombre cobra'} ${moneda.escribe(bruto)} el ${fechaCorta(fecha).toLowerCase()} ${fecha.year}.';
 
 /// Lo que necesita la hoja «Detalle de tu cobro».
 class ArgsDetalleCobro {
@@ -210,6 +210,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
           cuotas: varias ? cuotas : 1,
           total: varias ? total : null,
           enlace: enlaceDeLaApp('pagos'),
+          moneda: _a.san.moneda,
         )));
   }
 
@@ -250,7 +251,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
       );
       if (escribir == true && f.telefono != null) {
         abrirEnlaceUnaVez(urlWhatsApp(f.telefono!,
-            texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia)));
+            texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia, moneda: _a.san.moneda)));
       }
       return;
     }
@@ -262,7 +263,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('Le llegará un aviso en MiSan: le falta enviarte ${rd(f.monto)} de tu cobro del $dia.'),
+            Text('Le llegará un aviso en MiSan: le falta enviarte ${_a.san.dinero(f.monto)} de tu cobro del $dia.'),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () => cerrarUnaVez(d, 'whatsapp'),
@@ -304,7 +305,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
     final bool? si = await showDialog<bool>(
       context: context,
       builder: (BuildContext d) => AlertDialog(
-        title: Text('¿${f.nombre} ya pagó ${rd(f.monto)}?'),
+        title: Text('¿${f.nombre} ya pagó ${_a.san.dinero(f.monto)}?'),
         content: const Text('Queda anotado a tu nombre y lo ve todo el san.'),
         actions: <Widget>[
           TextButton(onPressed: () => cerrarUnaVez(d, false), child: const Text('Todavía no')),
@@ -396,7 +397,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                   ],
                 ),
               ),
-              Text(rd(f.monto), style: t.textTheme.bodyLarge!.copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()])),
+              Text(_a.san.dinero(f.monto), style: t.textTheme.bodyLarge!.copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()])),
             ],
           ),
           if (faltaOno && f.ultimoRecordatorio != null)
@@ -430,7 +431,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
               child: TextButton(
                 style: _estiloAccion(context),
                 onPressed: () => abrirEnlaceUnaVez(urlWhatsApp(f.telefono!,
-                    texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia))),
+                    texto: mensajeDeRecordatorio(nombre: f.nombre, monto: f.monto, san: _a.san.nombre, dia: dia, moneda: _a.san.moneda))),
                 child: const Text('Escribirle por WhatsApp'),
               ),
             ),
@@ -490,7 +491,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
       propio: _esMio,
       organiza: _organiza(),
       cobrador: _a.cobrador.corto,
-      monto: rd(ganancia),
+      monto: _a.san.dinero(ganancia),
       fecha: _a.fecha,
       enviada: pago?.enviado,
       confirmada: pago?.revisado,
@@ -525,11 +526,11 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
   /// le pasa a quien organiza y lo que queda.
   List<String> _frases(List<String> deDonde, int neto, int ganancia) {
     if (ganancia <= 0) return <String>[for (final String l in deDonde) _esMio ? '$l.' : _aTercera('$l.')];
-    final String primera = deDonde.isEmpty ? 'Los demás te pagan ${rd(neto + ganancia)}' : deDonde.first;
+    final String primera = deDonde.isEmpty ? 'Los demás te pagan ${_a.san.dinero(neto + ganancia)}' : deDonde.first;
     return <String>[
       _esMio ? '$primera.' : _aTercera('$primera.'),
-      montoPegado('De ahí, ${rd(ganancia)} son la comisión de quien organiza (${_organiza()}).'),
-      montoPegado('${_esMio ? 'Te quedan' : 'Le quedan'} ${rd(neto)}.'),
+      montoPegado('De ahí, ${_a.san.dinero(ganancia)} son la comisión de quien organiza (${_organiza()}).'),
+      montoPegado('${_esMio ? 'Te quedan' : 'Le quedan'} ${_a.san.dinero(neto)}.'),
     ];
   }
 
@@ -561,6 +562,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
             ganancia: ganancia,
             personasQuePagan: simple ? (neto + ganancia) ~/ cuotaPropia : null,
             cuotaCadaUna: simple ? cuotaPropia : null,
+            moneda: _a.san.moneda,
           );
     Widget linea(String texto, int monto, {bool fuerte = false, bool resta = false, VoidCallback? alTocar}) => InkWell(
           onTap: alTocar,
@@ -569,7 +571,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
             child: Row(
               children: <Widget>[
                 Expanded(child: Text(texto, style: fuerte ? t.textTheme.titleSmall : t.textTheme.bodyMedium)),
-                Text(resta ? '− ${rd(monto)}' : rd(monto),
+                Text(resta ? '− ${_a.san.dinero(monto)}' : _a.san.dinero(monto),
                     style: cifras(t.textTheme.bodyMedium!, peso: fuerte ? FontWeight.w700 : null)),
               ],
             ),
@@ -612,7 +614,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: formando
                   ? <Widget>[
-                      Text(textoCobroFormando(_esMio ? 'Tú' : _a.cobrador.corto, _esMio, brutoDeFecha, _a.fecha),
+                      Text(textoCobroFormando(_esMio ? 'Tú' : _a.cobrador.corto, _esMio, brutoDeFecha, _a.fecha, moneda: _a.san.moneda),
                           style: t.textTheme.titleMedium),
                       const SizedBox(height: 8),
                       Text('Quién ${_esMio ? 'te' : 'le'} paga y cuánto sale cuando empiece el san.',
@@ -636,7 +638,7 @@ class _EstadoHojaDetalleCobro extends State<HojaDetalleCobro> {
                           ? (_esMio ? 'Lo que te queda' : 'Lo que le queda')
                           : (_esMio ? 'Lo que te llega' : 'Lo que le llega'),
                       style: t.textTheme.labelLarge),
-                  Text(rd(neto), style: cifras(t.textTheme.headlineMedium!, peso: FontWeight.w700)),
+                  Text(_a.san.dinero(neto), style: cifras(t.textTheme.headlineMedium!, peso: FontWeight.w700)),
                   const SizedBox(height: 4),
                   for (final String f in _frases(deDonde, neto, ganancia)) Text(f, style: t.textTheme.bodyLarge),
                   if (_esMio)
@@ -729,8 +731,8 @@ class _EstadoListaDeCobro extends State<ListaDeCobro> {
 }
 
 /// «RD$1,850 + RD$150 de comisión = RD$2,000»: lo que queda más la comisión es lo que pagan los demás.
-String textoComprobacionComision(int neto, int comision) =>
-    montoPegado('${rd(neto)} + ${rd(comision)} de comisión = ${rd(neto + comision)}');
+String textoComprobacionComision(int neto, int comision, {required Moneda moneda}) =>
+    montoPegado('${moneda.escribe(neto)} + ${moneda.escribe(comision)} de comisión = ${moneda.escribe(neto + comision)}');
 
 String _d(DateTime d) => fechaSinDia(d);
 

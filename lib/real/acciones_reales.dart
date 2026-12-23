@@ -54,6 +54,7 @@ Map<String, Object?> datosDeCrear(SanNuevo n) {
     'frecuencia': n.aMedida ? frecuenciaAMedida : n.calendario.frecuencia.name,
     'dias': List<int>.of(n.calendario.dias),
     'cuota': n.cuota,
+    'moneda': n.moneda.codigo,
     'cupo': porNumeros ? numerosDelServidor(cupo, escala) : n.participantes,
     'numeros_por_fecha': porNumeros ? numerosDelServidor(porFecha, escala) : 1,
     // «Sin tope» (fechas a mano, 0.33.0): nulo. Quien lleva más de lo que cobra una fecha cobra en varias.
@@ -301,6 +302,7 @@ class InvitacionReal {
     required this.porNumeros,
     required this.frecuencia,
     required this.cuota,
+    required this.moneda,
     required this.cupo,
     required this.organiza,
     required this.libres,
@@ -372,6 +374,12 @@ class InvitacionReal {
   final bool porNumeros;
   final String frecuencia;
   final int cuota;
+
+  /// La moneda del san (nula o ausente en `ver_invitacion` = pesos).
+  final Moneda moneda;
+
+  /// Un importe de este san, con su moneda.
+  String dinero(int n) => moneda.escribe(n);
   final int cupo;
   final String organiza;
 
@@ -392,6 +400,7 @@ class InvitacionReal {
       porNumeros: f['modalidad'] == 'por_numeros',
       frecuencia: '${f['frecuencia'] ?? ''}',
       cuota: entero(f['cuota']),
+      moneda: Moneda.deCodigo(f['moneda'] as String?),
       cupo: entero(f['cupo']),
       organiza: '${f['organizadora'] ?? ''}',
       libres: unidadesDe(f['lugares_libres'], escala),
@@ -1048,6 +1057,7 @@ Map<String, Object?> datosEditables(SanNuevo n) {
   return <String, Object?>{
     'nombre': n.nombre.trim(),
     'cuota': n.cuota,
+    'moneda': n.moneda.codigo,
     'frecuencia': n.calendario.frecuencia.name,
     'dias': List<int>.of(n.calendario.dias),
     'primer_pago': fechaIso(n.primerPago),
@@ -1074,6 +1084,7 @@ Map<String, Object?> cambiosDeEdicion(Map<String, Object?> antes, Map<String, Ob
 /// Los cambios que les avisan a las demás personas del san (nombre, topes y fecha preferida no avisan).
 bool cambioQueAvisa(Map<String, Object?> cambios) => const <String>[
       'cuota',
+      'moneda',
       'frecuencia',
       'dias',
       'primer_pago',

@@ -239,7 +239,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
         Fila(
           inicio: AvatarPersona(v.de),
           titulo: v.de.nombre,
-          subtitulo: '${v.etiqueta} · ${rd(v.monto)}${noLlego ? ' · no llegó' : ''}',
+          subtitulo: '${v.etiqueta} · ${_san.dinero(v.monto)}${noLlego ? ' · no llegó' : ''}',
         ),
         Padding(
           padding: const EdgeInsets.only(left: 56),
@@ -271,13 +271,13 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
       return Fila(
         inicio: AvatarPersona(p.de),
         titulo: p.de.nombre,
-        subtitulo: '${rd(p.monto)} · tu propia cuota',
+        subtitulo: '${_san.dinero(p.monto)} · tu propia cuota',
       );
     }
     return Fila(
       inicio: AvatarPersona(p.de),
       titulo: p.de.nombre,
-      subtitulo: p.pidioOtro ? '${rd(p.monto)} · pediste otro comprobante' : rd(p.monto),
+      subtitulo: p.pidioOtro ? '${_san.dinero(p.monto)} · pediste otro comprobante' : _san.dinero(p.monto),
       fin: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
@@ -373,8 +373,8 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                     liveRegion: true,
                     child: Text(
                         desglose != null
-                            ? 'Te deben llegar ${rd(desglose.neto)} en ${_pagosTexto(pagadoresDe(_san))}.'
-                            : 'Te deben llegar ${rd(r.monto)} en ${_pagosTexto(r.pagos)}.',
+                            ? 'Te deben llegar ${_san.dinero(desglose.neto)} en ${_pagosTexto(pagadoresDe(_san))}.'
+                            : 'Te deben llegar ${_san.dinero(r.monto)} en ${_pagosTexto(r.pagos)}.',
                         style: t.textTheme.titleMedium),
                   ),
                 ),
@@ -396,7 +396,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
                         onPressed: () => mostrarDesglose(context, desglose,
                             titulo: 'Las cuentas de tu turno'),
                         child: Text(
-                            'Ver las cuentas: ${rd(desglose.turno)} menos tu cuota${desglose.ganancia > 0 ? ' y la ganancia de quien organiza' : ''}'),
+                            'Ver las cuentas: ${_san.dinero(desglose.turno)} menos tu cuota${desglose.ganancia > 0 ? ' y la ganancia de quien organiza' : ''}'),
                       ),
                     ),
                   ),
@@ -538,7 +538,7 @@ class _HojaConfirmar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  '${r.llegaron} ${r.llegaron == 1 ? 'pago que te llegó' : 'pagos que te llegaron'} · ${rd(r.llegaronMonto)}',
+                  '${r.llegaron} ${r.llegaron == 1 ? 'pago que te llegó' : 'pagos que te llegaron'} · ${_san.dinero(r.llegaronMonto)}',
                   style: t.textTheme.bodyLarge,
                 ),
               ),
@@ -698,6 +698,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
             maxScale: 4,
             child: TarjetaComprobante(
               monto: p.monto,
+              moneda: _san.moneda,
               cuentaDestino: estado.cuenta.enmascarada,
               referencia: p.referencia.replaceFirst('Ref. ', ''),
               cuando: p.cuando,
@@ -711,7 +712,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              '${p.de.nombre} no subió comprobante. Busca en tu banco una transferencia de ${rd(p.monto)}.',
+              '${p.de.nombre} no subió comprobante. Busca en tu banco una transferencia de ${_san.dinero(p.monto)}.',
               style: t.textTheme.bodyLarge,
             ),
           ),
@@ -726,7 +727,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
         const SizedBox(height: 8),
         Row(
           children: <Widget>[
-            MontoRD(p.monto, tam: 32),
+            MontoRD(p.monto, moneda: _san.moneda, tam: 32),
             const Spacer(),
             TextButton(
                 onPressed: () => _copiar('${p.monto}', 'Monto copiado'),

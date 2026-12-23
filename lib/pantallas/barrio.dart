@@ -54,7 +54,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     final String cuando = san.cuandoRifa == CuandoRifa.alReunir
         ? 'le pagan a quien organiza'
         : 'pagan directo al que sale';
-    return '${rd(san.valorNumero)} ${san.frecuencia} ($plural) · ${san.participaciones.length} personas · '
+    return '${san.dinero(san.valorNumero)} ${san.frecuencia} ($plural) · ${san.participaciones.length} personas · '
         'se rifa en cada entrega · $cuando';
   }
 
@@ -166,7 +166,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
         Fila(
           inicio: const CuadritoIcono(IconoMiSan.verificado),
           titulo: 'El san terminó: todos cobraron',
-          subtitulo: 'Se entregó ${rd(estado.entregadoEnRifas(san))} en total',
+          subtitulo: 'Se entregó ${san.dinero(estado.entregadoEnRifas(san))} en total',
         ),
       ]);
     }
@@ -287,7 +287,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
     final bool tuya = r.salieron.any((Boleto x) => x.miembro == yo);
     final String nota = '${fechaCorta(r.fecha)} · $como';
     final String? tuTurno =
-        tuya ? 'Tu turno · te llegan ${rd(san.netoDeCobro(monto, yo))}' : null;
+        tuya ? 'Tu turno · te llegan ${san.dinero(san.netoDeCobro(monto, yo))}' : null;
     final Widget fila = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
@@ -299,7 +299,7 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${r.salieron.map((Boleto x) => x.miembro.corto).join(' y ')} · ${rd(monto)}',
+                  '${r.salieron.map((Boleto x) => x.miembro.corto).join(' y ')} · ${san.dinero(monto)}',
                   style: _cifras(
                     t.textTheme.bodyLarge!,
                     color: c.onSurfaceVariant,
@@ -519,9 +519,9 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                 const SizedBox(height: 8),
                 Text(
                   gano.miembro == yo
-                      ? 'Tu turno es de ${rd(monto)}: te llegan ${rd(san.netoDeCobro(monto, yo))}, '
+                      ? 'Tu turno es de ${san.dinero(monto)}: te llegan ${san.dinero(san.netoDeCobro(monto, yo))}, '
                           'porque tu propia cuota no se paga a ti misma. Les avisamos a todos.'
-                      : 'Le toca ${rd(monto)}. Les avisamos a todos.',
+                      : 'Le toca ${san.dinero(monto)}. Les avisamos a todos.',
                   style: _cifras(t.textTheme.bodyLarge!),
                 ),
                 const SizedBox(height: 12),
@@ -546,7 +546,7 @@ class _EstadoHojaRifa extends State<HojaRifa> with SingleTickerProviderStateMixi
                       );
                     },
                     child: Text(
-                      'Entregar ${rd(monto)} a ${gano.miembro.corto}',
+                      'Entregar ${san.dinero(monto)} a ${gano.miembro.corto}',
                       textAlign: TextAlign.center,
                     ),
                   )

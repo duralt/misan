@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../moneda.dart';
 import '../servidor/servidor.dart';
 import '../servidor/modo.dart' show misanApp;
 import 'pagos_reales.dart' show subirComprobante;
@@ -38,6 +39,7 @@ class DivisionReal {
     required this.puedoPagar,
     required this.clave,
     required this.resuelta,
+    required this.moneda,
   });
 
   factory DivisionReal.deFila(Map<String, Object?> f) {
@@ -73,6 +75,7 @@ class DivisionReal {
       puedoPagar: f['puedo_pagar'] == true,
       clave: f['clave'] == null || '${f['clave']}'.isEmpty ? null : '${f['clave']}',
       resuelta: f['resuelta'] != null,
+      moneda: Moneda.deCodigo(f['moneda'] as String?),
     );
   }
 
@@ -108,6 +111,12 @@ class DivisionReal {
   final bool puedoPagar;
   final String? clave;
   final bool resuelta;
+
+  /// La moneda del san que se divide.
+  final Moneda moneda;
+
+  /// Un importe de este san, con su moneda.
+  String dinero(int n) => moneda.escribe(n);
 
   bool get abierta => estado == 'esperando' || estado == 'aceptada_por_persona' || estado == 'por_devolver';
 

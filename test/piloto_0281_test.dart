@@ -66,7 +66,7 @@ void main() {
         filas: <FilaDetalleCobro>[
           f(EstadoDeAporte.porConfirmar),
           for (int i = 0; i < 4; i++) f(EstadoDeAporte.falta),
-        ],
+        ], moneda: Moneda.dop
       );
       expect(t, '0 de 5 confirmados · 1 por confirmar');
     });

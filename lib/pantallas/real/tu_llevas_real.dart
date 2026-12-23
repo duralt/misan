@@ -57,13 +57,15 @@ class CuentasDeMisNumeros extends StatelessWidget {
       required this.unidades,
       required this.valorNumero,
       required this.escala,
-      required this.fechas});
+      required this.fechas,
+      required this.moneda});
 
   final String periodo;
   final int unidades;
   final int valorNumero;
   final int escala;
   final int fechas;
+  final Moneda moneda;
 
   @override
   Widget build(BuildContext context) {
@@ -89,9 +91,9 @@ class CuentasDeMisNumeros extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          linea('Pagas cada $periodo', rd(paga)),
+          linea('Pagas cada $periodo', moneda.escribe(paga)),
           Divider(height: 1, thickness: 1, color: k.borde),
-          linea('Cobras una vez', rd(paga * fechas)),
+          linea('Cobras una vez', moneda.escribe(paga * fechas)),
         ],
       ),
     );
@@ -110,8 +112,8 @@ class FilaTuLlevas extends StatelessWidget {
     final TextTheme tt = Theme.of(context).textTheme;
     final int mios = san.numerosDe(yo);
     final int paga = san.cuotaDeUnidades(mios);
-    final String pagas = 'Pagas ${rd(paga)} cada ${_periodo(san)}';
-    final String cobras = 'cobras ${rd(paga * _fechasDe(san))}';
+    final String pagas = 'Pagas ${san.dinero(paga)} cada ${_periodo(san)}';
+    final String cobras = 'cobras ${san.dinero(paga * _fechasDe(san))}';
     // Si no cabe en un renglón, solo se parte después del «·» (espacios de no separación): la cifra nunca queda sola.
     String junto(String t) => t.replaceAll(' ', '\u00A0');
     return Padding(
@@ -275,6 +277,7 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
           ),
           const SizedBox(height: 12),
           CuentasDeMisNumeros(
+            moneda: _san.moneda,
             periodo: _periodo(_san),
             unidades: _unidades,
             valorNumero: _san.valorNumero,

@@ -272,7 +272,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
           cuerpo.add(const SizedBox(height: 8));
           if (c != null && x.abierta) {
             cuerpo.add(Text(
-                'Lo que puso: ${rd(c.monto)} · devuelto ${rd(c.devuelto)} · falta ${rd(c.falta)}',
+                'Lo que puso: ${dineroDe(x.sanId, c.monto)} · devuelto ${dineroDe(x.sanId, c.devuelto)} · falta ${dineroDe(x.sanId, c.falta)}',
                 style: t.textTheme.bodyLarge));
             cuerpo.add(const SizedBox(height: 12));
           }
@@ -325,7 +325,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
                 // enviada y sin confirmar, se espera a que quien sale diga si le llegó.
                 if (c != null && c.falta > 0 && enviados.isEmpty) {
                   final int falta = c.falta;
-                  cuerpo.add(Text('Le mandas ${rd(falta)}', style: t.textTheme.titleMedium));
+                  cuerpo.add(Text('Le mandas ${dineroDe(x.sanId, falta)}', style: t.textTheme.titleMedium));
                   cuerpo.add(const SizedBox(height: 8));
                   cuerpo.add(OutlinedButton.icon(
                     onPressed: _ocupado ? null : _adjuntar,
@@ -347,7 +347,7 @@ class _EstadoSalidaReal extends State<PantallaSalidaReal> {
               }
               for (final PagoReal p in enviados) {
                 cuerpo.add(const SizedBox(height: 8));
-                cuerpo.add(Text('${l.nombreDe(p.de)} dice que pagó ${rd(p.monto)}.', style: t.textTheme.bodyLarge));
+                cuerpo.add(Text('${l.nombreDe(p.de)} dice que pagó ${dineroDe(x.sanId, p.monto)}.', style: t.textTheme.bodyLarge));
                 if (soyQuienSale) {
                   cuerpo.add(FilledButton(
                     onPressed: _ocupado ? null : () => _hacer(() => revisarPagoReal(p, true)),

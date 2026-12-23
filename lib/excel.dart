@@ -615,7 +615,7 @@ String? problemaDeFila(FilaImportada f, int valor,
   if (f.fraccion || (n != null && !cantidadValida(n, 2))) return textoMediosOEnteros;
   if (n == null || n <= 0) return 'Falta la cantidad de números';
   if (multiploTotal != null && f.total != null && f.total != n * valor * multiploTotal ~/ 2) {
-    return 'El total no cuadra: ${cantidadTexto(n, 2)} ${n <= 2 ? 'es' : 'son'} ${rd(n * valor * multiploTotal ~/ 2)}';
+    return 'El total no cuadra: ${cantidadTexto(n, 2)} ${n <= 2 ? 'es' : 'son'} ${pesos(n * valor * multiploTotal ~/ 2)}';
   }
   // Un texto que no es fecha ni «primero»/«último»: se dice antes de crear (nada se ignora en silencio).
   if (f.fechaTexto.trim().isNotEmpty && f.fecha == null && f.pedido == null) {

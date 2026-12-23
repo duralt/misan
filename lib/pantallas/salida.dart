@@ -50,7 +50,7 @@ class _HojaPedirSalir extends StatelessWidget {
             Text('Quien organiza decide. Te decimos cómo quedan las cuentas.',
                 style: t.textTheme.bodyLarge),
             const SizedBox(height: 12),
-            Text(abierta != null ? abierta.textoEstado : c.textoDelCaso, style: t.textTheme.bodyLarge),
+            Text(abierta != null ? abierta.textoEstado(moneda: san.moneda) : c.textoDelCaso, style: t.textTheme.bodyLarge),
             const SizedBox(height: 16),
             if (abierta == null && c.puedeSalir)
               FilledButton(
@@ -103,7 +103,7 @@ class BandaSalida extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Semantics(liveRegion: true, child: Text(s.textoEstado, style: t.textTheme.bodyLarge)),
+                  Semantics(liveRegion: true, child: Text(s.textoEstado(moneda: san.moneda), style: t.textTheme.bodyLarge)),
                   if (s.estado == EstadoSalida.pagoEnviado && s.comprobante)
                     Fila(inicio: const MiniaturaCaptura(), titulo: 'Comprobante de ${s.tomador!.corto}'),
                   Wrap(
@@ -157,7 +157,7 @@ class BotonSacarDelSan extends StatelessWidget {
           title: const Text('Sacar del san'),
           content: Text(c.yaCobro
               ? c.textoParaQuienOrganiza
-              : '${miembro.corto} tiene cuotas atrasadas (${rd(c.deudaAtrasada)}). '
+              : '${miembro.corto} tiene cuotas atrasadas (${san.dinero(c.deudaAtrasada)}). '
                   'No se puede sacar hasta que las pague o las cubras.'),
           actions: <Widget>[
             TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('Entendido')),
@@ -274,7 +274,7 @@ class PantallaSalida extends StatelessWidget {
               final bool pagoYo = s.tomador == yo;
               cuerpo.addAll(<Widget>[
                 Text(
-                  '${s.tomador!.corto} toma el número de ${s.quien.corto} y le paga ${rd(s.monto)} '
+                  '${s.tomador!.corto} toma el número de ${s.quien.corto} y le paga ${san.dinero(s.monto)} '
                   'por lo que ya puso (${s.cuotas == 1 ? '1 cuota' : '${s.cuotas} cuotas'}).',
                   style: t.textTheme.bodyLarge,
                 ),
@@ -295,7 +295,7 @@ class PantallaSalida extends StatelessWidget {
                     Text('Sube el comprobante para enviar.', style: t.textTheme.labelMedium),
                   FilledButton(
                     onPressed: s.comprobante ? () => estado.salidaPagada(s.id) : null,
-                    child: Text('Ya pagué ${rd(s.monto)}'),
+                    child: Text('Ya pagué ${san.dinero(s.monto)}'),
                   ),
                 ] else
                   Text('Esperando que ${s.tomador!.corto} pague.', style: t.textTheme.bodyLarge),
@@ -320,7 +320,7 @@ class PantallaSalida extends StatelessWidget {
             case EstadoSalida.pagoEnviado:
               cuerpo.addAll(<Widget>[
                 Text(
-                  '${s.tomador!.corto} dice que pagó ${rd(s.monto)}. '
+                  '${s.tomador!.corto} dice que pagó ${san.dinero(s.monto)}. '
                   'Falta que ${s.quien.corto} confirme que le llegó.',
                   style: t.textTheme.bodyLarge,
                 ),

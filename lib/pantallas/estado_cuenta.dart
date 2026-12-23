@@ -209,8 +209,8 @@ class _HojaA4 extends StatelessWidget {
     }
     final String? lineaNumeros = san.porNumeros
         ? '${cantidadTexto(san.numerosDe(miembro), san.escala)} · '
-            'pagas ${rd(cuotaM)} por fecha · cobras ${rd(san.cobroDe(miembro))}'
-            ' · recibe ${rd(recibido)} (menos su cuota de esa fecha)'
+            'pagas ${san.dinero(cuotaM)} por fecha · cobras ${san.dinero(san.cobroDe(miembro))}'
+            ' · recibe ${san.dinero(recibido)} (menos su cuota de esa fecha)'
         : null;
     int pagado = 0;
     int pendiente = 0;
@@ -281,7 +281,7 @@ class _HojaA4 extends StatelessWidget {
                   _celda(wFecha, fechaConDia(filas[i].fecha)),
                   _celda(wCuota, '${i + 1}'),
                   _celda(wMonto,
-                      filas[i].estado == EstadoCuota.propia ? '—' : rd(cuotaM)),
+                      filas[i].estado == EstadoCuota.propia ? '—' : san.dinero(cuotaM)),
                   _celda(wEstado, _estadoTexto(filas[i])),
                   SizedBox(
                     width: wConfirmo,
@@ -316,14 +316,14 @@ class _HojaA4 extends StatelessWidget {
                   Row(
                     children: <Widget>[
                       Expanded(child: Text('Pagado', style: _e(14, color: _k.tintaSuave))),
-                      Text(rd(pagado), style: _e(15, peso: FontWeight.w600)),
+                      Text(san.dinero(pagado), style: _e(15, peso: FontWeight.w600)),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Row(
                     children: <Widget>[
                       Expanded(child: Text('Pendiente', style: _e(14, color: _k.tintaSuave))),
-                      Text(rd(pendiente), style: _e(15, peso: FontWeight.w600)),
+                      Text(san.dinero(pendiente), style: _e(15, peso: FontWeight.w600)),
                     ],
                   ),
                   if (gananciaDeOrganiza > 0) ...<Widget>[
@@ -333,7 +333,7 @@ class _HojaA4 extends StatelessWidget {
                         Expanded(
                             child: Text('Comisión de quien organiza',
                                 style: _e(14, color: _k.tintaSuave))),
-                        Text(rd(gananciaDeOrganiza), style: _e(15, peso: FontWeight.w600)),
+                        Text(san.dinero(gananciaDeOrganiza), style: _e(15, peso: FontWeight.w600)),
                       ],
                     ),
                   ],

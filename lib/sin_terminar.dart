@@ -145,6 +145,7 @@ Armado _armadoCrudo(Map<String, Object?> j) => Armado(
 Map<String, Object?> sanNuevoAJson(SanNuevo n) => <String, Object?>{
       'nombre': n.nombre,
       'cuota': n.cuota,
+      'moneda': n.moneda.codigo,
       'participantes': n.participantes,
       'frecuencia': n.calendario.frecuencia.name,
       'dias': n.calendario.dias,
@@ -225,6 +226,7 @@ SanNuevo _sanNuevoDeJson(Map<String, Object?> j) => SanNuevo(
       diasAntesRifa: j['diasAntesRifa']! as int,
       medios: (j['medios'] as bool?) ?? false,
       gananciaPct: (j['gananciaPct'] as int?) ?? 0,
+      moneda: Moneda.deCodigo(j['moneda'] as String?),
     );
 
 Map<String, Object?> filaAJson(FilaImportada f) => <String, Object?>{

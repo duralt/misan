@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/moneda.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/real/avisos_real.dart';
 import 'package:misan/real/avisos_reales.dart';
@@ -63,7 +64,7 @@ void main() {
   });
 
   test('mensaje de WhatsApp y destino del aviso «recordatorio»', () {
-    expect(mensajeDeRecordatorio(nombre: 'Doña Tita', monto: 1000, san: 'Robots', dia: '3 dic'),
+    expect(mensajeDeRecordatorio(nombre: 'Doña Tita', monto: 1000, san: 'Robots', dia: '3 dic', moneda: Moneda.dop),
         'Hola, Doña Tita. Te recuerdo tu cuota de RD\$1,000 del san Robots (fecha 3 dic).');
     final AvisoReal a = AvisoReal(id: 'a', tipo: 'recordatorio', texto: 'x', sanId: 's-1', leida: false, creada: DateTime(2030), fechaId: 'f-2');
     expect(destinoDeAviso(a, sanEsMio: true)!.ruta, '/pagar');

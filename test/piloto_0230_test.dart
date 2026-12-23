@@ -100,23 +100,23 @@ void main() {
       primerPago: viernes,
     );
     final int cobro = s.cobroDeUnidades(1);
-    expect(montoDe(tester, 'En cada fecha se recoge'), rd(cobro));
+    expect(montoDe(tester, 'En cada fecha se recoge'), pesos(cobro));
     // Las cuentas al cobrar: una sola cifra de lo que llega, con sus restas a la vista.
     expect(find.text('Las cuentas al cobrar'), findsOneWidget);
     expect(find.text('Quien cobra recibe'), findsNothing);
-    expect(montoDe(tester, 'Tu turno'), rd(cobro));
-    expect(montoDe(tester, 'Menos tu cuota de esa fecha'), '− ${rd(s.cuotaDeUnidades(1))}');
-    expect(montoDe(tester, 'Cada persona aporta en total'), rd(cobro));
-    expect(find.text('$n cuotas de ${rd(cuota)}'), findsOneWidget);
+    expect(montoDe(tester, 'Tu turno'), pesos(cobro));
+    expect(montoDe(tester, 'Menos tu cuota de esa fecha'), '− ${pesos(s.cuotaDeUnidades(1))}');
+    expect(montoDe(tester, 'Cada persona aporta en total'), pesos(cobro));
+    expect(find.text('$n cuotas de ${pesos(cuota)}'), findsOneWidget);
     if (pct == 0) {
       expect(find.text('Menos la comisión'), findsNothing);
       expect(find.textContaining('Quien organiza no cobra comisión'), findsNothing);
-      expect(montoDe(tester, 'Te llegan'), rd(cobro - s.cuotaDeUnidades(1)));
+      expect(montoDe(tester, 'Te llegan'), pesos(cobro - s.cuotaDeUnidades(1)));
     } else {
       final int g = s.gananciaDe(cobro);
-      expect(montoDe(tester, 'Menos la comisión'), '− ${rd(g)}');
-      expect(montoDe(tester, 'Te llegan'), rd(cobro - s.cuotaDeUnidades(1) - g));
-      expect(find.text('Quien organiza no cobra comisión en su propio turno: ${rd(g)} × ${n - 1} = ${rd(g * (n - 1))}.'),
+      expect(montoDe(tester, 'Menos la comisión'), '− ${pesos(g)}');
+      expect(montoDe(tester, 'Te llegan'), pesos(cobro - s.cuotaDeUnidades(1) - g));
+      expect(find.text('Quien organiza no cobra comisión en su propio turno: ${pesos(g)} × ${n - 1} = ${pesos(g * (n - 1))}.'),
           findsOneWidget);
     }
     final List<DateTime> fechas = s.fechasCobro;
@@ -202,8 +202,8 @@ void main() {
     await escribirCampo(tester, 'Nombre del san', 'San de la calculadora');
     await seguirPregunta(tester);
     expect(find.text('Así queda tu san'), findsOneWidget);
-    expect(find.text(rd(1500)), findsWidgets);
-    expect(find.textContaining('Cada turno cobra ${rd(12000)}'), findsOneWidget);
+    expect(find.text(pesos(1500)), findsWidgets);
+    expect(find.textContaining('Cada turno cobra ${pesos(12000)}'), findsOneWidget);
     await cerrar(tester);
   });
 }

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import '../archivos/archivos.dart' show ArchivoElegido, elegirComprobante;
-import '../datos.dart' show rd;
+import '../datos.dart' show Moneda;
 import '../servidor/servidor.dart';
 import 'sanes_reales.dart';
 import 'opiniones.dart';
@@ -922,21 +922,22 @@ String textoTuComision({
   int? porCobro,
   List<String> fechasVencidas = const <String>[],
   bool pasoAlguna = false,
+  required Moneda moneda,
 }) {
   final String cuando = fechasVencidas.isEmpty
       ? ''
       : ' (${fechasVencidas.length == 1 ? 'cobro' : 'cobros'} del ${fechasVencidas.length == 1 ? fechasVencidas.first : '${fechasVencidas.sublist(0, fechasVencidas.length - 1).join(', ')} y ${fechasVencidas.last}'})';
   final int porVenir = total > vencido ? total - vencido : 0;
   final String vence = vencido > 0
-      ? ' Ya vencieron ${rd(vencido)}$cuando.'
+      ? ' Ya vencieron ${moneda.escribe(vencido)}$cuando.'
       : (pasoAlguna ? '' : ' Todavía no vence ningún cobro.');
-  return 'Tu comisión: ${rd(total)} en el san${porCobro == null ? '' : ' (${rd(porCobro)} por cobro)'}. '
-      '${entregado > 0 ? 'Te han mandado ${rd(entregado)}.' : 'Todavía no te han mandado nada.'}'
+  return 'Tu comisión: ${moneda.escribe(total)} en el san${porCobro == null ? '' : ' (${moneda.escribe(porCobro)} por cobro)'}. '
+      '${entregado > 0 ? 'Te han mandado ${moneda.escribe(entregado)}.' : 'Todavía no te han mandado nada.'}'
       '$vence'
-      '${porVenir > 0 ? ' Faltan ${rd(porVenir)} por venir.' : ''}';
+      '${porVenir > 0 ? ' Faltan ${moneda.escribe(porVenir)} por venir.' : ''}';
 }
 
 /// F7: con la comisión que se descuenta al entregar («A mí, y yo entrego»): «Tu comisión: 5 % de cada entrega
 /// (RD$300). La descuentas al entregar.»
-String textoComisionAlEntregar({required int pct, required int porEntrega}) =>
-    'Tu comisión: $pct % de cada entrega${porEntrega > 0 ? ' (${rd(porEntrega)})' : ''}. La descuentas al entregar.';
+String textoComisionAlEntregar({required int pct, required int porEntrega, required Moneda moneda}) =>
+    'Tu comisión: $pct % de cada entrega${porEntrega > 0 ? ' (${moneda.escribe(porEntrega)})' : ''}. La descuentas al entregar.';

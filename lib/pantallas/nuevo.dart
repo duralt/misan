@@ -154,6 +154,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   final Set<String> _vistas = <String>{};
   bool _frecTocada = false;
 
+  /// La moneda del san (0.44.0). Todavía no se elige en pantalla: sale de lo guardado o del san que se edita.
+  Moneda _moneda = Moneda.dop;
+
   /// 0.40.0: «Pasar un san que ya empezó»: un san que ya empezó. Acepta una primera fecha pasada, no pregunta el orden (queda a
   /// mano) y no ofrece la rifa en cada entrega.
   bool _migrar = false;
@@ -465,6 +468,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         'codigo': _codigo,
         'nombre': _nombre.text,
         'cuota': _cuota.text,
+        'moneda': _moneda.codigo,
         'valor': _valor.text,
         'reparte': _reparte.text,
         'topePers': _topePers.text,
@@ -545,6 +549,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _llevoMitades = c['llevoMitades'] as int?;
     _nombre.text = (c['nombre'] as String?) ?? '';
     _cuota.text = (c['cuota'] as String?) ?? '';
+    _moneda = Moneda.deCodigo(c['moneda'] as String?);
     _valor.text = (c['valor'] as String?) ?? _valor.text;
     _reparte.text = (c['reparte'] as String?) ?? _reparte.text;
     _topePers.text = (c['topePers'] as String?) ?? '';
@@ -869,8 +874,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         _porNumeros ? _valorNumero * _cantidad * _porFecha : _cuotaValor * _participantes;
     final int cada = entrega * _gananciaPct ~/ 100;
     final int fechas = _cantidad < 1 ? 1 : _cantidad;
-    return 'De cada entrega de ${rd(entrega)} se descuentan ${rd(cada)}. '
-        'En todo el san, tu comisión es ${rd(cada * (fechas - 1))}.';
+    return 'De cada entrega de ${_moneda.escribe(entrega)} se descuentan ${_moneda.escribe(cada)}. '
+        'En todo el san, tu comisión es ${_moneda.escribe(cada * (fechas - 1))}.';
   }
 
   int get _valorNumero => int.tryParse(_valor.text.trim()) ?? 0;
@@ -880,7 +885,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// Las cuentas de «por números»: cuánto paga cada número, cuánto se reparte y cuántas fechas.
   CuentasPorNumeros get _cuentas => cuentasPorNumeros(
       _valorNumero, _reparteValor, _nFechas,
-      medios: _medios);
+      medios: _medios, moneda: _moneda);
 
   /// Una sola regla (la de [SanNuevo.puedeCambiarGanancia]): solo mientras no haya nadie dentro.
   bool get _puedeCambiarGanancia => _modoEditar || puedeCambiarGananciaCon(widget.dentro);
@@ -1079,6 +1084,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   SanNuevo _construirSan() => SanNuevo(
       nombre: _nombre.text.trim(),
       cuota: _porNumeros ? _valorNumero : _cuotaValor,
+      moneda: _moneda,
       participantes: _cantidad,
       calendario: _calendario,
       primerPago: _primerPago,
@@ -1344,7 +1350,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       return cu.cuadra ? fraseDeCuentas(cu) : '';
     }
     final int entrega = _cuotaValor * _participantes;
-    return entrega > 0 ? 'Cada turno recibe ${rd(entrega)} · $termina' : 'El san $termina';
+    return entrega > 0 ? 'Cada turno recibe ${_moneda.escribe(entrega)} · $termina' : 'El san $termina';
   }
 
   // ---------- Qué validar en cada pregunta ----------
@@ -1652,7 +1658,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
     if (antes(_Q.cuota)) {
       final int c = _porNumeros ? _valorNumero : _cuotaValor;
-      if (c > 0) filas.add((_porNumeros ? 'Cada número' : 'Cuota', rd(c)));
+      if (c > 0) filas.add((_porNumeros ? 'Cada número' : 'Cuota', _moneda.escribe(c)));
     }
     if (antes(_Q.frecuencia)) {
       filas.add(('Se paga', _medida != null ? textoFechasAMedida(_medida!.length) : _frecuenciaTexto));
@@ -1815,9 +1821,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         );
 
     final List<(String, String)> filas = <(String, String)>[
-      ('En cada fecha se reúnen', rd(_reparteValor)),
+      ('En cada fecha se reúnen', _moneda.escribe(_reparteValor)),
       ('Cobran en cada fecha', contar(_porFecha, 'número', 'números')),
-      ('Cada número cobra', rd(cu.cadaNumeroCobra)),
+      ('Cada número cobra', _moneda.escribe(cu.cadaNumeroCobra)),
       if (ultimo != null) ('Termina', '${diaDelMesLargo(ultimo)} de ${ultimo.year}'),
     ];
     return <Widget>[
@@ -1855,7 +1861,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('Tu san de ${contar(_numeros, 'número', 'números')} de ${rd(_valorNumero)}',
+              Text('Tu san de ${contar(_numeros, 'número', 'números')} de ${_moneda.escribe(_valorNumero)}',
                   style: t.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               for (int f = 0; f < filas.length; f++) ...<Widget>[
@@ -2102,7 +2108,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             _campoGrande(
               llave: _porNumeros ? const Key('cuota-numero') : null,
               controlador: _porNumeros ? _valor : _cuota,
-              etiqueta: _porNumeros ? 'Cada número paga (RD\$)' : 'Cuota en RD\$',
+              etiqueta: _porNumeros ? 'Cada número paga (${_moneda.simbolo})' : 'Cuota en ${_moneda.simbolo}',
               numero: true,
               error: _errorDe(_Q.cuota),
               alEnviar: () => _enviar(_Q.cuota),
@@ -2110,7 +2116,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 if (_porNumeros) _sincronizar();
               },
             ),
-            _sugeridos(t, 'Montos sugeridos', <String>['RD\$500', 'RD\$1,000', 'RD\$2,000', 'RD\$5,000'], (String s) {
+            _sugeridos(t, 'Montos sugeridos', <String>[_moneda.escribe(500), _moneda.escribe(1000), _moneda.escribe(2000), _moneda.escribe(5000)], (String s) {
               final String monto = s.replaceAll(RegExp(r'\D'), '');
               final TextEditingController ctl = _porNumeros ? _valor : _cuota;
               ctl.value = TextEditingValue(text: monto, selection: TextSelection.collapsed(offset: monto.length));
@@ -2448,6 +2454,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         ),
         const SizedBox(height: 12),
         CuentasDeMisNumeros(
+          moneda: _moneda,
           periodo: periodoDeCobro(_frecuencia.name, aMedida: _medida != null),
           unidades: llevo,
           valorNumero: _valorNumero,
@@ -2606,12 +2613,12 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (_porNumeros) {
       final CuentasPorNumeros cu = _cuentas;
       if (!cu.cuadra) return const <Widget>[];
-      grande = 'Cada número cobra ${rd(cu.cadaNumeroCobra)}';
+      grande = 'Cada número cobra ${_moneda.escribe(cu.cadaNumeroCobra)}';
       debajo = '${contar(fechas.length, 'fecha', 'fechas')} · termina el ${f(fechas.last)}.';
     } else {
       final int entrega = _cuotaValor * _participantes;
       if (entrega <= 0) return const <Widget>[];
-      grande = 'Cada turno cobra ${rd(entrega)}';
+      grande = 'Cada turno cobra ${_moneda.escribe(entrega)}';
       debajo = 'Empieza el ${f(fechas.first)} y termina el ${f(fechas.last)}.';
     }
     return <Widget>[
@@ -2627,7 +2634,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               Text(debajo, style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               if (_porNumeros && _cuentas.medios) ...<Widget>[
                 const SizedBox(height: 4),
-                Text('Medio número paga ${rd(_cuentas.pagaMedio)} por fecha y cobra ${rd(_cuentas.cobraMedio)}.',
+                Text('Medio número paga ${_moneda.escribe(_cuentas.pagaMedio)} por fecha y cobra ${_moneda.escribe(_cuentas.cobraMedio)}.',
                     style: t.textTheme.bodyLarge!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ],
             ],
@@ -2654,7 +2661,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         hijos: <Widget>[
           _filaResumen('Nombre', _nombre.text.trim(), _Q.nombre),
           _filaResumen('Tipo de san', _porNumeros ? 'Por números' : 'Igual para todos', _Q.modalidad),
-          _filaResumen(_porNumeros ? 'Cada número' : 'Cuota por persona', rd(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
+          _filaResumen(_porNumeros ? 'Cada número' : 'Cuota por persona', _moneda.escribe(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
           if (_medida != null) ...<Widget>[
             Fila(
               titulo: 'Se paga',
@@ -2910,6 +2917,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _modalidad = san.porNumeros ? ModalidadSan.porNumeros : ModalidadSan.igual;
     _medios = san.medios;
     _cuota.text = '${san.cuota}';
+    _moneda = san.moneda;
     _valor.text = '${san.valorNumero}';
     final Calendario cal = san.calendario!;
     _frecuencia = cal.frecuencia;
@@ -3112,7 +3120,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           _filaResumen('Nombre', _nombre.text.trim(), _Q.nombre),
           if (!cerrado) ...<Widget>[
             _filaResumen(
-                _porNumeros ? 'Cada número' : 'Cuota por persona', rd(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
+                _porNumeros ? 'Cada número' : 'Cuota por persona', _moneda.escribe(_porNumeros ? _valorNumero : _cuotaValor), _Q.cuota),
             if (aMedida)
               fija('Se paga', textoEnFechasAMedida(san.fechasCobro.length))
             else ...<Widget>[

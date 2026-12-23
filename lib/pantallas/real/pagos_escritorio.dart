@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../datos.dart' show fechaCorta, hoy, rd, sanPorId;
+import '../../datos.dart' show dineroDe, fechaCorta, hoy, monedaDe, sanPorId;
 import '../../real/pagos_reales.dart';
 import '../../real/sanes_reales.dart';
 import '../../tema.dart';
@@ -75,13 +75,15 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
     final double anchoMonto = anchoDeLaColumnaMonto(
       context,
       <String>[
-        for (final CuotaReal c in ahora) rd(c.montoAPagar),
+        for (final CuotaReal c in ahora) dineroDe(c.sanId, c.montoAPagar),
         for (final ({CuotaReal cuota, bool cobro}) x in adelante)
-          x.cobro ? (montoQueTeLlega(x.cuota.neto) ?? '') : rd(x.cuota.debe),
-        for (final PagoReal p in pagados.take(_limite)) rd(p.monto),
-        for (final List<PagoReal> g in deAntes.values) rd(totalDe(g)),
+          x.cobro
+              ? (montoQueTeLlega(x.cuota.neto, moneda: monedaDe(x.cuota.sanId)) ?? '')
+              : dineroDe(x.cuota.sanId, x.cuota.debe),
+        for (final PagoReal p in pagados.take(_limite)) dineroDe(l.sanDeFecha(p.fechaId), p.monto),
+        for (final List<PagoReal> g in deAntes.values) dineroDe(l.sanDeFecha(g.first.fechaId), totalDe(g)),
       ],
-      conEncima: adelante.any((({CuotaReal cuota, bool cobro}) x) => x.cobro && montoQueTeLlega(x.cuota.neto) != null),
+      conEncima: adelante.any((({CuotaReal cuota, bool cobro}) x) => x.cobro && montoQueTeLlega(x.cuota.neto, moneda: monedaDe(x.cuota.sanId)) != null),
     );
 
     Widget filaCuota(CuotaReal c) {
@@ -94,7 +96,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         fecha: c.fecha,
         san: sanPorId(c.sanId)?.nombre ?? '',
         aQuien: quien,
-        monto: rd(c.montoAPagar),
+        monto: dineroDe(c.sanId, c.montoAPagar),
         // F17: una deuda de antes de MiSan dice de dónde viene, no «Atrasada».
         estado: e.atrasada
             ? (esDeudaDeAntes(c) ? EstadoEnTabla.deAntesDeMisan : EstadoEnTabla.atrasada)
@@ -119,7 +121,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
           fecha: c.fecha,
           san: sanPorId(c.sanId)?.nombre ?? '',
           aQuien: quienCobraReal(c.sanId, c.fechaId),
-          monto: rd(c.debe),
+          monto: dineroDe(c.sanId, c.debe),
           elegida: elegida == claveCuota(c),
           alElegir: () => setState(() => _elegida = claveCuota(c)),
         );
@@ -131,8 +133,8 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         fecha: c.fecha,
         san: sanPorId(c.sanId)?.nombre ?? '',
         aQuien: '',
-        monto: montoQueTeLlega(c.neto) ?? '',
-        encimaDelMonto: montoQueTeLlega(c.neto) == null ? null : 'Te llegan',
+        monto: montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId)) ?? '',
+        encimaDelMonto: montoQueTeLlega(c.neto, moneda: monedaDe(c.sanId)) == null ? null : 'Te llegan',
         estado: EstadoEnTabla.cobras,
       );
     }
@@ -146,7 +148,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
         fecha: dia,
         san: sanId == null ? '' : (sanPorId(sanId)?.nombre ?? ''),
         aQuien: l.nombreDe(p.para),
-        monto: rd(p.monto),
+        monto: dineroDe(sanId, p.monto),
         estado: p.antesDeMisan ? EstadoEnTabla.antesDeMisan : EstadoEnTabla.confirmado,
         comprobante: BotonVerRecibo(pagoId: p.id),
         elegida: elegida == clavePago(p),
@@ -173,7 +175,7 @@ class _EstadoPagosEscritorio extends State<PagosEscritorio> {
           fechaTexto: textoRangoDeAntes(grupo),
           san: sanPorId(sanId)?.nombre ?? '',
           aQuien: '${grupo.length} cuotas',
-          monto: rd(totalDe(grupo)),
+          monto: dineroDe(sanId, totalDe(grupo)),
           estado: EstadoEnTabla.antesDeMisan,
           comprobante: TextButton(
             onPressed: () => setState(() => abierto ? _abiertos.remove(sanId) : _abiertos.add(sanId)),

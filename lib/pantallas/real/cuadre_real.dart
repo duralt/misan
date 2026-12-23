@@ -16,10 +16,10 @@ import '../../xlsx/escribir_xlsx.dart';
 import '../../widgets/cerrar_hoja.dart';
 
 /// El texto del saldo que da el servidor: positivo debe, negativo se le debe.
-String textoSaldoReal(int saldo) {
+String textoSaldoReal(int saldo, {required Moneda moneda}) {
   if (saldo == 0) return 'Al día';
-  if (saldo < 0) return 'Se le debe ${rd(-saldo)}';
-  return 'Debe ${rd(saldo)}';
+  if (saldo < 0) return 'Se le debe ${moneda.escribe(-saldo)}';
+  return 'Debe ${moneda.escribe(saldo)}';
 }
 
 /// Las filas del Excel del cuadre, tal cual las da el servidor (sin cuentas de la app).
@@ -102,12 +102,12 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
               children: <Widget>[
                 Semantics(header: true, child: Text(f.nombre, style: t.textTheme.titleLarge)),
                 const SizedBox(height: 4),
-                Text(textoSaldoReal(f.saldo), style: t.textTheme.titleMedium),
+                Text(textoSaldoReal(f.saldo, moneda: widget.san.moneda), style: t.textTheme.titleMedium),
                 const SizedBox(height: 12),
-                Text('Ha pagado ${rd(f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
-                Text('Ha cobrado ${rd(f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
-                Text('Le tocaba pagar ${rd(f.debiaPagar)}', style: t.textTheme.bodyLarge),
-                Text('Le tocaba cobrar ${rd(f.debiaCobrar)}', style: t.textTheme.bodyLarge),
+                Text('Ha pagado ${widget.san.dinero(f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
+                Text('Ha cobrado ${widget.san.dinero(f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
+                Text('Le tocaba pagar ${widget.san.dinero(f.debiaPagar)}', style: t.textTheme.bodyLarge),
+                Text('Le tocaba cobrar ${widget.san.dinero(f.debiaCobrar)}', style: t.textTheme.bodyLarge),
                 const SizedBox(height: 16),
                 FilledButton(onPressed: () => cerrarUnaVez(hoja), child: const Text('Entendido')),
               ],
@@ -170,7 +170,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                         for (final FilaCuadreReal f in filas)
                           Fila(
                             titulo: f.nombre,
-                            fin: Text(textoSaldoReal(f.saldo),
+                            fin: Text(textoSaldoReal(f.saldo, moneda: widget.san.moneda),
                                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                             flecha: true,
                             alTocar: () => _detalle(f),

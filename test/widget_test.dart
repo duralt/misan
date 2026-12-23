@@ -582,7 +582,7 @@ void main() {
         .toList();
     expect(porPagar.length, greaterThanOrEqualTo(1));
     for (final PagoDeYokasta p in porPagar) {
-      expect(find.text('Pagar ${rd(p.monto)}'), findsOneWidget);
+      expect(find.text('Pagar ${pesos(p.monto)}'), findsOneWidget);
       expect(find.textContaining('vence ${fechaCorta(p.fecha)}'), findsWidgets);
     }
     await cerrar(tester);

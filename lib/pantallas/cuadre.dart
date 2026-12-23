@@ -69,8 +69,8 @@ class PantallaCuadre extends StatelessWidget {
                   ],
                 ],
                 const SizedBox(height: 12),
-                Text('Ha pagado ${rd(f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
-                Text('Ha cobrado ${rd(f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
+                Text('Ha pagado ${c.san.dinero(f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
+                Text('Ha cobrado ${c.san.dinero(f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
                 const SizedBox(height: 16),
                 Semantics(header: true, child: Text('Movimientos', style: t.textTheme.titleMedium)),
                 const SizedBox(height: 8),
@@ -79,7 +79,7 @@ class PantallaCuadre extends StatelessWidget {
                 for (final Movimiento x in f.movimientos)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text('${fechaCorta(x.cuando)} · ${textoDeMovimiento(x, f.miembro)}',
+                    child: Text('${fechaCorta(x.cuando)} · ${textoDeMovimiento(x, f.miembro, moneda: c.san.moneda)}',
                         style: t.textTheme.bodyMedium),
                   ),
                 const SizedBox(height: 16),

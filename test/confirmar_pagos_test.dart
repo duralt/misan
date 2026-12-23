@@ -134,15 +134,15 @@ void main() {
         .pagosParaRevisar(barrio)
         .where((PagoRevisable p) => !p.propia)
         .fold(0, (int a, PagoRevisable p) => a + p.monto);
-    expect(find.text('Te deben llegar ${rd(suma)} en $n pagos.'), findsOneWidget);
-    expect(find.text('${rd(barrio.cuotaDe(barrio.organizadora))} · tu propia cuota'), findsOneWidget);
+    expect(find.text('Te deben llegar ${pesos(suma)} en $n pagos.'), findsOneWidget);
+    expect(find.text('${pesos(barrio.cuotaDe(barrio.organizadora))} · tu propia cuota'), findsOneWidget);
     await cerrar(tester);
 
     await abrirSan(tester, contabilidad);
     final List<PagoRevisable> nums =
         estado.pagosParaRevisar(contabilidad).where((PagoRevisable p) => !p.propia).toList();
     final int total = nums.fold(0, (int a, PagoRevisable p) => a + p.monto);
-    expect(find.text('Te deben llegar ${rd(total)} en ${nums.length == 1 ? '1 pago' : '${nums.length} pagos'}.'),
+    expect(find.text('Te deben llegar ${pesos(total)} en ${nums.length == 1 ? '1 pago' : '${nums.length} pagos'}.'),
         findsOneWidget);
     await cerrar(tester);
   });
@@ -155,7 +155,7 @@ void main() {
     expect(find.text('1 de 2'), findsOneWidget);
     expect(
         find.text(
-            '${Gente.wanda.nombre} no subió comprobante. Busca en tu banco una transferencia de ${rd(oficina.cuota)}.'),
+            '${Gente.wanda.nombre} no subió comprobante. Busca en tu banco una transferencia de ${pesos(oficina.cuota)}.'),
         findsOneWidget);
     expect(find.textContaining('ya se usó en otro pago'), findsNothing);
     await tester.tap(find.text('Me llegó'));
@@ -229,7 +229,7 @@ void main() {
     await tester.tap(find.text('Confirmar (2)'));
     await tester.pumpAndSettle();
     expect(find.text('¿Confirmar estos pagos?'), findsOneWidget);
-    expect(find.text('1 pago que te llegó · ${rd(pagos[0].monto)}'), findsOneWidget);
+    expect(find.text('1 pago que te llegó · ${pesos(pagos[0].monto)}'), findsOneWidget);
     expect(find.text('1 que no te llegó: ${pagos[1].de.corto}'), findsOneWidget);
     expect(find.text('${pagos.length - 2} sin revisar: se quedan pendientes.'), findsOneWidget);
     expect(find.text('Le avisamos a cada persona. Después no se puede cambiar.'), findsOneWidget);
@@ -257,7 +257,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Confirmar (2)'));
     await tester.pumpAndSettle();
-    expect(find.text('2 pagos que te llegaron · ${rd(2 * oficina.cuota)}'), findsOneWidget);
+    expect(find.text('2 pagos que te llegaron · ${pesos(2 * oficina.cuota)}'), findsOneWidget);
     await tester.tap(find.text('Sí, confirmar'));
     await tester.pumpAndSettle();
     expect(find.text('Confirmaste 2 pagos.'), findsOneWidget);
@@ -314,7 +314,7 @@ void main() {
     expect(pagos, isNotEmpty);
     for (final PagoRevisable p in pagos) {
       expect(find.text(p.de.nombre), findsWidgets, reason: p.de.nombre);
-      expect(find.text(rd(p.monto)), findsWidgets, reason: rd(p.monto));
+      expect(find.text(pesos(p.monto)), findsWidgets, reason: pesos(p.monto));
     }
     await tester.tap(find.text('Revisar uno por uno'));
     await tester.pumpAndSettle();
@@ -331,7 +331,7 @@ void main() {
         estado: EstadoRevision.porRevisar,
         cuando: '4 dic, 9:41 a. m.',
         referencia: 'Ref. 4417');
-    expect(rd(medio.monto), 'RD\$500');
+    expect(pesos(medio.monto), 'RD\$500');
     expect(resumenDeRevision(<PagoRevisable>[medio], <String, MarcaPago>{}).monto, 500);
   });
 

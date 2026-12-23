@@ -22,7 +22,7 @@ import 'real/cambios_real.dart';
 import '../real/cambios_reales.dart' show cambiosReales;
 import '../real/divisiones_reales.dart' show divisionesReales;
 import 'real/division_real.dart' show TarjetaDivisiones, dividirMiNumeroReal, etiquetaDeDividirReal, ofreceDividirReal;
-import 'real/pagos_real.dart' show diaYFecha, CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, rdReal;
+import 'real/pagos_real.dart' show diaYFecha, CuotasDeFechaReal, LineaLoQueTeLlega, fechaIdReal, lineaTuComisionReal, cuotaRealDe, cuotaPorFechaReal, dineroOGuion;
 import '../real/pagos_reales.dart' show CuotaReal;
 import 'real/salida_real.dart' show sacarDelSanReal;
 import 'real/gestion_san_real.dart' show hojaQuitarDelSanReal;
@@ -212,7 +212,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
             runSpacing: 6,
             children: <Widget>[
               // F14: un san clásico (un turno cada quien) habla de «la cuota» y de turnos, no de números.
-              DatoPildora(fuerte: rd(san.valorNumero), resto: clasico ? ' la cuota' : ' el número'),
+              DatoPildora(fuerte: san.dinero(san.valorNumero), resto: clasico ? ' la cuota' : ' el número'),
               if (nFechas > 0)
                 DatoPildora(
                   fuerte: '$nFechas',
@@ -673,8 +673,8 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
 String _lineaPrecio(San san) {
   final bool clasico = modoReal ? esSanClasico(san) : !san.porNumeros;
   final String precio = clasico
-      ? '${rd(san.valorNumero)} ${modoReal ? 'la cuota' : 'por persona'}'
-      : '${rd(san.valorNumero)} el número';
+      ? '${san.dinero(san.valorNumero)} ${modoReal ? 'la cuota' : 'por persona'}'
+      : '${san.dinero(san.valorNumero)} el número';
   final int cuantas = san.aMedida
       ? san.fechasCobro.length
       : (modoReal && san.numerosPorFecha > 0 ? san.numeros ~/ san.numerosPorFecha : san.nFechas);
@@ -685,7 +685,7 @@ String _lineaPrecio(San san) {
     precio,
     if (ritmo != null) ritmo,
     clasico ? contar(cuantas, 'turno', 'turnos') : contar(cuantas, 'fecha', 'fechas'),
-    if (!modoReal && !san.aMedida) 'cada número cobra ${rd(san.cobroPorNumero)}',
+    if (!modoReal && !san.aMedida) 'cada número cobra ${san.dinero(san.cobroPorNumero)}',
   ].join(' · ');
 }
 
@@ -917,7 +917,7 @@ class _FilaFecha extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text(
                     pasan > 0
-                        ? 'Por ti pasan ${rd(pasan)}\nConfirmados ${rd(avance.confirmado)} · faltan ${rd(pasan > avance.confirmado ? pasan - avance.confirmado : 0)}'
+                        ? 'Por ti pasan ${san.dinero(pasan)}\nConfirmados ${san.dinero(avance.confirmado)} · faltan ${san.dinero(pasan > avance.confirmado ? pasan - avance.confirmado : 0)}'
                         : avance.texto,
                     style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
               ),
@@ -928,7 +928,7 @@ class _FilaFecha extends StatelessWidget {
               child: Row(
                 children: <Widget>[
                   Expanded(child: Text(cobran.length > 1 ? 'Turno completo de la fecha' : 'Total', style: t.textTheme.bodyMedium)),
-                  Text(rdReal(total), style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600)),
+                  Text(dineroOGuion(total, moneda: san.moneda), style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600)),
                 ],
               ),
             ),
@@ -989,7 +989,7 @@ class _FilaFecha extends StatelessWidget {
     final String? org = sanesReales.libro.filaOrganiza(san.id);
     final String quien = org == null ? 'quien organiza' : sanesReales.libro.nombreDe(org);
     return switch (e) {
-      EstadoComision.pendiente || EstadoComision.noLlego => montoPegado('Le debes ${rd(ganancia)} de comisión a $quien'),
+      EstadoComision.pendiente || EstadoComision.noLlego => montoPegado('Le debes ${san.dinero(ganancia)} de comisión a $quien'),
       EstadoComision.enviada => 'Comisión enviada: falta que $quien confirme',
       _ => null,
     };
@@ -1011,10 +1011,11 @@ class _FilaFecha extends StatelessWidget {
     // Con la lista de personas, el renglón cuenta personas; sin ella, dice el dinero como antes.
     final String? porPersonas = filas == null || filas.isEmpty
         ? null
-        : textoPersonasQuePagaron(fecha: fecha, hoy: hoy, filas: filas);
+        : textoPersonasQuePagaron(fecha: fecha, hoy: hoy, filas: filas, moneda: san.moneda);
     final AvanceDeMiCobro av = neto == null
         ? (principal: null, faltan: null, porConfirmar: null, barra: null)
-        : textosAvanceMiCobro(fecha: fecha, hoy: hoy, neto: neto, recibido: recibido, porConfirmar: porConfirmar);
+        : textosAvanceMiCobro(
+            fecha: fecha, hoy: hoy, neto: neto, recibido: recibido, porConfirmar: porConfirmar, moneda: san.moneda);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1054,7 +1055,7 @@ class _FilaFecha extends StatelessWidget {
     // F42: en mi renglón la cifra dice «Te llegan» y debajo, en tinta suave, de dónde sale (solo si las cuentas cuadran).
     final String? cuentaMia = esYo && modoReal && real != null && real.bruto > 0 && real.cuotaPropia > 0 &&
             real.bruto - real.cuotaPropia - real.ganancia == real.neto
-        ? 'Tu cuota de ${rd(real.cuotaPropia)} de ese día se descuenta${real.ganancia > 0 ? ' (y la comisión de ${rd(real.ganancia)})' : ''}: no la mandas.'
+        ? 'Tu cuota de ${san.dinero(real.cuotaPropia)} de ese día se descuenta${real.ganancia > 0 ? ' (y la comisión de ${san.dinero(real.ganancia)})' : ''}: no la mandas.'
         : null;
     final Widget filaVisible = Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -1090,7 +1091,7 @@ class _FilaFecha extends StatelessWidget {
                   Text(
                     miNeto == null
                         ? '—'
-                        : (cuentaMia != null ? 'Cobras ${rd(real!.bruto)} · te llegan ${rd(miNeto)}' : 'Te llegan ${rd(miNeto)}'),
+                        : (cuentaMia != null ? 'Cobras ${san.dinero(real!.bruto)} · te llegan ${san.dinero(miNeto)}' : 'Te llegan ${san.dinero(miNeto)}'),
                     style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600, color: tinta),
                   ),
                 if (cuentaMia != null)
@@ -1108,8 +1109,8 @@ class _FilaFecha extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               esYo
-                  ? (miNeto == null ? '—' : rd(miNeto))
-                  : (modoReal ? rdReal(real?.bruto) : rd(san.cobroDeUnidades(x.numeros))),
+                  ? (miNeto == null ? '—' : san.dinero(miNeto))
+                  : (modoReal ? dineroOGuion(real?.bruto, moneda: san.moneda) : san.dinero(san.cobroDeUnidades(x.numeros))),
               style: _cifras(t.textTheme.bodyMedium!, peso: FontWeight.w600, color: tinta),
             ),
           ],
@@ -1200,7 +1201,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              'Se recogen ${rd(recogen)} · ${plan.length} transferencias',
+              'Se recogen ${san.dinero(recogen)} · ${plan.length} transferencias',
               style: _cifras(t.textTheme.bodyLarge!),
             ),
           ),
@@ -1265,7 +1266,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
             ? quienes.first.corto
             : '${quienes.first.corto} y ${quienes.length - 1} más');
     final String cobra = quienes.length > 1 ? 'que cobran' : 'que cobra';
-    return '${rd(pasan)} pasan por $por para $para, $cobra a través de quien organiza.';
+    return '${san.dinero(pasan)} pasan por $por para $para, $cobra a través de quien organiza.';
   }
 
   /// «Lo tuyo»: lo que recibe, lo que pasa y lo que paga quien usa la app en esta fecha.
@@ -1278,7 +1279,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
       final int n = <Miembro>{for (final Transferencia x in recibe) x.de}.length;
       filas.add(Fila(
         titulo: n == 1 ? 'Recibes de 1 persona' : 'Recibes de $n personas',
-        fin: Text(rd(recibe.fold(0, (int a, Transferencia x) => a + x.monto)),
+        fin: Text(san.dinero(recibe.fold(0, (int a, Transferencia x) => a + x.monto)),
             style: _cifras(Theme.of(context).textTheme.bodyLarge!)),
       ));
     }
@@ -1292,7 +1293,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
       filas.add(Fila(
         titulo: pasa ? 'Le pasas a ${x.para.corto}' : 'Le pagas a ${x.para.corto}',
         subtitulo: pasa ? 'Lo que recoges para ${x.para.corto}' : null,
-        fin: Text(rd(x.monto), style: _cifras(Theme.of(context).textTheme.bodyLarge!)),
+        fin: Text(san.dinero(x.monto), style: _cifras(Theme.of(context).textTheme.bodyLarge!)),
       ));
     }
     if (filas.isEmpty) return const SizedBox.shrink();
@@ -1313,10 +1314,10 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
         para != san.organizadora;
     return Grupo(
       titulo: pasaA.isEmpty
-          ? 'Para ${para.corto} (${rd(suma)})'
+          ? 'Para ${para.corto} (${san.dinero(suma)})'
           : (para == yo
-              ? 'Para ti, que se lo pasas a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${rd(suma)})'
-              : 'Para ${para.corto}, que se lo pasa a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${rd(suma)})'),
+              ? 'Para ti, que se lo pasas a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${san.dinero(suma)})'
+              : 'Para ${para.corto}, que se lo pasa a ${pasaA.map((Miembro m) => m.corto).join(' y ')} (${san.dinero(suma)})'),
       hijos: <Widget>[
         if (porOrg)
           Padding(
@@ -1331,7 +1332,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
             inicio: AvatarPersona(x.de, tam: 32),
             titulo: x.de.nombre,
             marca: x.de == yo ? 'Tú' : null,
-            fin: Text(rd(x.monto), style: _cifras(t.textTheme.bodyLarge!)),
+            fin: Text(san.dinero(x.monto), style: _cifras(t.textTheme.bodyLarge!)),
           ),
       ],
     );
@@ -1664,7 +1665,7 @@ class _BotonDividirReal extends StatelessWidget {
 /// quien solo participa le deja ver lo suyo): si no la da, se dice solo «2 números», sin guion.
 String _numerosYCuota(San san, Participacion p) {
   final String n = _numerosTexto(p.numeros, san.escala);
-  if (!modoReal) return '$n · ${rd(san.cuotaDe(p.miembro))} por fecha';
+  if (!modoReal) return '$n · ${san.dinero(san.cuotaDe(p.miembro))} por fecha';
   final int? c = cuotaPorFechaReal(san, p.miembro);
-  return c == null ? n : '$n · ${rd(c)} por fecha';
+  return c == null ? n : '$n · ${san.dinero(c)} por fecha';
 }

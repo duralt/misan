@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/moneda.dart';
 import 'package:misan/main.dart';
 import 'package:misan/pantallas/detalle_cobro.dart' show textoComprobacionComision;
 import 'package:misan/real/detalle_cobro.dart';
@@ -75,7 +76,7 @@ void main() {
     final DateTime hoy = DateTime(2030, 2, 6);
     final DateTime pasada = DateTime(2030, 2, 1);
     final DateTime futura = DateTime(2030, 2, 20);
-    String? t(DateTime fe, List<FilaDetalleCobro> l) => textoPersonasQuePagaron(fecha: fe, hoy: hoy, filas: l);
+    String? t(DateTime fe, List<FilaDetalleCobro> l) => textoPersonasQuePagaron(fecha: fe, hoy: hoy, filas: l, moneda: Moneda.dop);
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.falta), f(EstadoDeAporte.falta)]),
         'Te han pagado 1 de 3 personas · RD\$1,000 de RD\$3,000');
     expect(t(pasada, <FilaDetalleCobro>[f(EstadoDeAporte.confirmado), f(EstadoDeAporte.confirmado), f(EstadoDeAporte.confirmado)]),
@@ -123,8 +124,8 @@ void main() {
     expect(find.textContaining('son la comisión de quien organiza'), findsOneWidget);
     expect(find.textContaining('Comisión de quien organiza ('), findsOneWidget);
     // La suma ya está arriba: no se repite.
-    expect(find.text(textoComprobacionComision(1850, 150)), findsNothing);
-    expect(textoComprobacionComision(1850, 150).replaceAll('\u00A0', ' '), 'RD\$1,850 + RD\$150 de comisión = RD\$2,000');
+    expect(find.text(textoComprobacionComision(1850, 150, moneda: Moneda.dop)), findsNothing);
+    expect(textoComprobacionComision(1850, 150, moneda: Moneda.dop).replaceAll('\u00A0', ' '), 'RD\$1,850 + RD\$150 de comisión = RD\$2,000');
     await cerrar(tester);
   });
 }

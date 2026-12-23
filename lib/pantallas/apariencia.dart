@@ -142,7 +142,7 @@ class _VistaPrevia extends StatelessWidget {
                                 // En la versión conectada la vista previa no usa datos de muestra.
                                 Text(modoReal ? 'Ejemplo · tú recibes' : 'Tú recibes', style: tt.labelMedium),
                                 const SizedBox(height: 2),
-                                Text(modoReal ? rd(10000) : 'RD\$20,000', style: tt.titleLarge),
+                                Text(pesos(modoReal ? 10000 : 20000), style: tt.titleLarge),
                                 const SizedBox(height: 8),
                                 DecoratedBox(
                                   decoration: BoxDecoration(
