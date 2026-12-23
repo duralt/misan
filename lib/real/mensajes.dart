@@ -12,16 +12,43 @@ const String _baseDeLaApp = '$misanApp/#';
 /// Un enlace a una pantalla de la app, por ejemplo `enlaceDeLaApp('pagos')`.
 String enlaceDeLaApp(String ruta) => '$_baseDeLaApp/${ruta.replaceFirst(RegExp(r'^/'), '')}';
 
-/// A1. Lo que manda quien organiza con el enlace general del san.
+/// A1. Lo que manda quien organiza con el enlace general del san. [cuota] es lo que se paga cada vez (en «por
+/// números», el valor de un número) y [cada] «cada quincena (12 y 27)». Por números: [cobra] es lo que cobra un número
+/// (nulo si no se sabe), [topeUnidades] lo más que puede llevar una persona (nulo sin tope; con [escala] 2 va en
+/// medios) y [eligen], si cada quien dice cuántos lleva. En «igual», [personas] (nulo si no se sabe).
 String mensajeEnlaceGeneral({
   required String organiza,
   required String san,
   required int cuota,
-  required String frecuencia,
+  required String cada,
   required String enlace,
-}) =>
-    '$organiza te invita a su san “$san” en MiSan: ${rd(cuota)} $frecuencia. '
-    'Entra aquí para ver los detalles y aceptar: $enlace';
+  bool porNumeros = false,
+  int? cobra,
+  int? topeUnidades,
+  int escala = 1,
+  bool eligen = false,
+  int? personas,
+}) {
+  final String detalle;
+  if (porNumeros) {
+    String llevar = '';
+    if (eligen && topeUnidades != null) {
+      if (escala == 2) {
+        llevar = topeUnidades <= 1
+            ? ', medio número por persona'
+            : ', y puedes llevar desde medio número hasta ${cantidadSola(topeUnidades, escala)}';
+      } else {
+        llevar = topeUnidades <= 1 ? ', un número por persona' : ', y puedes llevar hasta $topeUnidades números';
+      }
+    }
+    detalle = 'Es de ${rd(cuota)} por número, $cada$llevar. ${cobra == null ? '' : 'Cada número cobra ${rd(cobra)} una vez. '}';
+  } else {
+    detalle = personas == null
+        ? 'Es de ${rd(cuota)} $cada. '
+        : 'Es de ${rd(cuota)} $cada entre $personas personas: cada quien cobra ${rd(cuota * personas)} una vez. ';
+  }
+  return '$organiza te invita a su san “$san” en MiSan. ${detalle}Entra aquí para ver los detalles y aceptar: $enlace';
+}
 
 /// A2. La invitación personal a quien se agregó con la app. [unidades] y [escala] son los de `Armado`
 /// (con escala 2, 1 unidad es medio número). [fechaCobro]: su fecha, si ya la tiene; [porSorteo]: el
@@ -139,13 +166,29 @@ String _cadaDe(San san) => san.aMedida ? cadaFechaAMedida(san.fechasCobro) : cad
 String _organizaDe(San san) => san.quienOrganiza?.corto ?? 'Quien organiza';
 
 /// A1 con los datos de [san].
-String mensajeEnlaceDelSan(San san, String enlace) => mensajeEnlaceGeneral(
-      organiza: _organizaDe(san),
-      san: san.nombre,
-      cuota: san.cuota,
-      frecuencia: _frecuenciaDe(san),
-      enlace: enlace,
-    );
+String mensajeEnlaceDelSan(San san, String enlace) {
+  // Las fechas salen del cupo, como en la invitación: con el san armándose, `nFechas` solo cuenta a quienes ya entraron.
+  final int fechas = san.numeros > 0 && san.numerosPorFecha > 0 && san.numeros % san.numerosPorFecha == 0
+      ? san.numeros ~/ san.numerosPorFecha
+      : 0;
+  final List<DateTime> aMedida = san.aMedida ? san.fechasFijas ?? const <DateTime>[] : const <DateTime>[];
+  return mensajeEnlaceGeneral(
+    organiza: _organizaDe(san),
+    san: san.nombre,
+    cuota: san.porNumeros ? san.valorNumero : san.cuota,
+    cada: aMedida.isEmpty ? _cadaDe(san) : cadaFechaAMedida(aMedida),
+    porNumeros: san.porNumeros,
+    cobra: fechas == 0 ? null : san.valorNumero * fechas,
+    // Sin tope puesto, el modelo trae el cupo entero.
+    topeUnidades: san.topeNumeros >= san.numeros ? null : san.topeNumeros,
+    escala: san.escala,
+    // El servidor no guarda quién reparte: en un san leído de él (trae quién organiza), quien entra con el enlace
+    // general siempre dice cuántos lleva.
+    eligen: san.asignaNumeros == AsignaNumeros.cadaQuien || san.quienOrganiza != null,
+    personas: san.porNumeros || san.numeros <= 0 ? null : san.numeros ~/ san.escala,
+    enlace: enlace,
+  );
+}
 
 /// La fecha en que cobra [m] en [san], si ya la tiene.
 DateTime? fechaDeCobroDe(San san, Miembro m) {
