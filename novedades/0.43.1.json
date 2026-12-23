@@ -1,0 +1,9 @@
+{
+  "version": "0.43.1",
+  "fecha": "2026-12-23",
+  "nuevo": [],
+  "arreglado": [
+    "Los mensajes ya dicen «Solo queda 1 número» cuando queda uno solo, y «Ya no quedan números» cuando se acabaron.",
+    "Al armar un san, los avisos de que algo no cuadra se leen mejor («lleva 1 número», no «1 números»)."
+  ]
+}
