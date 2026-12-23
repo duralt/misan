@@ -978,6 +978,13 @@ def r11():
     p.wait_for_timeout(1200)
     calc = " | ".join(u.leidos(p))
     g.foto(p, "r11-calculadora", "R11: calculadora con 8 números × RD$1,500 semanal, comisión 2 %", "Inicio → Calculadora", abajo=False)
+    # 0.44.0: con el selector de moneda la calculadora es más alta y el botón del final queda fuera de lo que la lista
+    # tiene armado; se baja hasta que exista (quien usa la app también baja). El botón se sigue exigiendo.
+    for _ in range(8):
+        if hay(p, r"^Crear un san con estos datos$"):
+            break
+        g.rodar(p, 450)
+        p.wait_for_timeout(400)
     toco(p, r"^Crear un san con estos datos$", "«Crear un san con estos datos»")
     p.wait_for_timeout(2500)
     p, visto, pend, resumen = caminar(p, "igual", "San R11", "r11", comision_calculadora=True)
