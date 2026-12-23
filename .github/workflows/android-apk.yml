@@ -108,6 +108,10 @@ jobs:
           channel: stable
           flutter-version: 3.50.1
           cache: true
+      - name: Idiomas completos (nadie ve inglés o francés a medias)
+        run: |
+          python3 tools/idiomas/envolver.py --comprobar || { echo "::error::Hay textos sin envolver: corre tools/idiomas/envolver.py"; exit 1; }
+          python3 tools/idiomas/comprobar.py --estricto || { echo "::error::Faltan traducciones (tools/idiomas/comprobar.py)"; exit 1; }
       - name: Compilar el APK
         working-directory: _app
         env:

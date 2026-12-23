@@ -43,6 +43,15 @@ jobs:
           echo "::warning::OTROS: $(grep -E 'Expected:|Actual:|Bad state|No element|type .* is not|NoSuchMethod|Null check' test.log | sort -u | head -15 | tr '\n' '|')"
           echo "::warning::DESBORDES: $(grep -E 'overflowed by' test.log | sort -u | head -15 | tr '\n' '|')"
           exit 0
+      - name: Idiomas (todo envuelto y todo traducido)
+        run: |
+          if [ -f tools/idiomas/comprobar.py ]; then
+            python3 -m unittest discover -s tools/idiomas/pruebas > idiomas-pruebas.log 2>&1 || true
+            python3 tools/idiomas/envolver.py --comprobar > envolver.log 2>&1 || true
+            python3 tools/idiomas/comprobar.py > idiomas.log 2>&1 || true
+            head -n 70 idiomas.log; tail -n 15 envolver.log
+            echo "::notice::RAMA IDIOMAS: $(head -n 1 idiomas.log) · $(tail -n 1 envolver.log) · herramientas: $(tail -n 1 idiomas-pruebas.log)"
+          fi
       - name: Probar en Chrome (sorteo y test/navegador)
         run: |
           set +e

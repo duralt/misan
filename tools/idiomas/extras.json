@@ -1,0 +1,10 @@
+[
+ {
+  "clave": "aceptó",
+  "de": "responder_invitacion"
+ },
+ {
+  "clave": "rechazó",
+  "de": "responder_invitacion"
+ }
+]

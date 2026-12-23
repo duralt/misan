@@ -120,6 +120,10 @@ jobs:
             exit 1
           fi
           echo "::notice::APP pruebas en Chrome: $({ grep -E 'All tests passed|tests? passed' chrome.log || echo 'pasaron'; } | tail -n 1 | cut -c1-120)"
+      - name: Idiomas completos (nadie ve inglés o francés a medias)
+        run: |
+          python3 tools/idiomas/envolver.py --comprobar || { echo "::error::Hay textos sin envolver: corre tools/idiomas/envolver.py"; exit 1; }
+          python3 tools/idiomas/comprobar.py --estricto || { echo "::error::Faltan traducciones (tools/idiomas/comprobar.py)"; exit 1; }
       - name: Compilar la app de este entorno
         if: ${{ !inputs.volver }}
         working-directory: _app

@@ -13,6 +13,8 @@ import dart_textos as dt  # noqa: E402
 import servidor  # noqa: E402
 
 SALIDA = pathlib.Path(__file__).resolve().parent / 'claves.json'
+# Palabras que la base mete como VALOR dentro de un mensaje (`{1}` = «aceptó»): `trServidor` las traduce si son clave.
+EXTRAS = pathlib.Path(__file__).resolve().parent / 'extras.json'
 _VALOR = re.compile(r'\{\w+\}')
 
 
@@ -47,6 +49,17 @@ def de_archivo(ar):
             yield dt.valor(g, ar.src, range(sum(1 for p in g.partes if p.expr)))
 
 
+def novedades():
+    """Las líneas de `novedades/<versión de pubspec>.json`: la tarjeta «Hay una versión nueva» las muestra con `tr`."""
+    raiz = pathlib.Path(__file__).resolve().parents[2]
+    m = re.search(r'^version:\s*([0-9.]+)', (raiz / 'pubspec.yaml').read_text(encoding='utf-8'), re.M)
+    f = raiz / 'novedades' / f'{m.group(1)}.json' if m else None
+    if not f or not f.exists():
+        return []
+    d = json.loads(f.read_text(encoding='utf-8'))
+    return [t for t in d.get('nuevo', []) + d.get('arreglado', []) if isinstance(t, str) and t.strip()]
+
+
 def reunir(archivos=None, mensajes=None):
     """La lista ordenada de `{"clave", "donde", "origen"[, "neutra"]}`."""
     todas = {}
@@ -58,6 +71,14 @@ def reunir(archivos=None, mensajes=None):
     for k, funciones in (servidor.todo()[0] if mensajes is None else mensajes).items():
         d = todas.setdefault(k, {'clave': k, 'donde': [], 'origen': 'servidor'})
         d['donde'] += [f'supabase:{f}' for f in funciones]
+    if archivos is None and mensajes is None and EXTRAS.exists():
+        for x in json.loads(EXTRAS.read_text(encoding='utf-8')):
+            d = todas.setdefault(x['clave'], {'clave': x['clave'], 'donde': [], 'origen': 'servidor'})
+            d['donde'].append(f"extras:{x.get('de', '')}")
+    if archivos is None and mensajes is None:
+        for k in novedades():
+            d = todas.setdefault(k, {'clave': k, 'donde': [], 'origen': 'app'})
+            d['donde'].append('novedades')
     for d in todas.values():
         d['donde'].sort()
         if neutra(d['clave']):
