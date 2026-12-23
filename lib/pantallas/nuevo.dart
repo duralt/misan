@@ -2995,9 +2995,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     }
     if (!mounted) return;
     _terminado = true;
-    final BuildContext aqui = context;
-    avisar(aqui, 'Cambios guardados.');
-    volver(aqui, '/san/${san.id}');
+    // El aviso va después de volver: al cambiar de ruta se cierra el que esté a la vista.
+    volver(context, '/san/${san.id}');
+    avisar(context, 'Cambios guardados.');
   }
 
   List<Widget> _cuerpoEditar(ThemeData t) {
@@ -3020,7 +3020,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     Widget fija(String etiqueta, String valor) => Fila(
           titulo: etiqueta,
           estiloTitulo: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant, letterSpacing: 0),
-          fin: Text(valor, style: t.textTheme.labelLarge!.copyWith(letterSpacing: 0)),
+          fin: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
+            child: Text(valor, textAlign: TextAlign.end, style: t.textTheme.labelLarge!.copyWith(letterSpacing: 0)),
+          ),
         );
     return <Widget>[
       Container(
