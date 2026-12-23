@@ -160,7 +160,7 @@ String mensajeFormaDeCobro({required String aviso, required String enlace}) => '
 /// La frecuencia que se dice en los mensajes: «cada semana», «el 15 y el 30»…
 String _frecuenciaDe(San san) => san.aMedida
     ? textoFechasAMedida(san.fechasCobro.length)
-    : (san.calendario == null ? san.frecuencia : frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro));
+    : (san.calendario == null ? tr(san.frecuencia) : frecuenciaTextoDeFechas(san.calendario!, san.fechasCobro));
 
 /// Lo que va tras «pagas RD$5,000»: «cada mes (el día 17)» o, a la medida, «en cada una de las 10 fechas (la
 /// primera, el 17 de diciembre)».

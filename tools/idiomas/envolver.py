@@ -50,6 +50,8 @@ def nombre_de(toks):
     x = nombres[-1].lstrip('_').replace('$', '')
     if not re.fullmatch(r'[A-Za-z]\w*', x):
         return None
+    if x == 'escribe':
+        return 'dinero'                          # `moneda.escribe(x)`: «RD$1,000»
     for malo, bueno in _SINONIMO.items():
         x = re.sub(malo, bueno, x)
         x = re.sub(malo.capitalize(), bueno.capitalize(), x)
