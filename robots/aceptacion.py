@@ -5871,7 +5871,10 @@ def _r29_idioma_en_base(p, R, codigo, paso):
 
 def _r29_perfil(p, I, E):
     ES = _r29_Idioma("es", "Español")
-    p.goto(u.APP_URL, wait_until="load", timeout=60000)   # de paso: el idioma elegido sigue puesto al volver a abrir la app
+    # de paso: el idioma elegido sigue puesto al volver a abrir la app. Se pasa por una página en blanco: desde el detalle
+    # del san la dirección solo cambiaría de «#» y la app no volvería a arrancar.
+    p.goto("about:blank")
+    p.goto(u.APP_URL, wait_until="load", timeout=60000)
     u.listo(p)
     p.wait_for_timeout(2500)
     _r29_pestanas(p, I, "al volver a abrir la app")
