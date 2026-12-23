@@ -102,12 +102,12 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
               children: <Widget>[
                 Semantics(header: true, child: Text(f.nombre, style: t.textTheme.titleLarge)),
                 const SizedBox(height: 4),
-                Text(textoSaldoReal(f.saldo, moneda: widget.san.moneda), style: t.textTheme.titleMedium),
+                Text(textoSaldoReal(f.saldo, moneda: monedaDe(widget.sanId)), style: t.textTheme.titleMedium),
                 const SizedBox(height: 12),
-                Text('Ha pagado ${widget.san.dinero(f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
-                Text('Ha cobrado ${widget.san.dinero(f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
-                Text('Le tocaba pagar ${widget.san.dinero(f.debiaPagar)}', style: t.textTheme.bodyLarge),
-                Text('Le tocaba cobrar ${widget.san.dinero(f.debiaCobrar)}', style: t.textTheme.bodyLarge),
+                Text('Ha pagado ${dineroDe(widget.sanId, f.pagado)} (confirmado)', style: t.textTheme.bodyLarge),
+                Text('Ha cobrado ${dineroDe(widget.sanId, f.cobrado)} (confirmado)', style: t.textTheme.bodyLarge),
+                Text('Le tocaba pagar ${dineroDe(widget.sanId, f.debiaPagar)}', style: t.textTheme.bodyLarge),
+                Text('Le tocaba cobrar ${dineroDe(widget.sanId, f.debiaCobrar)}', style: t.textTheme.bodyLarge),
                 const SizedBox(height: 16),
                 FilledButton(onPressed: () => cerrarUnaVez(hoja), child: const Text('Entendido')),
               ],
@@ -170,7 +170,7 @@ class _EstadoCuadreReal extends State<PantallaCuadreReal> {
                         for (final FilaCuadreReal f in filas)
                           Fila(
                             titulo: f.nombre,
-                            fin: Text(textoSaldoReal(f.saldo, moneda: widget.san.moneda),
+                            fin: Text(textoSaldoReal(f.saldo, moneda: monedaDe(widget.sanId)),
                                 style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
                             flecha: true,
                             alTocar: () => _detalle(f),

@@ -112,7 +112,7 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
       showDragHandle: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (BuildContext hoja) => _HojaConfirmar(resumen: r),
+      builder: (BuildContext hoja) => _HojaConfirmar(resumen: r, san: _san),
     );
     if (si != true || !mounted) return;
     final List<PagoRevisable> pagos = _pagos;
@@ -504,9 +504,10 @@ class _EstadoPantallaValidar extends State<PantallaValidar> {
 
 /// La hoja final: «¿Confirmar estos pagos?». Es la que guarda.
 class _HojaConfirmar extends StatelessWidget {
-  const _HojaConfirmar({required this.resumen});
+  const _HojaConfirmar({required this.resumen, required this.san});
 
   final ResumenRevision resumen;
+  final San san;
 
   String get _noLlegaron {
     final List<String> n = resumen.nombresNoLlegaron;
@@ -538,7 +539,7 @@ class _HojaConfirmar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  '${r.llegaron} ${r.llegaron == 1 ? 'pago que te llegó' : 'pagos que te llegaron'} · ${_san.dinero(r.llegaronMonto)}',
+                  '${r.llegaron} ${r.llegaron == 1 ? 'pago que te llegó' : 'pagos que te llegaron'} · ${san.dinero(r.llegaronMonto)}',
                   style: t.textTheme.bodyLarge,
                 ),
               ),
@@ -698,7 +699,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
             maxScale: 4,
             child: TarjetaComprobante(
               monto: p.monto,
-              moneda: _san.moneda,
+              moneda: widget.san.moneda,
               cuentaDestino: estado.cuenta.enmascarada,
               referencia: p.referencia.replaceFirst('Ref. ', ''),
               cuando: p.cuando,
@@ -712,7 +713,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              '${p.de.nombre} no subió comprobante. Busca en tu banco una transferencia de ${_san.dinero(p.monto)}.',
+              '${p.de.nombre} no subió comprobante. Busca en tu banco una transferencia de ${widget.san.dinero(p.monto)}.',
               style: t.textTheme.bodyLarge,
             ),
           ),
@@ -727,7 +728,7 @@ class _EstadoVisorPagos extends State<_VisorPagos> {
         const SizedBox(height: 8),
         Row(
           children: <Widget>[
-            MontoRD(p.monto, moneda: _san.moneda, tam: 32),
+            MontoRD(p.monto, moneda: widget.san.moneda, tam: 32),
             const Spacer(),
             TextButton(
                 onPressed: () => _copiar('${p.monto}', 'Monto copiado'),

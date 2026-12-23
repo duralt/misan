@@ -74,7 +74,7 @@ class _EstadoCalculadora extends State<PantallaCalculadora> {
     final bool esDinero = Moneda.values.any((Moneda m) => valor.startsWith(m.simbolo));
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: dinero
+      child: esDinero
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
