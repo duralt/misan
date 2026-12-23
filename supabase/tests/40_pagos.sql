@@ -39,8 +39,8 @@ select is((select count(*)::int from public.estado_cuotas), 0, 'Ni el estado de 
 -- Yokasta paga a Darío en la fecha 1 (debe 1000).
 select pg_temp.como('a0000000-0000-4000-8000-000000000001');
 select throws_ok($$ select public.enviar_pago('d1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000009', 1500) $$,
-  'P0001', 'El monto pasa lo que te falta por pagar (RD$1000)', 'No se paga más de lo que se debe');
-select throws_ok($$ select public.enviar_pago('d1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000009', 600) $$, 'P0001', 'El monto no cuadra: a Darío Santos le tocan RD$1000 de tu parte.', 'Un monto que no es el exacto se niega (DB19)');
+  'P0001', 'El monto pasa lo que te falta por pagar (RD$1,000)', 'No se paga más de lo que se debe');
+select throws_ok($$ select public.enviar_pago('d1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000009', 600) $$, 'P0001', 'El monto no cuadra: a Darío Santos le tocan RD$1,000 de tu parte.', 'Un monto que no es el exacto se niega (DB19)');
 select lives_ok($$ select public.enviar_pago('d1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000009', 1000) $$, 'Y lo corrige antes de que lo revisen');
 select results_eq($$ select count(*)::int, max(monto) from public.pagos
                       where fecha_id = 'd1000000-0000-4000-8000-000000000001' and de_miembro_id = 'c1000000-0000-4000-8000-000000000006' $$,

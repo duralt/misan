@@ -235,13 +235,13 @@ select is(pg_temp.err($$ select public.admin_persona('00000000-0000-4000-8000-00
 select is(pg_temp.llaves(public.admin_sanes()), 'filas,total', 'admin_sanes: las llaves');
 select is((public.admin_sanes()->>'total')::int, 3, 'admin_sanes: los tres sanes');
 select is((public.admin_sanes('', 'activo')->>'total')::int, 2, 'admin_sanes filtra por estado');
-select is(pg_temp.llaves(public.admin_sanes('Lucía')->'filas'->0), 'cuota,estado,id,miembros,nombre,organiza,plus,proxima_fecha', 'admin_sanes: llaves de cada fila');
+select is(pg_temp.llaves(public.admin_sanes('Lucía')->'filas'->0), 'cuota,estado,id,miembros,moneda,nombre,organiza,plus,proxima_fecha', 'admin_sanes: llaves de cada fila');
 select is(public.admin_sanes('Lucía')->'filas'->0->>'organiza', 'Lucía Ejemplo', 'admin_sanes: quién organiza');
 select is((public.admin_sanes('Lucía')->'filas'->0->>'miembros')::int, 2, 'admin_sanes: cuenta los miembros');
 select is((public.admin_sanes('Lucía')->'filas'->0->>'plus')::boolean, false, 'admin_sanes: sin Plus');
 
 select set_config('t.bit', pg_temp.n_bitacora('ver_san')::text, true);
-select is(pg_temp.llaves(public.admin_san('b0000000-0000-4000-8000-000000000007')), 'cuota,estado,fechas,id,miembros,nombre,organiza,plus', 'admin_san: las llaves');
+select is(pg_temp.llaves(public.admin_san('b0000000-0000-4000-8000-000000000007')), 'cuota,estado,fechas,id,miembros,moneda,nombre,organiza,plus', 'admin_san: las llaves');
 select is(public.admin_san('b0000000-0000-4000-8000-000000000007')->'organiza', jsonb_build_object('id', pg_temp.p(7), 'nombre', 'Lucía Ejemplo'), 'admin_san: quién organiza');
 select is(jsonb_array_length(public.admin_san('b0000000-0000-4000-8000-000000000007')->'miembros'), 2, 'admin_san: los miembros');
 select is(public.admin_san('b0000000-0000-4000-8000-000000000007')->'fechas'->0->'pagos', '{"confirmados":1,"esperando":1,"pendientes":0}'::jsonb, 'admin_san: pagos de la fecha');

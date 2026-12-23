@@ -26,9 +26,9 @@ select set_config('t.mj', (select id::text from public.miembros where san_id = c
 
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.enviar_pago(current_setting('t.f')::uuid, current_setting('t.mm')::uuid, 500) $$, 'P0001',
-  'El monto no cuadra: a Marisol Cruz le tocan RD$1000 de tu parte.', 'Menos de lo que toca se niega');
+  'El monto no cuadra: a Marisol Cruz le tocan RD$1,000 de tu parte.', 'Menos de lo que toca se niega');
 select throws_ok($$ select public.enviar_pago(current_setting('t.f')::uuid, current_setting('t.mm')::uuid, 1500) $$, 'P0001',
-  'El monto pasa lo que te falta por pagar (RD$1000)', 'Más también');
+  'El monto pasa lo que te falta por pagar (RD$1,000)', 'Más también');
 select throws_ok($$ select public.enviar_pago(current_setting('t.f')::uuid, current_setting('t.mj')::uuid, 1000) $$, 'P0001',
   'A esa persona no le toca cobrar en esa fecha', 'A otra persona, no');
 select is((select count(*)::int from public.pagos where fecha_id = current_setting('t.f')::uuid), 0, 'Ninguno dejó un pago');
@@ -37,7 +37,7 @@ select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select public.revisar_pago((select id from public.pagos where fecha_id = current_setting('t.f')::uuid), 'rechazado');
 select pg_temp.como('a0000000-0000-4000-8000-000000000002');
 select throws_ok($$ select public.enviar_pago(current_setting('t.f')::uuid, current_setting('t.mm')::uuid, 900) $$, 'P0001',
-  'El monto no cuadra: a Marisol Cruz le tocan RD$1000 de tu parte.', 'Tras un rechazo, reenviar con otro monto se niega');
+  'El monto no cuadra: a Marisol Cruz le tocan RD$1,000 de tu parte.', 'Tras un rechazo, reenviar con otro monto se niega');
 select lives_ok($$ select public.enviar_pago(current_setting('t.f')::uuid, current_setting('t.mm')::uuid, 1000) $$, 'y con el exacto se reenvía');
 select is((select count(*)::int from public.pagos where fecha_id = current_setting('t.f')::uuid), 1, 'sin duplicar el pago');
 select is((select estado::text from public.pagos where fecha_id = current_setting('t.f')::uuid), 'enviado', 'que vuelve a quedar enviado');
@@ -52,7 +52,7 @@ select set_config('t.fp', (select f.id::text from public.fechas f join public.co
                             where f.san_id = current_setting('t.p')::uuid and m.sin_app), true);
 select set_config('t.ms', (select id::text from public.miembros where san_id = current_setting('t.p')::uuid and sin_app), true);
 select throws_ok($$ select public.enviar_pago(current_setting('t.fp')::uuid, current_setting('t.ms')::uuid, 500) $$, 'P0001',
-  'El monto no cuadra: a Sin app le tocan RD$1000 de tu parte.', 'Su cuota propia con otro monto se niega');
+  'El monto no cuadra: a Sin app le tocan RD$1,000 de tu parte.', 'Su cuota propia con otro monto se niega');
 select lives_ok($$ select public.enviar_pago(current_setting('t.fp')::uuid, current_setting('t.ms')::uuid, 1000) $$, 'y con el exacto queda confirmada');
 select is((select estado::text from public.pagos where fecha_id = current_setting('t.fp')::uuid), 'confirmado', 'confirmada de una vez');
 select * from finish();

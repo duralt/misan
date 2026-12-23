@@ -12,9 +12,9 @@ end $f$;
 select is(public.nombre_corto('Ana Rodríguez'), 'Ana R.', 'nombre_corto: nombre y apellido');
 select is(public.nombre_corto('  beto  '), 'beto', 'nombre_corto: una palabra');
 select is(public.nombre_corto(null), 'Alguien', 'nombre_corto: nulo');
-select is(public.rd(1000), 'RD$1,000', 'rd: miles con coma');
-select is(public.rd(1234567), 'RD$1,234,567', 'rd: millones');
-select is(public.rd(0), 'RD$0', 'rd: cero');
+select is(public.dinero(1000, 'DOP'), 'RD$1,000', 'dinero: miles con coma');
+select is(public.dinero(1234567, 'DOP'), 'RD$1,234,567', 'dinero: millones');
+select is(public.dinero(0, 'DOP'), 'RD$0', 'dinero: cero');
 select is(public.dia_corto('2026-12-06'), '6 dic', 'dia_corto');
 
 update public.sanes set estado = 'terminado' where estado = 'activo';
