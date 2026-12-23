@@ -241,7 +241,7 @@ function origen(){
 }
 /* ---------- red ---------- */
 function post(url,body,cab){
-  var h={'Content-Type':'application/json'};if(cab)for(var k in cab)h[k]=cab[k];
+  var h={'Content-Type':'application/json','x-misan-app':'encuesta'};if(cab)for(var k in cab)h[k]=cab[k];
   return fetch(url,{method:'POST',headers:h,body:JSON.stringify(body),credentials:'omit'}).then(function(res){
     return res.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}return{ok:res.ok,status:res.status,json:j}});
   },function(){return{red:true}});

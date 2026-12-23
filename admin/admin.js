@@ -105,7 +105,8 @@
     return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/ de (\d{4})/, ' $1');
   }
   function num(n) { return (n === null || n === undefined) ? '—' : Number(n).toLocaleString('es-DO'); }
-  function dinero(n) { return (n === null || n === undefined) ? '—' : 'RD$' + Number(n).toLocaleString('es-DO'); }
+  /* Sin moneda, pesos. La moneda solo la traen los sanes; lo demás (precios, MiSan Plus) es en pesos. */
+  function dinero(n, moneda) { return (n === null || n === undefined) ? '—' : (moneda === 'USD' ? 'US$' : 'RD$') + Number(n).toLocaleString('es-DO'); }
   function bonito(t) { t = String(t == null ? '' : t).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); }
   /* Etiqueta pequeña. Solo para lo que pide acción («falla») o lo que conviene mirar («oro»); el resto va como texto simple. */
   function etiqueta(texto, tono) {
@@ -920,7 +921,12 @@
         vaciar(th).appendChild(h('button', { type: 'button', class: 'cab-orden', 'aria-label': 'Ordenar por ' + texto.toLowerCase(), text: texto, on: { click: function () {
           var asc = !(ordenada && ordenada.i === i && ordenada.asc);
           ordenada = { i: i, asc: asc };
-          todas.sort(function (x, y) { var r = comparar(clave(x), clave(y)); return asc ? r : -r; });
+          todas.sort(function (x, y) {
+            /* «grupo» (la moneda) va siempre en el mismo orden: no se invierte con la columna */
+            var g = clave.grupo ? clave.grupo(x) - clave.grupo(y) : 0;
+            if (g) { return g; }
+            var r = comparar(clave(x), clave(y)); return asc ? r : -r;
+          });
           vaciar(lista); todas.forEach(function (f) { lista.appendChild(o.fila(f)); });
           Array.prototype.forEach.call(cab.children, function (s, j) { if (j === i) { s.setAttribute('aria-sort', asc ? 'ascending' : 'descending'); } else { s.removeAttribute('aria-sort'); } });
         } } }));
@@ -1002,17 +1008,19 @@
             }
           });
         }
+        var porCuota = function (f) { return +f.cuota || 0; };
+        porCuota.grupo = function (f) { return f.moneda === 'USD' ? 1 : 0; }; /* no se mezclan monedas: pesos antes */
         return listaPaginada(zona, {
           columnas: ['San', 'Estado', 'Miembros', 'Cuota', 'Próxima fecha'], clase: 't-sanes', tocable: true,
           orden: [function (f) { return (f.nombre || '').toLowerCase(); }, function (f) { return nombreEstadoSan(f.estado); }, function (f) { return +f.miembros || 0; },
-            function (f) { return +f.cuota || 0; }, function (f) { return f.proxima_fecha; }],
+            porCuota, function (f) { return f.proxima_fecha; }],
           vacio: 'No encontramos sanes con esa búsqueda.',
           pedir: function (d) { var a = { p_buscar: estPers.busq.sanes, p_limite: 30, p_desde: d }; if (estPers.estadoSan) { a.p_estado = estPers.estadoSan; } return rpc('admin_sanes', a); },
           fila: function (f) {
             return h('button', { type: 'button', class: 'fila', on: { click: function () { irRuta('personas', { t: 'san', id: f.id }, { volver: 'Volver a la lista' }); } } },
               h('span', { class: 'celda-principal' }, h('span', { class: 'fila-titulo', text: f.nombre || 'Sin nombre' }), h('span', { class: 'fila-meta', text: 'Organiza ' + (f.organiza || '—') })),
               celda(nombreEstadoSan(f.estado) + (f.plus ? ' · Plus' : ''), 'Estado'),
-              celda(num(f.miembros), 'Miembros', 'celda-num'), celda(dinero(f.cuota), 'Cuota', 'celda-num'),
+              celda(num(f.miembros), 'Miembros', 'celda-num'), celda(dinero(f.cuota, f.moneda), 'Cuota', 'celda-num'),
               celda(f.proxima_fecha ? fechaDia(f.proxima_fecha) : 'Sin fecha', 'Próxima'), chevron());
           }
         });
@@ -1143,7 +1151,7 @@
         cuerpo.appendChild(datos([
           ['Estado', nombreEstadoSan(s.estado)],
           ['Lo organiza', org.id && puedePersonas ? h('button', { type: 'button', class: 'enlace', text: org.nombre || 'Ver persona', on: { click: function () { irRuta('personas', { t: 'persona', id: org.id }, { volver: 'Volver a ' + nombreSan }); } } }) : (org.nombre || '—')],
-          ['Cuota', dinero(s.cuota)],
+          ['Cuota', dinero(s.cuota, s.moneda)],
           ['Plus', plus.activo ? 'Activo' + (plus.hasta ? ' hasta ' + fechaDia(plus.hasta) : ' sin fecha de fin') : 'No tiene']
         ]));
         var lm = (s.miembros || []).map(function (m) {
@@ -2469,7 +2477,9 @@
       try {
         Object.keys(window.localStorage).filter(function (k) { return k.indexOf('sb-') === 0; }).forEach(function (k) { window.localStorage.removeItem(k); });
       } catch (e) { /* restos de la versión anterior: si no se puede, no pasa nada */ }
-      sb = window.supabase.createClient(location.origin, cfg.anon, { auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+      /* x-misan-app va en todas las peticiones (datos y entrada): sin ella, la API rechaza a quien está en un san en dólares. */
+      sb = window.supabase.createClient(location.origin, cfg.anon, { auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+        global: { headers: { 'x-misan-app': 'panel' } } });
       return sb.auth.getSession();
     }).then(function (r) {
       if (r.data && r.data.session) { return marcaVencida() ? cerrarSesion(MSG_INACTIVO) : trasSesion(); }
