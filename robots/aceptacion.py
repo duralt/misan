@@ -5583,9 +5583,12 @@ class _r29_Idioma:
                 raise Falla(f"no se pudo leer assets/idiomas/{codigo}.json", "", type(ex).__name__)
 
     def T(self, clave):
+        """La traducción de `clave`. Con contexto («de pila|Nombre», lo que la app pide con `trx`): en español es lo que
+        va tras la barra; en otro idioma la clave entera y, si el catálogo no la trae, la de sin contexto."""
+        contexto, _, es = clave.rpartition("|")
         if self.codigo == "es":
-            return clave
-        t = self.catalogo.get(clave)
+            return es
+        t = self.catalogo.get(clave) or (self.catalogo.get(es) if contexto else None)
         if not t:
             raise Falla(f"falta la traducción de «{clave}» en {self.nombre}")
         return t
@@ -5736,7 +5739,7 @@ def _r29_entrar(R, I, E):
     exige(_r29_hay_boton(p, _r29_pastilla(I, I)), f"«Tus datos»: debe verse la pastilla «{I.nombre}»", p)
     p.wait_for_timeout(1000)
     _r29_capturar(p, I, E, "2-tus-datos")
-    g.escribir_libre(p, I.Tx("Nombre", fin=False), R.nombre)
+    g.escribir_libre(p, I.Tx("de pila|Nombre", fin=False), R.nombre)   # «Prénom», «First name»
     g.escribir_libre(p, I.Tx("Apellido", fin=False), R.apellido)
     g.escribir_libre(p, I.Tx("Tu celular personal", fin=False), R.telefono[2:])
     casilla = p.get_by_role("checkbox", name=re.compile(I.Tx("Acepto los términos de uso y el aviso de privacidad", fin=False)))
