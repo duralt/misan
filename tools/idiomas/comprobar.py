@@ -41,6 +41,14 @@ def comparar(lista, catalogos):
     return faltan, distintos, sobran
 
 
+MAX_NOVEDAD = 120  # lo mismo que `maxLetrasNovedad` en lib/version/aviso_apk.dart
+
+
+def novedades_largas(lineas):
+    """Las novedades que la app recortaría: pasan de 120 letras, así que la tarjeta no encontraría su traducción."""
+    return [t for t in lineas if len(' '.join(t.split())) > MAX_NOVEDAD]
+
+
 def main(args=None):
     args = sys.argv[1:] if args is None else args
     lista = cl.reunir()
@@ -52,7 +60,9 @@ def main(args=None):
         _mostrar(titulo, filas)
     _mostrar('Valores distintos', [f'{i}: {k!r} → {v!r}' for i, k, v in distintos])
     _mostrar('Sobran', [f'{i}: {k!r}' for i, k in sobran])
-    mal = any(faltan.values()) or distintos
+    largas = novedades_largas(cl.novedades())
+    _mostrar(f'Novedades de más de {MAX_NOVEDAD} letras (la app las recorta y salen sin traducir: acórtalas)', [repr(t) for t in largas])
+    mal = any(faltan.values()) or distintos or largas
     return 1 if '--estricto' in args and mal else 0
 
 
