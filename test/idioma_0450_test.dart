@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/almacen/almacen.dart';
 import 'package:misan/idioma.dart';
@@ -130,6 +132,35 @@ void main() {
     paqueteDeIdiomasParaPruebas = null;
     await iniciarIdioma();
     expect(idiomaEnUso.value, Idioma.en);
+  });
+
+  group('sin nada recordado, el idioma del aparato', () {
+    Future<void> arrancar(List<Locale> aparato) async {
+      usarIdiomasDelAparato(() => aparato);
+      await iniciarIdioma();
+    }
+
+    tearDown(() => usarIdiomasDelAparato(() => const <Locale>[Locale('es')]));
+
+    test('francés, inglés en segundo lugar y uno que no hablamos', () async {
+      await arrancar(const <Locale>[Locale('fr', 'FR')]);
+      expect(idiomaEnUso.value, Idioma.fr);
+      await arrancar(const <Locale>[Locale('de', 'DE'), Locale('en', 'US')]);
+      expect(idiomaEnUso.value, Idioma.en);
+      await arrancar(const <Locale>[Locale('pt', 'BR')]);
+      expect(idiomaEnUso.value, Idioma.es);
+      await arrancar(const <Locale>[]);
+      expect(idiomaEnUso.value, Idioma.es);
+      // No cuenta como elegido ni se guarda.
+      expect(idiomaElegidoAqui, isFalse);
+      expect(almacen.datos, isEmpty);
+    });
+
+    test('lo recordado manda sobre el aparato', () async {
+      almacen.datos['misan.idioma'] = 'es';
+      await arrancar(const <Locale>[Locale('en', 'US')]);
+      expect(idiomaEnUso.value, Idioma.es);
+    });
   });
 
   test('una traducción vacía cae al español', () {

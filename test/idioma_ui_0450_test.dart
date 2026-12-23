@@ -216,4 +216,58 @@ void main() {
     expect(puestos(f).sublist(puestosAntes), <Map<String, Object?>>[<String, Object?>{'p_idioma': 'en'}]);
     await cerrar(tester);
   });
+
+  testWidgets('cuenta nueva en un aparato en inglés: no salta a español y al guardar se le pone', (WidgetTester tester) async {
+    usarIdiomasDelAparato(() => const <Locale>[Locale('en', 'US')]);
+    addTearDown(() => usarIdiomasDelAparato(() => const <Locale>[Locale('es')]));
+    await tester.runAsync(iniciarIdioma);
+    final ServidorFalso f = servidorConSesion(nombre: '', apellido: '')..respuestasRpc['mi_idioma'] = 'es';
+    prepararReal(f);
+    await abrir(tester);
+    expect(idiomaEnUso.value, Idioma.en);
+    expect(find.widgetWithText(TextField, 'First name'), findsOneWidget);
+    expect(puestos(f), isEmpty);
+    await tester.enterText(find.byType(TextField).at(0), 'Ana');
+    await tester.enterText(find.byType(TextField).at(1), 'Pérez');
+    await tester.pump();
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    await tester.ensureVisible(find.byType(FilledButton));
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(puestos(f), <Map<String, Object?>>[
+      <String, Object?>{'p_idioma': 'en'}
+    ]);
+    expect(idiomaEnUso.value, Idioma.en);
+    expect(idiomaElegidoAqui, isFalse);
+    await cerrar(tester);
+  });
+
+  testWidgets('cuenta completa en español en un aparato en inglés: manda la cuenta', (WidgetTester tester) async {
+    usarIdiomasDelAparato(() => const <Locale>[Locale('en', 'US')]);
+    addTearDown(() => usarIdiomasDelAparato(() => const <Locale>[Locale('es')]));
+    await tester.runAsync(iniciarIdioma);
+    expect(idiomaEnUso.value, Idioma.en);
+    final ServidorFalso f = servidorConSesion()..respuestasRpc['mi_idioma'] = 'es';
+    prepararReal(f);
+    await abrir(tester);
+    await tester.pumpAndSettle();
+    expect(idiomaEnUso.value, Idioma.es);
+    expect(idiomaElegidoAqui, isFalse);
+    expect(puestos(f), isEmpty);
+    await cerrar(tester);
+  });
+
+  for (final (String codigo, String etiqueta) in <(String, String)>[('es', 'Nombre'), ('en', 'First name'), ('fr', 'Prénom')]) {
+    testWidgets('«Tus datos» en $codigo: el primer campo se llama «$etiqueta»', (WidgetTester tester) async {
+      almacen.datos['misan.idioma'] = codigo;
+      almacen.datos['misan.idioma.aqui'] = '1';
+      await tester.runAsync(iniciarIdioma);
+      prepararReal(servidorConSesion(nombre: '', apellido: ''));
+      await abrir(tester);
+      expect(find.widgetWithText(TextField, etiqueta), findsOneWidget);
+      await cerrar(tester);
+    });
+  }
 }

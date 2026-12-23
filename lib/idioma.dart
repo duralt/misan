@@ -3,6 +3,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show AssetBundle, ByteData, rootBundle;
@@ -334,11 +335,29 @@ void _recordar(Idioma idioma) {
   _guardado.guardar(_claveIdioma, idioma.codigo);
 }
 
+List<Locale> Function()? _idiomasDelAparato;
+
+/// Los idiomas del aparato, en su orden de preferencia; las pruebas ponen los suyos (nulo: los de verdad).
+@visibleForTesting
+void usarIdiomasDelAparato(List<Locale> Function()? idiomas) => _idiomasDelAparato = idiomas;
+
+/// El primero del aparato que la app habla; si ninguno, español.
+Idioma _idiomaDelAparato() {
+  for (final Locale l in _idiomasDelAparato?.call() ?? PlatformDispatcher.instance.locales) {
+    for (final Idioma i in Idioma.values) {
+      if (i.codigo == l.languageCode) return i;
+    }
+  }
+  return Idioma.es;
+}
+
 /// Al arrancar: lee lo guardado en el aparato y carga su catálogo. Si no carga, esta vez sigue en español y lo
 /// guardado se conserva.
 Future<void> iniciarIdioma() async {
   _elegidoAqui = _guardado.leer(_claveElegido) == '1';
-  _recordado = Idioma.deCodigo(_guardado.leer(_claveIdioma));
+  // Sin nada recordado, el del aparato; no se guarda, así se vuelve a mirar mientras nadie elija.
+  final String? guardado = _guardado.leer(_claveIdioma);
+  _recordado = guardado == null ? _idiomaDelAparato() : Idioma.deCodigo(guardado);
   await _pasarA(_recordado);
 }
 

@@ -115,8 +115,9 @@ class FilaTuLlevas extends StatelessWidget {
     final int paga = san.cuotaDeUnidades(mios);
     final String pagas = tr('Pagas {dinero} cada {periodo}', {'dinero': san.dinero(paga), 'periodo': _periodo(san)});
     final String cobras = tr('cobras {dinero}', {'dinero': san.dinero(paga * _fechasDe(san))});
-    // Si no cabe en un renglón, solo se parte después del «·» (espacios de no separación): la cifra nunca queda sola.
-    String junto(String t) => t.replaceAll(' ', '\u00A0');
+    // La cifra nunca queda sola: va pegada a la palabra de antes (y el «·» a la primera mitad); lo demás se parte por
+    // los espacios, que en otros idiomas la mitad entera no cabe en un renglón.
+    String conCifraPegada(String t, String dinero) => t.replaceAll(' $dinero', '\u00A0$dinero');
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Row(
@@ -130,7 +131,7 @@ class FilaTuLlevas extends StatelessWidget {
                       style: TextStyle(
                           fontFamily: familiaLetra, fontSize: 15.5, height: 1.3, fontWeight: FontWeight.w700, color: k.tinta)),
                   const SizedBox(height: 2),
-                  Text('${junto(pagas)}\u00A0· ${junto(cobras)}',
+                  Text('${conCifraPegada(pagas, san.dinero(paga))}\u00A0· ${conCifraPegada(cobras, san.dinero(paga * _fechasDe(san)))}',
                       semanticsLabel: '$pagas · $cobras',
                       style: tt.bodyMedium!.copyWith(color: k.tintaSuave)),
                 ],

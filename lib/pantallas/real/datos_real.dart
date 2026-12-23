@@ -155,7 +155,8 @@ class _EstadoDatosReal extends State<PantallaDatosReal> {
           controller: _nombre,
           textCapitalization: TextCapitalization.words,
           autofillHints: const <String>[AutofillHints.givenName],
-          decoration: campoRegistro(context, tr('Nombre')),
+          // El nombre de pila: «Nombre» a secas es, en otros idiomas, el nombre completo o el apellido.
+          decoration: campoRegistro(context, trx('de pila', 'Nombre')),
           textInputAction: TextInputAction.next,
           onChanged: (String v) {
             if (!_cambiando) borradorDatos.nombre = v;

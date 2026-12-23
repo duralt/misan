@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misan/idioma.dart';
 import 'package:misan/main.dart';
 import 'package:misan/servidor/servidor.dart';
 
@@ -8,9 +12,9 @@ import 'servidor_falso.dart';
 
 /// 0.43.0: «Tú llevas N números» y la hoja «¿Cuántos números llevas tú?». Datos inventados.
 void main() {
-  /// El renglón de la fila: cada mitad va unida con U+00A0 y solo se puede partir después del «·».
+  /// El renglón de la fila: la cifra va pegada a la palabra de antes y el «·» a la primera mitad.
   String renglon(String pagas, String cobras) =>
-      '${pagas.replaceAll(' ', '\u00A0')}\u00A0· ${cobras.replaceAll(' ', '\u00A0')}';
+      '${pagas.replaceAll(' RD\$', '\u00A0RD\$')}\u00A0· ${cobras.replaceAll(' RD\$', '\u00A0RD\$')}';
 
   Future<void> cerrar(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -66,6 +70,16 @@ void main() {
     expect(find.text('Cambiar'), findsOneWidget);
     // Lo que se lee (lector de pantalla y robots) lleva espacios normales.
     expect(find.bySemanticsLabel(RegExp('Pagas RD\\\$1,000 cada mes · cobras RD\\\$6,000')), findsOneWidget);
+    await cerrar(tester);
+  });
+
+  testWidgets('en francés solo la cifra va pegada: lo demás se parte por los espacios', (WidgetTester tester) async {
+    fijarIdiomaParaPruebas(Idioma.fr,
+        catalogo: (jsonDecode(File('assets/idiomas/fr.json').readAsStringSync()) as Map<String, dynamic>).cast<String, String>());
+    addTearDown(() => fijarIdiomaParaPruebas(Idioma.es));
+    await abrir(tester, conSan());
+    expect(find.text('Vous payez\u00A0RD\$1,000 chaque mois\u00A0· vous recevez\u00A0RD\$6,000'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Vous payez RD\\\$1,000 chaque mois · vous recevez RD\\\$6,000')), findsOneWidget);
     await cerrar(tester);
   });
 

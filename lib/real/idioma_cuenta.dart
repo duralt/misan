@@ -6,6 +6,7 @@ import '../idioma.dart';
 import '../servidor/modo.dart';
 import '../servidor/servidor.dart';
 import 'avisos_reales.dart';
+import 'persona_real.dart';
 import 'sanes_reales.dart';
 import 'sesion_real.dart';
 
@@ -32,7 +33,8 @@ Future<void> contarIdiomaALaCuenta() async {
 }
 
 /// Tras entrar o recuperar la sesión, una sola vez: si aquí ya se eligió idioma, la cuenta lo aprende; si no, la
-/// app toma el de la cuenta.
+/// app toma el de la cuenta, si la cuenta ya pasó «Tus datos». Una cuenta nueva nace en español en la base: se queda
+/// el idioma en uso y se le manda al guardar sus datos.
 Future<void> ponerIdiomaAlDia() async {
   if (!modoReal) return;
   final String? persona = sesionReal.actual?.personaId;
@@ -52,6 +54,9 @@ Future<void> ponerIdiomaAlDia() async {
     // Mientras contestaba pudieron salir de la cuenta o elegir idioma aquí.
     if (r is! String || idiomaElegidoAqui || sesionReal.actual?.personaId != persona) return;
     final Idioma suyo = Idioma.deCodigo(r);
-    if (suyo != idiomaEnUso.value || suyo != idiomaGuardado) await adoptarIdioma(suyo);
+    if (suyo == idiomaEnUso.value && suyo == idiomaGuardado) return;
+    // La misma condición con la que Inicio manda a «Tus datos».
+    if ((await miPersona()).sinNombre || idiomaElegidoAqui || sesionReal.actual?.personaId != persona) return;
+    await adoptarIdioma(suyo);
   } catch (_) {}
 }
