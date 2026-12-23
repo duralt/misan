@@ -19,6 +19,7 @@ import '../../widgets/piezas_telefono.dart';
 import '../../widgets/registro.dart' show ErrorConIcono;
 import '../comprobar.dart';
 import 'invitar_whatsapp.dart';
+import 'tu_llevas_real.dart';
 
 /// Modo real: lo que hace quien organiza con un san que se está armando, debajo de la pantalla
 /// del san: «Armar» (por números), «Sortear» (si se sortea en la app) y «Empezar el san».
@@ -147,6 +148,12 @@ class BloqueParaEmpezar extends StatelessWidget {
                   ]);
                 },
               ),
+              // 0.43.0: cuántos números llevo yo, con «Cambiar».
+              if (puedeCambiarMisNumeros(san)) ...<Widget>[
+                const SizedBox(height: 14),
+                Divider(height: 1, thickness: 1, color: k.borde),
+                FilaTuLlevas(san: san),
+              ],
             ],
           ),
         ),

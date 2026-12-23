@@ -124,7 +124,7 @@ void main() {
   }
 
   testWidgets('la versión es la 0.26.0', (tester) async {
-    expect(versionCompilada, '0.42.2+154');
+    expect(versionCompilada, '0.43.0+155');
   });
 
   test('el enlace de la división y el mensaje de WhatsApp', () {

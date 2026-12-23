@@ -54,19 +54,18 @@ void main() {
 
   // ---------- A. san en formación ----------
 
-  testWidgets('quien organiza un san en formación ve nombre, cuota, borrar y reportar; no «Salir»', (tester) async {
+  testWidgets('quien organiza un san en formación ve editar, borrar y reportar; no «Salir»', (tester) async {
     prepararReal(conSan());
     await abrir(tester, '/san/s-1');
     await abrirMenu(tester);
-    expect(find.text('Cambiar el nombre'), findsOneWidget);
-    expect(find.text('Cambiar la cuota'), findsOneWidget);
+    expect(find.text('Editar el san'), findsOneWidget);
     expect(find.text('Borrar este san'), findsOneWidget);
     expect(find.text('Reportar un problema'), findsOneWidget);
     expect(find.text('Salir de este san'), findsNothing);
     await cerrar(tester);
   });
 
-  testWidgets('si el san ya empezó, ni «Cambiar la cuota» ni «Borrar este san»; el nombre sí', (tester) async {
+  testWidgets('si el san ya empezó, ni «Editar el san» ni «Borrar este san»; el nombre sí', (tester) async {
     final ServidorFalso f = conSan(estado: 'activo');
     f.tablas['fechas'] = <Map<String, Object?>>[filaFecha('f-1', 's-1', 1, '2030-01-15')];
     prepararReal(f);
@@ -137,24 +136,9 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('«Cambiar la cuota» dice de cuánto a cuánto y a cuántas personas se avisa', (tester) async {
-    final ServidorFalso f = conSan();
-    prepararReal(f);
-    await abrir(tester, '/san/s-1');
-    await abrirMenu(tester);
-    await elegir(tester, 'Cambiar la cuota');
-    await tester.enterText(find.widgetWithText(TextField, 'Cuota nueva en RD\$'), '1500');
-    await tester.pumpAndSettle();
-    expect(find.text('La cuota pasa de RD\$1,000 a RD\$1,500 por número. Se lo avisamos a las 2 personas que ya entraron.'),
-        findsOneWidget);
-    await elegir(tester, 'Guardar la cuota');
-    expect(veces(f, 'cambiar_san'), 1);
-    expect(datosDe(f, 'cambiar_san'), <String, Object?>{'p_san': 's-1', 'p_cuota': 1500});
-    await cerrar(tester);
-  });
-
   testWidgets('«Cambiar el nombre» llama a cambiar_san con p_nombre', (tester) async {
-    final ServidorFalso f = conSan();
+    final ServidorFalso f = conSan(estado: 'activo');
+    f.tablas['fechas'] = <Map<String, Object?>>[filaFecha('f-1', 's-1', 1, '2030-01-15')];
     prepararReal(f);
     await abrir(tester, '/san/s-1');
     await abrirMenu(tester);

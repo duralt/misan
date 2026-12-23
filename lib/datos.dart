@@ -1072,6 +1072,7 @@ class San {
     this.migradoHasta,
     this.topePersonas,
     this.sabePersonas = false,
+    this.pideFecha = false,
   })  : _valorNumero = valorNumero,
         _topeNumeros = topeNumeros,
         _numerosPorFecha = numerosPorFecha,
@@ -1104,6 +1105,9 @@ class San {
 
   /// Verdadero si el servidor ya manda `tope_personas` (si no, la app no enseña nada de personas).
   final bool sabePersonas;
+
+  /// Modo real: cada quien puede decir cuándo prefiere cobrar (`sanes.pide_fecha`).
+  final bool pideFecha;
 
   /// La ganancia de quien organiza sobre una entrega de [cobro] pesos (hacia abajo).
   int gananciaDe(int cobro) => cobro * gananciaPct ~/ 100;

@@ -23,6 +23,7 @@ import 'llenar_san_real.dart';
 import 'mi_fecha_real.dart';
 import 'migrar_san_real.dart';
 import 'tomar_mas_real.dart';
+import 'editar_san_real.dart';
 import 'unirme_real.dart';
 import 'avisos_real.dart';
 import 'avisos_ti_real.dart';
@@ -231,6 +232,9 @@ DatosCalculadora? datosDeNuevoEnLaDireccion(String? direccion) {
       }
       if (ruta.startsWith('/mi-fecha/') && ruta.length > 10) {
         return (pantalla: con(PantallaMiFechaReal(sanId: ruta.substring(10))), nombre: ruta);
+      }
+      if (ruta.startsWith('/editar-san/') && ruta.length > 12) {
+        return (pantalla: con(PantallaEditarSanReal(sanId: ruta.substring(12))), nombre: ruta);
       }
       if (ruta.startsWith('/tomar-mas/') && ruta.length > 11) {
         return (pantalla: con(PantallaTomarMasReal(sanId: ruta.substring(11))), nombre: ruta);

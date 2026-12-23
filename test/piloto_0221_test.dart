@@ -165,7 +165,7 @@ void main() {
     await abrir(tester, '/san/s-1');
     await tester.tap(find.byTooltip('Más opciones'));
     await tester.pumpAndSettle();
-    expect(find.text('Cambiar el nombre'), findsOneWidget);
+    expect(find.text('Editar el san'), findsOneWidget);
     expect(find.text('Guardar como plantilla'), findsNothing);
     expect(find.text('Descargar Excel completo del san'), findsOneWidget); // 0.25.1: ya está conectado
     expect(find.text('Preparar el próximo san'), findsNothing);

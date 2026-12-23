@@ -49,7 +49,7 @@ DestinoDeAviso? destinoDeAviso(AvisoReal a, {required bool sanEsMio}) {
   if ((t == 'pago_revisado' || t == 'recordatorio') && a.fechaId != null) {
     return DestinoDeAviso('/pagar', ArgumentosPagarReal(a.sanId!, a.fechaId!));
   }
-  // El resto (se_unio, miembro_salio, quitado_del_san, cuota_cambiada, invitacion*, salida_*) y los
+  // El resto (se_unio, miembro_salio, quitado_del_san, cuota_cambiada, san_cambiado, cambio_numeros, invitacion*, salida_*) y los
   // avisos viejos sin fecha: el san.
   return DestinoDeAviso('/san/${a.sanId}');
 }
@@ -113,7 +113,8 @@ class _EstadoAvisosReal extends State<PantallaAvisosReal> {
     if (tipo == 'pago_revisado') return IconoMiSan.verificado;
     if (tipo == 'tu_fecha') return IconoMiSan.sorteo;
     if (tipo == 'numeros_libres') return IconoMiSan.ronda;
-    if (tipo == 'tomo_mas') return IconoMiSan.persona;
+    if (tipo == 'tomo_mas' || tipo == 'cambio_numeros') return IconoMiSan.persona;
+    if (tipo == 'san_cambiado') return IconoMiSan.cambio;
     if (tipo.startsWith('salida')) return IconoMiSan.persona;
     if (tipo.startsWith('division') || tipo.startsWith('fecha_cambiada')) return IconoMiSan.cambio;
     return IconoMiSan.recordatorio;

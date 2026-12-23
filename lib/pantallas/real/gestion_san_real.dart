@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FilteringTextInputFormatter, LengthLimitingTextInputFormatter, TextInputFormatter;
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter, TextInputFormatter;
 
 import '../../datos.dart';
 import '../../real/acciones_reales.dart';
@@ -100,85 +100,6 @@ Future<bool> corregirNombreDePersonaReal(BuildContext context, String fila, Stri
   }
 }
 
-/// «Cambiar la cuota» (solo en formación): el monto actual, el campo y lo que va a pasar, dicho claro.
-Future<void> cambiarCuotaDelSanReal(BuildContext context, San san) async {
-  final int entraron = personasQueYaEntraron(san.id);
-  final String por = san.porNumeros ? 'por número' : 'por persona';
-  final String? v = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (BuildContext h) => _HojaCampo(
-      titulo: 'Cambiar la cuota',
-      etiqueta: 'Cuota nueva en RD\$',
-      inicial: '${san.cuota}',
-      maximo: 9,
-      soloNumeros: true,
-      boton: 'Guardar la cuota',
-      ayuda: 'Hoy la cuota es ${rd(san.cuota)} $por.',
-      validar: (String t) {
-        final int? n = int.tryParse(t.trim());
-        return n != null && n > 0 && n != san.cuota;
-      },
-      frase: (String t) {
-        final int? n = int.tryParse(t.trim());
-        if (n == null || n <= 0 || n == san.cuota) return null;
-        final String aviso = entraron == 0
-            ? ''
-            : ' Se lo avisamos a ${entraron == 1 ? 'la 1 persona que ya entró' : 'las $entraron personas que ya entraron'}.';
-        return 'La cuota pasa de ${rd(san.cuota)} a ${rd(n)} $por.$aviso';
-      },
-    ),
-  );
-  final int? nueva = v == null ? null : int.tryParse(v.trim());
-  if (nueva == null || !context.mounted || _ocupado) return;
-  _ocupado = true;
-  try {
-    final bool ok = await _correr(context, () => cambiarSanReal(san.id, cuota: nueva));
-    if (ok && context.mounted) avisar(context, 'La cuota ahora es ${rd(nueva)} $por.');
-  } finally {
-    _ocupado = false;
-  }
-}
-
-/// «Cambiar el tope de personas» (solo en formación, por números): el campo y «Quitar el tope».
-Future<void> cambiarTopeDePersonasReal(BuildContext context, San san) async {
-  final int? actual = san.topePersonas;
-  final String? v = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (BuildContext h) => _HojaCampo(
-      titulo: 'Cambiar el tope de personas',
-      etiqueta: 'Tope de personas',
-      inicial: actual == null ? '' : '$actual',
-      maximo: 3,
-      soloNumeros: true,
-      boton: 'Guardar el tope',
-      quitar: actual == null ? null : 'Quitar el tope',
-      ayuda: actual == null
-          ? 'Hoy no hay tope: el san se llena cuando se repartan todos los números.'
-          : 'Hoy el tope es de $actual personas.',
-      validar: (String t) {
-        final int? n = int.tryParse(t.trim());
-        return n != null && n != actual;
-      },
-    ),
-  );
-  if (v == null || !context.mounted || _ocupado) return;
-  final int? nuevo = v.isEmpty ? null : int.tryParse(v.trim());
-  if (v.isNotEmpty && nuevo == null) return;
-  _ocupado = true;
-  try {
-    final bool ok = await _correr(context, () => cambiarTopePersonasReal(san.id, nuevo));
-    if (ok && context.mounted) {
-      avisar(context, nuevo == null ? 'Ya no hay tope de personas.' : 'El tope ahora es de $nuevo personas.');
-    }
-  } finally {
-    _ocupado = false;
-  }
-}
-
 /// «Borrar este san» (solo en formación): confirma con el nombre y cuántas personas ya entraron.
 Future<void> borrarSanConAvisoReal(BuildContext context, San san) async {
   final int n = personasQueYaEntraron(san.id);
@@ -264,7 +185,7 @@ Future<void> hojaQuitarDelSanReal(BuildContext context, San san, Miembro m, Stri
   }
 }
 
-/// Hoja con un campo y un botón (nombre del san, cuota). [frase] dice qué va a pasar con lo escrito.
+/// Hoja con un campo y un botón (el nombre del san o de una persona).
 class _HojaCampo extends StatefulWidget {
   const _HojaCampo({
     required this.titulo,
@@ -273,10 +194,6 @@ class _HojaCampo extends StatefulWidget {
     required this.maximo,
     required this.boton,
     required this.validar,
-    this.soloNumeros = false,
-    this.ayuda,
-    this.frase,
-    this.quitar,
     this.cancelar = false,
   });
 
@@ -285,13 +202,7 @@ class _HojaCampo extends StatefulWidget {
   final String inicial;
   final int maximo;
   final String boton;
-  final bool soloNumeros;
-  final String? ayuda;
   final bool Function(String) validar;
-  final String? Function(String)? frase;
-
-  /// Si no es nulo, un botón que cierra la hoja con «» (vacío) para quitar el valor.
-  final String? quitar;
 
   /// Un botón «Cancelar» que cierra la hoja sin cambiar nada.
   final bool cancelar;
@@ -312,7 +223,6 @@ class _EstadoHojaCampo extends State<_HojaCampo> {
   @override
   Widget build(BuildContext context) {
     final ThemeData t = Theme.of(context);
-    final String? frase = widget.frase?.call(_c.text);
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -320,34 +230,20 @@ class _EstadoHojaCampo extends State<_HojaCampo> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Semantics(header: true, child: Text(widget.titulo, style: t.textTheme.titleLarge)),
-          if (widget.ayuda != null) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(widget.ayuda!, style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          ],
           const SizedBox(height: 12),
           TextField(
             controller: _c,
             autofocus: true,
-            keyboardType: widget.soloNumeros ? TextInputType.number : TextInputType.text,
-            textCapitalization: widget.soloNumeros ? TextCapitalization.none : TextCapitalization.sentences,
-            inputFormatters: <TextInputFormatter>[
-              LengthLimitingTextInputFormatter(widget.maximo),
-              if (widget.soloNumeros) FilteringTextInputFormatter.digitsOnly,
-            ],
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(widget.maximo)],
             decoration: campo(widget.etiqueta),
             onChanged: (String _) => setState(() {}),
           ),
-          if (frase != null) ...<Widget>[
-            const SizedBox(height: 8),
-            Text(frase, style: t.textTheme.bodyMedium),
-          ],
           const SizedBox(height: 16),
           FilledButton(
             onPressed: widget.validar(_c.text) ? () => cerrarUnaVez(context, _c.text) : null,
             child: Text(widget.boton),
           ),
-          if (widget.quitar != null)
-            TextButton(onPressed: () => cerrarUnaVez(context, ''), child: Text(widget.quitar!)),
           if (widget.cancelar) TextButton(onPressed: () => cerrarUnaVez(context), child: const Text('Cancelar')),
         ],
       ),

@@ -620,16 +620,9 @@ Future<void> salirDelSanReal(String sanId) => _llamarYLeer('salir_del_san', <Str
 Future<void> quitarMiembroReal(String miembroId) =>
     _llamarYLeer('quitar_miembro', <String, Object?>{'p_miembro': miembroId});
 
-/// `cambiar_san`: el nombre y/o la cuota (pesos enteros por número). Solo viaja lo que cambia.
-/// Pone, cambia o quita (con nulo) el tope de personas de un san en formación.
-Future<void> cambiarTopePersonasReal(String sanId, int? tope) =>
-    _llamarYLeer('cambiar_tope_personas', <String, Object?>{'p_san': sanId, 'p_tope': tope});
-
-Future<void> cambiarSanReal(String sanId, {String? nombre, int? cuota}) => _llamarYLeer('cambiar_san', <String, Object?>{
-      'p_san': sanId,
-      if (nombre != null) 'p_nombre': nombre,
-      if (cuota != null) 'p_cuota': cuota,
-    });
+/// `cambiar_san`: el nombre del san (con el san ya empezado; en formación se usa `editar_san`).
+Future<void> cambiarSanReal(String sanId, {required String nombre}) =>
+    _llamarYLeer('cambiar_san', <String, Object?>{'p_san': sanId, 'p_nombre': nombre});
 
 /// `cambiar_nombre_miembro`: quien organiza corrige el nombre de una persona que aún no tiene cuenta.
 Future<void> corregirNombreReal(String fila, String nombre) =>
@@ -1026,4 +1019,61 @@ Future<int> ofrecerLibresReal(String sanId) async =>
 /// Tomar más números de un san que se está armando ([unidades] de más).
 Future<void> tomarMasReal(String sanId, int unidades, int escala) async {
   await _llamarYLeer('tomar_mas', <String, Object?>{'p_san': sanId, 'p_numeros': numerosDelServidor(unidades, escala)});
+}
+
+// ---------- Cambiar mis números y «Editar el san» (0.43.0) ----------
+
+/// `cambiar_mis_numeros`: [unidades] es la cantidad FINAL que queda llevando quien llama.
+Future<void> cambiarMisNumerosReal(String sanId, int unidades, int escala) async {
+  await _llamarYLeer(
+      'cambiar_mis_numeros', <String, Object?>{'p_san': sanId, 'p_numeros': numerosDelServidor(unidades, escala)});
+}
+
+/// Lo que se puede editar de un san en formación, con las MISMAS claves y formatos de [datosDeCrear]. Aquí van todas,
+/// también las nulas y las falsas: la diferencia entre antes y después es lo que se manda ([cambiosDeEdicion]).
+Map<String, Object?> datosEditables(SanNuevo n) {
+  final bool porNumeros = n.porNumeros;
+  final int escala = n.escala;
+  return <String, Object?>{
+    'nombre': n.nombre.trim(),
+    'cuota': n.cuota,
+    'frecuencia': n.calendario.frecuencia.name,
+    'dias': List<int>.of(n.calendario.dias),
+    'primer_pago': fechaIso(n.primerPago),
+    'cupo': porNumeros ? numerosDelServidor(n.participantes * n.numerosPorFecha, escala) : n.participantes,
+    'numeros_por_fecha': porNumeros ? numerosDelServidor(n.numerosPorFecha, escala) : 1,
+    if (porNumeros) 'tope_por_persona': n.sinTope ? null : numerosDelServidor(n.topeNumeros, escala),
+    if (porNumeros) 'tope_personas': n.topePersonas,
+    if (porNumeros) 'pide_fecha': n.pideFecha && n.orden == OrdenSan.sorteo,
+    'ganancia_pct': n.gananciaPct,
+    'pago_via': n.pagoVia == PagoVia.organizadora ? 'organizadora' : 'directo',
+  };
+}
+
+/// Solo las claves de [ahora] que no son iguales a las de [antes]. Si cambia la frecuencia, los días van siempre con
+/// ella aunque sean los mismos números (significan otra cosa: día de la semana o del mes).
+Map<String, Object?> cambiosDeEdicion(Map<String, Object?> antes, Map<String, Object?> ahora) {
+  final bool otraFrecuencia = ahora['frecuencia'] != antes['frecuencia'];
+  return <String, Object?>{
+    for (final MapEntry<String, Object?> e in ahora.entries)
+      if ('${e.value}' != '${antes[e.key]}' || (e.key == 'dias' && otraFrecuencia)) e.key: e.value,
+  };
+}
+
+/// Los cambios que les avisan a las demás personas del san (nombre, topes y fecha preferida no avisan).
+bool cambioQueAvisa(Map<String, Object?> cambios) => const <String>[
+      'cuota',
+      'frecuencia',
+      'dias',
+      'primer_pago',
+      'cupo',
+      'numeros_por_fecha',
+      'ganancia_pct',
+      'pago_via',
+    ].any(cambios.containsKey);
+
+/// `editar_san`: solo lo que cambió. Devuelve a cuántas personas se les avisó.
+Future<int> editarSanReal(String sanId, Map<String, Object?> cambios) async {
+  final Object? r = await _llamarYLeer('editar_san', <String, Object?>{'p_san': sanId, 'p': cambios});
+  return r is Map ? _enteroDe(r['avisados']) : 0;
 }
