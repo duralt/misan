@@ -5871,12 +5871,15 @@ def _r29_idioma_en_base(p, R, codigo, paso):
 
 def _r29_perfil(p, I, E):
     ES = _r29_Idioma("es", "Español")
-    # de paso: el idioma elegido sigue puesto al volver a abrir la app. Se pasa por una página en blanco: desde el detalle
-    # del san la dirección solo cambiaría de «#» y la app no volvería a arrancar.
-    p.goto("about:blank")
-    p.goto(u.APP_URL, wait_until="load", timeout=60000)
+    p.goto(u.APP_URL, wait_until="load", timeout=60000)   # de paso: el idioma elegido sigue puesto al volver a abrir la app
     u.listo(p)
     p.wait_for_timeout(2500)
+    # tras recargar, la app reabre donde estaba (el detalle del san) con Inicio debajo: se vuelve con «Atrás»
+    for _ in range(3):
+        if _cajas_destino(p, re.escape(I.T(DESTINOS_NAV[0]))) or not hay(p, I.Tx("Atrás")):
+            break
+        toco(p, I.Tx("Atrás"), f"al volver a abrir la app: tocar «{I.T('Atrás')}» hasta Inicio")
+        p.wait_for_timeout(1500)
     _r29_pestanas(p, I, "al volver a abrir la app")
     toco(p, I.Tx("Perfil", fin=False), f"tocar la pestaña «{I.T('Perfil')}»")
     p.wait_for_timeout(2000)
