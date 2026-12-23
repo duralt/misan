@@ -337,6 +337,11 @@ void main() {
         ponerSanDeEjemplo(f, nombre: 'San de la Oficina del Centro');
         return f;
       }, '/san/s-1', (WidgetTester tester, _Recorrido r) async {
+        // La pantalla abre corrida hasta la próxima fecha: se sube al principio, donde están sus datos.
+        for (final ScrollableState s in tester.stateList<ScrollableState>(find.byType(Scrollable))) {
+          if (s.position.axis == Axis.vertical) s.position.jumpTo(0);
+        }
+        await tester.pumpAndSettle();
         r.llegar(' el número');
       });
     }
