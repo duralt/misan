@@ -58,9 +58,9 @@ void main() {
     expect(trServidor(_union), 'Carla Mora joined Prueba');
     expect(trServidor(_recordatorio), 'Ana Pérez reminds you of your contribution of RD\$1,000 · contribution of 5 Dec in Prueba');
     expect(trServidor(_cambio), 'The swap in Prueba was approved: you now get paid on December 15 (before, Monday 5 Dec).');
-    expect(trServidor(_envio), 'Ana Pérez sent you RD\$500 · refund of 6 Dec in Prueba · no receipt');
+    expect(trServidor(_envio), 'Ana Pérez sent you RD\$500 · refund of 6 Dec in Prueba · no proof');
     expect(trServidor(_edicion),
-        "Ana Pérez changed Prueba: it's now in dollars; the first payment is on December 15. If you don't agree, you can leave the san.");
+        "Ana Pérez changed Prueba: it’s now in dollars; the first payment is on December 15. If you don’t agree, you can leave the san.");
     expect(trServidor(_suelto), _suelto);
   });
 
@@ -71,7 +71,7 @@ void main() {
         'Ana Pérez vous rappelle votre cotisation de RD\$1,000 · cotisation du 5 déc. dans Prueba');
     expect(trServidor(_cambio),
         'Changement approuvé dans Prueba\u00a0: vous recevez le 15 décembre (avant le lundi 5 déc.).');
-    expect(trServidor(_envio), contains('du 6 déc. dans Prueba · sans reçu'));
+    expect(trServidor(_envio), contains('du 6 déc. dans Prueba · sans justificatif'));
     expect(trServidor(_suelto), _suelto);
   });
 
@@ -90,7 +90,7 @@ void main() {
     ('Alguien se unió a Viaje', 'Someone joined Viaje', 'Quelqu’un a rejoint Viaje'),
     (
       'Berta L. cambió Viaje: ahora se paga a_medida. Si no estás de acuerdo, puedes salir del san.',
-      "it's now paid on custom dates",
+      "it’s now paid on custom dates",
       'on paie désormais à des dates sur mesure',
     ),
     (

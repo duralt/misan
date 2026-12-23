@@ -133,7 +133,10 @@ class _Recorrido {
     if ((catalogo[es] ?? es) == es) fallos.add('$donde: «$es» no tiene traducción');
     Finder f = find.textContaining(texto, findRichText: true);
     if (dentroDe != null) f = find.descendant(of: dentroDe, matching: f);
-    if (f.evaluate().isEmpty) fallos.add('$donde: no aparece «$texto»');
+    if (f.evaluate().isEmpty) {
+      final String hay = tester.widgetList<RichText>(find.byType(RichText)).map((RichText t) => t.text.toPlainText()).join(' ¦ ');
+      fallos.add('$donde: no aparece «$texto» en: $hay');
+    }
   }
 
   Future<void> terminar() async {
