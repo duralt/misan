@@ -334,7 +334,7 @@ void main() {
         ponerSanDeEjemplo(f, nombre: 'San de la Oficina del Centro');
         return f;
       }, '/san/s-1', (WidgetTester tester, _Recorrido r) async {
-        r.llegar('Participas');
+        r.llegar(' el número');
       });
     }
   }

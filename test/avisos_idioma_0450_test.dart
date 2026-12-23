@@ -78,12 +78,12 @@ void main() {
   /// Cada trozo que la base mete dentro de un aviso: (español, inglés, francés).
   const List<(String, String, String)> trozos = <(String, String, String)>[
     (
-      'Berta Luna confirmó tu pago de RD$500 · comisión del 5 dic en Viaje',
+      'Berta Luna confirmó tu pago de RD\$500 · comisión del 5 dic en Viaje',
       'commission of 5 Dec in Viaje',
       'commission du 5 déc. dans Viaje',
     ),
     (
-      'Berta Luna confirmó tu pago de RD$500 · ganancia del 5 dic en Viaje',
+      'Berta Luna confirmó tu pago de RD\$500 · ganancia del 5 dic en Viaje',
       'commission of 5 Dec in Viaje',
       'commission du 5 déc. dans Viaje',
     ),
