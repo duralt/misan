@@ -57,7 +57,7 @@ class PastillaIdioma extends StatelessWidget {
                       color: sobreMarca ? entrarCrema.withValues(alpha: 0.12) : t.colorScheme.surfaceContainerLow,
                       borderRadius: forma,
                       border: Border.all(
-                          color: sobreMarca ? entrarCrema.withValues(alpha: 0.45) : t.colorScheme.outlineVariant),
+                          color: sobreMarca ? entrarCrema.withValues(alpha: 0.45) : t.colorScheme.outline),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -114,6 +114,11 @@ Future<void> mostrarHojaIdioma(BuildContext context, {bool conNota = true}) asyn
   if (elegido == null) return;
   // Primero se cierra la hoja: al cambiar de idioma la app se vuelve a crear entera.
   await cambiarIdioma(elegido);
+  if (idiomaEnUso.value != elegido) {
+    // Su catálogo no cargó (por ejemplo, sin conexión): todo sigue como estaba.
+    if (context.mounted) avisar(context, tr('No se pudo cargar ese idioma. Inténtalo otra vez.'));
+    return;
+  }
   unawaited(contarIdiomaALaCuenta());
 }
 

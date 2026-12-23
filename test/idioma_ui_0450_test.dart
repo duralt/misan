@@ -11,6 +11,7 @@ import 'package:misan/real/sesion_real.dart';
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/widgets/selector_idioma.dart';
 
+import 'catalogo_roto.dart';
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
 
@@ -75,6 +76,21 @@ void main() {
     expect(almacen.datos['misan.idioma'], 'en');
     // Sin sesión no se le dice nada a la cuenta.
     expect(f.llamadas, isEmpty);
+    await cerrar(tester);
+  });
+
+  testWidgets('catálogo que no carga: el idioma no cambia y se avisa', (WidgetTester tester) async {
+    prepararReal(ServidorFalso());
+    await abrir(tester);
+    paqueteDeIdiomasParaPruebas = CatalogoRoto();
+    await tester.tap(find.byType(PastillaIdioma));
+    await tester.pumpAndSettle();
+    await elegir(tester, 'English');
+    expect(idiomaEnUso.value, Idioma.es);
+    expect(idiomaElegidoAqui, isFalse);
+    expect(almacen.datos['misan.idioma'], isNull);
+    expect(find.text('Entra con tu correo'), findsOneWidget);
+    expect(find.text('No se pudo cargar ese idioma. Inténtalo otra vez.'), findsOneWidget);
     await cerrar(tester);
   });
 

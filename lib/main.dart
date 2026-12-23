@@ -50,6 +50,7 @@ import 'pantallas/validar.dart';
 import 'pantallas/real/arranque_real.dart';
 import 'pantallas/real/rutas_real.dart';
 import 'real/conectado.dart';
+import 'real/idioma_cuenta.dart' show olvidarTextosDelIdiomaAnterior;
 import 'real/sesion_real.dart' show sesionReal, usarAlmacenDeInvitacion;
 import 'servidor/modo.dart';
 import 'tema.dart';
@@ -598,6 +599,7 @@ class _EstadoMisanApp extends State<MisanApp> {
     claveNavegador = GlobalKey<NavigatorState>();
     claveAvisos = GlobalKey<ScaffoldMessengerState>();
     rastroDeRutas.pila.clear();
+    olvidarTextosDelIdiomaAnterior();
     setState(() => _alVolver = rutas);
   }
 

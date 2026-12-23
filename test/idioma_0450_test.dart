@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/almacen/almacen.dart';
 import 'package:misan/idioma.dart';
 import 'package:misan/servidor/servidor.dart';
+
+import 'catalogo_roto.dart';
 
 /// 0.45.0: la app en tres idiomas. Datos inventados.
 void main() {
@@ -104,6 +107,47 @@ void main() {
     await iniciarIdioma();
     expect(idiomaEnUso.value, Idioma.en);
     expect(idiomaElegidoAqui, isFalse);
+  });
+
+  test('catálogo que no carga: ni elegir ni adoptar cambian nada', () async {
+    paqueteDeIdiomasParaPruebas = CatalogoRoto();
+    await cambiarIdioma(Idioma.en);
+    await adoptarIdioma(Idioma.fr);
+    expect(idiomaEnUso.value, Idioma.es);
+    expect(idiomaElegidoAqui, isFalse);
+    expect(almacen.datos, isEmpty);
+  });
+
+  test('al arrancar sin catálogo sigue en español, conserva la elección y reintenta', () async {
+    almacen.datos['misan.idioma'] = 'en';
+    almacen.datos['misan.idioma.aqui'] = '1';
+    paqueteDeIdiomasParaPruebas = CatalogoRoto();
+    await iniciarIdioma();
+    expect(idiomaEnUso.value, Idioma.es);
+    expect(idiomaGuardado, Idioma.en);
+    expect(idiomaElegidoAqui, isTrue);
+    expect(almacen.datos['misan.idioma'], 'en');
+    paqueteDeIdiomasParaPruebas = null;
+    await iniciarIdioma();
+    expect(idiomaEnUso.value, Idioma.en);
+  });
+
+  test('una traducción vacía cae al español', () {
+    fijarIdiomaParaPruebas(Idioma.en, catalogo: <String, String>{
+      'Guardar': '',
+      'Solo quedan {0} números': '',
+      'Falta {0}': '{0} is missing',
+      'el nombre': '',
+    });
+    expect(tr('Guardar'), 'Guardar');
+    expect(trServidor('Guardar'), 'Guardar');
+    expect(trServidor('Solo quedan 3 números'), 'Solo quedan 3 números');
+    expect(trServidor('Falta el nombre'), 'el nombre is missing');
+  });
+
+  test('trServidor con un mensaje de varias líneas', () {
+    fijarIdiomaParaPruebas(Idioma.en, catalogo: <String, String>{'No se pudo:\n{0}': 'It failed:\n{0}'});
+    expect(trServidor('No se pudo:\nuno\ndos'), 'It failed:\nuno\ndos');
   });
 
   test('los dos catálogos tienen las mismas claves y los mismos huecos', () {
