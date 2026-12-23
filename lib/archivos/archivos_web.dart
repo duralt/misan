@@ -3,6 +3,7 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'archivo_elegido.dart';
+import 'whatsapp_directo.dart';
 
 @JS('document')
 external _Documento get _documento;
@@ -145,8 +146,55 @@ Future<String?> elegirImagen() {
   return listo.future;
 }
 
-/// Abre [url] en otra pestaña (por ejemplo, wa.me con el mensaje).
-void abrirEnlace(String url) => _abrirVentana(url, '_blank');
+/// Solo existe en iOS: verdadero en la app instalada en la pantalla de inicio.
+@JS('navigator.standalone')
+external JSBoolean? get _instalada;
+
+@JS('window.location.href')
+external set _direccionDeLaVentana(String url);
+
+@JS('document.hidden')
+external bool get _documentoOculto;
+
+@JS('document.addEventListener')
+external void _escucharDocumento(String evento, JSFunction f);
+
+@JS('document.removeEventListener')
+external void _dejarDocumento(String evento, JSFunction f);
+
+@JS('window.addEventListener')
+external void _escucharVentana(String evento, JSFunction f);
+
+@JS('window.removeEventListener')
+external void _dejarVentana(String evento, JSFunction f);
+
+/// Si en 1.5 s MiSan nunca pasó a segundo plano (no hay WhatsApp en el teléfono), llama a [siNoSalio].
+void _vigilarSalida(void Function() siNoSalio) {
+  bool salio = false;
+  final JSFunction alOcultar = (JSAny? _) {
+    if (_documentoOculto) salio = true;
+  }.toJS;
+  final JSFunction alIrse = (JSAny? _) {
+    salio = true;
+  }.toJS;
+  _escucharDocumento('visibilitychange', alOcultar);
+  _escucharVentana('pagehide', alIrse);
+  Timer(const Duration(milliseconds: 1500), () {
+    _dejarDocumento('visibilitychange', alOcultar);
+    _dejarVentana('pagehide', alIrse);
+    if (!salio) siNoSalio();
+  });
+}
+
+/// Abre [url] en otra pestaña (por ejemplo, wa.me con el mensaje). En la app instalada del iPhone, WhatsApp se abre
+/// directo (véase [abrirEnlaceCon]).
+void abrirEnlace(String url) => abrirEnlaceCon(
+      url,
+      instaladaEnIphone: _instalada?.toDart ?? false,
+      abrirPestana: (String u) => _abrirVentana(u, '_blank'),
+      irA: (String u) => _direccionDeLaVentana = u,
+      vigilarSalida: _vigilarSalida,
+    );
 
 /// Abre una página web para verla (el panel de administración) en una pestaña nueva.
 void abrirPagina(String url) => _abrirVentana(url, '_blank');
