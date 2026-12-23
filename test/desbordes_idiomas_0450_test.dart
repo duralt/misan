@@ -169,7 +169,12 @@ Future<void> _nuevoSan(WidgetTester tester, _Recorrido r, {required bool porNume
       await seguir();
     }
     await paso('máximo');
-    await tocar('Sin tope');
+    if (hay('Sin tope')) {
+      await tocar('Sin tope');
+    } else {
+      final String hasta = tr('Hasta {contar}', <String, Object?>{'contar': ''}).trim();
+      await _tocar(tester, find.textContaining(hasta));
+    }
     await paso('quién reparte');
     await tocar('Yo los asigno');
   } else {
