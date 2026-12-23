@@ -4750,6 +4750,33 @@ def _r26_crear(D, nombre, fotos=True, en_resumen=None):
     return p
 
 
+def _r26_cobra_cuadra(p, etiqueta):
+    """La fila «Cobras RD$T una vez · V × RD$Q» de la invitación debe seguir a la cantidad elegida arriba
+    («N números · Pagas RD$P cada …»): Q = P y T = V × P. Baja (o sube) solo si algo de eso no está a la vista."""
+    rx_paga = r"(?<![\d½])(?:½|\d+½?) números? · Pagas RD\$([\d,]+)"
+    rx_cobra = r"Cobras RD\$([\d,]+) una vez[\s|]*(\d+) × RD\$([\d,]+)"
+    t = _r26_texto(p)
+    paga = re.search(rx_paga, t)
+    if not re.search(rx_cobra, t):
+        _r26_bajar_hasta(p, r"Cobras RD\$[\d,]+ una vez")
+        t = _r26_texto(p)
+    cobra = re.search(rx_cobra, t)
+    paga = paga or re.search(rx_paga, t)
+    if not paga:   # al bajar se quedó arriba el contador
+        g.rodar(p, -1500)
+        p.wait_for_timeout(600)
+        paga = re.search(rx_paga, _r26_texto(p))
+    num = lambda x: int(x.replace(",", ""))
+    P = num(paga[1]) if paga else None
+    T, V, Q = (num(x) for x in cobra.groups()) if cobra else (None, None, None)
+    print(f"DIAG {R26_TAG[0]} cobra: P={P} T={T} V={V} Q={Q}", flush=True)
+    exige(paga is not None and cobra is not None,
+          f"{etiqueta}: la invitación debe decir «N números · Pagas RD$…» y «Cobras RD$… una vez» con «V × RD$…»", p)
+    exige(Q == P and T == V * P,
+          f"{etiqueta}: con «Pagas RD${P:,}» la invitación debe decir «Cobras RD${V * P:,} una vez» ({V} × RD${P:,}) "
+          f"y dice «Cobras RD${T:,} una vez» ({V} × RD${Q:,})", p)
+
+
 def _r26_entrar(I, clave, s, cuantos, pedir=None, fechas=None, etiqueta="", capturar=False, solo_queda=False):
     """Una persona entra por el enlace general, toma `cuantos` números y en el paso 2 pide la fecha `pedir` (nulo: «Me da igual»)."""
     pi = g.contexto(I)
@@ -4778,6 +4805,7 @@ def _r26_entrar(I, clave, s, cuantos, pedir=None, fechas=None, etiqueta="", capt
         except Falla as f:
             print(f"DIAG {R26_TAG[0]} AVISO 4b no salió: {f.paso}", flush=True)
     _r26_nota(pi, rf"(?<![\d½]){cuantos} números? · Pagas RD\$", etiqueta + " cantidad elegida")   # la cantidad la comprueba la base
+    _r26_cobra_cuadra(pi, etiqueta)
     toco(pi, r"^Seguir$", f"{etiqueta}: con fecha preferida el botón debe decir «Seguir»")
     _r26_ver(pi, r"¿Cuándo prefieres cobrar\?", f"{etiqueta}: debe salir el paso «¿Cuándo prefieres cobrar?» (el interruptor está encendido)")
     for patron in (r"Paso 2 de 2", r"Me da igual", r"La rifa decide mi fecha\.", r"O dinos cuál prefieres", r"se hará lo posible",
