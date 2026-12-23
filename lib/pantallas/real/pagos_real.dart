@@ -161,7 +161,7 @@ String? comprobanteEnviadoReal(CuotaReal c) {
     if (deAntes > 0) deAntes == 1 ? '1 de antes de MiSan' : '$deAntes de antes de MiSan',
   ].join(' y ');
   // Cada moneda por su lado: nunca se suman entre sí.
-  final Map<Moneda?, int> total = <Moneda, int>{};
+  final Map<Moneda?, int> total = <Moneda?, int>{};
   for (final CuotaReal c in pagar) {
     final Moneda? m = monedaDe(c.sanId);
     total[m] = (total[m] ?? 0) + c.porMandar;
