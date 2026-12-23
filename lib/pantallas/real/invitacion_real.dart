@@ -217,10 +217,12 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
     return true;
   }
 
-  /// Lo que dice «Solo quedan N números», en unidades; nulo si el mensaje es otro.
+  /// Lo que dice «Solo queda(n) N número(s)», en unidades; nulo si el mensaje es otro.
   int? _quedanSegun(String mensaje, int escala) {
-    final RegExpMatch? m = RegExp(r'^Solo quedan? (\d+(?:[.,]\d+)?)').firstMatch(mensaje);
-    final double? n = m == null ? null : double.tryParse(m.group(1)!.replaceAll(',', '.'));
+    final RegExpMatch? m = RegExp(r'^Solo quedan? (½|\d+(?:[.,]\d+)?)').firstMatch(mensaje);
+    final double? n = m == null
+        ? null
+        : (m.group(1) == '½' ? 0.5 : double.tryParse(m.group(1)!.replaceAll(',', '.')));
     return n == null ? null : (n * escala).round();
   }
 
