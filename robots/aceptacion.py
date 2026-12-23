@@ -5711,7 +5711,8 @@ def _r29_entrar(R, I, E):
         toco(p, I.Tx("Acepto y sigo"), "tocar el botón de aceptar los términos")
         p.wait_for_timeout(2500)
 
-    veo(p, I.Tx("Tus datos"), f"primer ingreso: debe salir «{I.T('Tus datos')}»", espera=30)
+    # el nombre del encabezado trae también su subtítulo («Tus datos · Así te verán…»): solo se ancla el principio
+    veo(p, I.Tx("Tus datos", fin=False), f"primer ingreso: debe salir «{I.T('Tus datos')}»", espera=30)
     exige(_r29_hay_boton(p, _r29_pastilla(I, I)), f"«Tus datos»: debe verse la pastilla «{I.nombre}»", p)
     p.wait_for_timeout(1000)
     _r29_capturar(p, I, E, "2-tus-datos")
@@ -5727,7 +5728,7 @@ def _r29_entrar(R, I, E):
     toco(p, I.Tx("Continuar"), f"«Tus datos»: tocar «{I.T('Continuar')}»")
     for _ in range(3):   # el celular inventado puede tenerlo ya otra cuenta (resto de otra corrida): otro número
         p.wait_for_timeout(5000)
-        if not hay(p, I.Tx("Tus datos")):
+        if not hay(p, I.Tx("Tus datos", fin=False)):
             break
         _r26_diag(p, "sigue en «Tus datos»")
         R.telefono = u.pn.Persona.telefono_nuevo()
