@@ -51,6 +51,7 @@ const String _tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsh
 /// real: «Participantes», «Numeros», «Montos» (lo que cobra) y «Fechas de entrega». Son 26 personas
 /// inventadas, 100 números y 10 fechas de 10 números; dos fechas (1/12/2027 y 2/12/2027) están al
 /// revés, como las guarda Excel, y la última fila trae los totales.
+// idiomas: fuera
 const String ejemploExcel =
     'Participantes\tNumeros\tMontos\tFechas de entrega\n'
     'Yadira Moreno\t5\tRD\$50,000\t17/12/2026\n'
@@ -80,6 +81,7 @@ const String ejemploExcel =
     'Eliezer Rojas\t3\tRD\$30,000\t28/4/2027\n'
     'Cándida Pérez\t3\tRD\$30,000\t28/4/2027\n'
     'Totales\t100\tRD\$1,000,000\t';
+// idiomas: dentro
 
 /// El argumento de la ruta `/importar` cuando la lista viene de «Pasar un san que ya empezó» (0.40.0).
 const String argumentoMigrar = 'migrar';
@@ -166,7 +168,7 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
       descargarConAviso(context, nombreDePlantilla, plantillaXlsx(), tipo: _tipoXlsx);
       return;
     }
-    descargarConAviso(context, 'Modelo MiSan.xlsx', modeloXlsx(), tipo: _tipoXlsx);
+    descargarConAviso(context, 'Modelo MiSan.xlsx', modeloXlsx(), tipo: _tipoXlsx); // idiomas: no
   }
 
   /// Conectado: cada persona entra con su enlace (por defecto) o la lleva quien organiza.
@@ -392,11 +394,11 @@ class _EstadoPantallaImportar extends State<PantallaImportar> {
         total % esc == 0 ? esc * tamanoDeFecha(total ~/ esc) : tamanoDeFecha(total);
     final int k = _hayFechas ? _fechas : (total <= 0 ? 0 : total ~/ porFecha);
     final String totalTexto = cantidadSola(total, esc);
-    final String personas = '${_filas.length} ${_filas.length == 1 ? 'persona' : 'personas'}';
+    final String personas = '${_filas.length} ${_filas.length == 1 ? tr('persona') : tr('personas')}';
     final String resumen = _inferido != null && _hayFechas
-        ? '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'}. '
+        ? '$personas · $totalTexto números · $k ${k == 1 ? tr('fecha') : tr('fechas')}. '
             'Cada número paga ${pesos(valor)} por fecha y cobra ${pesos(valor * k)}.'
-        : '$personas · $totalTexto números · $k ${k == 1 ? 'fecha' : 'fechas'} · ${pesos(valor)} el número';
+        : '$personas · $totalTexto números · $k ${k == 1 ? tr('fecha') : tr('fechas')} · ${pesos(valor)} el número';
     final int conFecha = _filas.where((FilaImportada f) => f.fechaTexto.trim().isNotEmpty).length;
     return <Widget>[
       if (modoReal)

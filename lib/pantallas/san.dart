@@ -558,7 +558,7 @@ class _EstadoPantallaSan extends State<PantallaSan> {
       linea.write(' · faltan $falta');
       if (atrasadas.isNotEmpty) {
         linea.write(
-            ' (${atrasadas.length} ${atrasadas.length == 1 ? 'atrasada' : 'atrasadas'})');
+            ' (${atrasadas.length} ${atrasadas.length == 1 ? tr('atrasada') : tr('atrasadas')})');
       }
     }
 

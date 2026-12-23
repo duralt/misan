@@ -216,7 +216,7 @@ class _EstadoPantallaSanNumeros extends State<PantallaSanNumeros> {
               if (nFechas > 0)
                 DatoPildora(
                   fuerte: '$nFechas',
-                  resto: clasico ? (nFechas == 1 ? ' turno' : ' turnos') : (nFechas == 1 ? ' fecha' : ' fechas'),
+                  resto: clasico ? (nFechas == 1 ? tr(' turno') : tr(' turnos')) : (nFechas == 1 ? tr(' fecha') : tr(' fechas')),
                 ),
               if (personas != null) DatoPildora(fuerte: personas),
             ],
@@ -701,7 +701,7 @@ String? ritmoDeFechas(List<DateTime> fechas) {
   if (salto > 0 && salto % 7 == 0 && saltos.every((int x) => x == salto)) {
     final int semanas = salto ~/ 7;
     final int d = fechas.first.weekday;
-    final String los = 'los ${nombreDiaSemana(d)}${d >= DateTime.monday && d <= DateTime.friday ? '' : 's'}';
+    final String los = losDiasDeSemana(d);
     return '${semanas == 1 ? 'cada semana' : 'cada $semanas semanas'}, $los';
   }
   bool mesSiguiente(DateTime a, DateTime b) => (b.year * 12 + b.month) - (a.year * 12 + a.month) == 1;
@@ -853,7 +853,7 @@ class _FilaFecha extends StatelessWidget {
     final AvanceDeCobro? avance = e.avance;
     final bool yoCobro = cobran.any((Cobro x) => x.miembro == yo);
     // F3/F16: ya cobró (con o sin deuda) lleva el candado; si alguien debe, además el reloj y el texto en rojo.
-    final bool cobrada = etiqueta == 'Cobrada y confirmada' || etiqueta.startsWith(leyendaYaCobro);
+    final bool cobrada = etiqueta == tr('Cobrada y confirmada') || etiqueta.startsWith(leyendaYaCobro);
     // Lo que pasa por quien organiza en esa fecha (para «Por ti pasan …»).
     final int pasan = avance != null && puedeOrganizar(san)
         ? pasaPorLaOrganizadora(san, planDePagos(san: san, cobranEsaFecha: cobran), cobran)
@@ -1259,7 +1259,7 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
 
   /// «RD$54,000 pasan por ti para Junior M., que cobra a través de quien organiza.»
   String _lineaPasan(San san, int pasan, List<Miembro> quienes) {
-    final String por = san.organizadora == yo ? 'ti' : san.organizadora.corto;
+    final String por = san.organizadora == yo ? tr('ti') : san.organizadora.corto;
     final String para = quienes.isEmpty
         ? 'quien cobra por esa persona'
         : (quienes.length == 1

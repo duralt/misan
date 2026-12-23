@@ -9,6 +9,7 @@ import '../widgets/boton_volver.dart';
 import '../widgets/formatos.dart';
 import '../widgets/registro.dart';
 
+// idiomas: fuera
 const List<String> _bancos = <String>[
   'Banco Popular',
   'Banreservas',
@@ -25,6 +26,7 @@ const List<String> _bancos = <String>[
   'Banco BDI',
   'Banco Ademi',
 ];
+// idiomas: dentro
 
 class PantallaCuenta extends StatefulWidget {
   const PantallaCuenta({super.key, this.registro = false, this.inicial, this.alGuardar});
@@ -63,7 +65,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
     final CuentaCobro c = widget.registro
         ? CuentaCobro(
             banco: _bancos.first,
-            tipo: 'Ahorro',
+            tipo: 'Ahorro', // idiomas: no
             numero: '',
             titular: r.nombre,
             tipoDocumento: r.tipoDocumento,
@@ -72,7 +74,7 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
           )
         : (widget.inicial ?? estado.cuenta);
     _banco = _bancos.contains(c.banco) ? c.banco : _bancos.first;
-    _tipo = c.tipo == 'Corriente' ? 'Corriente' : 'Ahorro';
+    _tipo = c.tipo == 'Corriente' ? 'Corriente' : 'Ahorro'; // idiomas: no
     _documento = c.tipoDocumento;
     _numero = TextEditingController(text: c.numero);
     _titular = TextEditingController(text: c.titular);
@@ -229,8 +231,12 @@ class _EstadoPantallaCuenta extends State<PantallaCuenta> {
             const SizedBox(height: 8),
             SegmentedButton<String>(
               segments: const <ButtonSegment<String>>[
-                ButtonSegment<String>(value: 'Ahorro', label: Text('Ahorro')),
-                ButtonSegment<String>(value: 'Corriente', label: Text('Corriente')),
+                ButtonSegment<String>(
+                    value: 'Ahorro', // idiomas: no
+                    label: Text('Ahorro')),
+                ButtonSegment<String>(
+                    value: 'Corriente', // idiomas: no
+                    label: Text('Corriente')),
               ],
               selected: <String>{_tipo},
               showSelectedIcon: false,

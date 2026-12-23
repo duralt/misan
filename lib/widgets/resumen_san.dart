@@ -48,7 +48,7 @@ class ResumenSanNumeros extends StatelessWidget {
         : <String>[
             for (final Cobro x in san.cobros[prox]) x.miembro.corto,
           ].join(' y ');
-    final String rol = puedeOrganizar(san) ? 'administras' : 'participas';
+    final String rol = puedeOrganizar(san) ? tr('administras') : tr('participas');
     // F14: un san clásico (un turno cada quien) dice «la cuota», no «el número».
     final String precio = modoReal && esSanClasico(san) ? '${san.dinero(san.valorNumero)} la cuota' : '${san.dinero(san.valorNumero)} el número';
     final String linea = f == null
@@ -57,7 +57,7 @@ class ResumenSanNumeros extends StatelessWidget {
             ? '$precio · próxima fecha ${fechaCorta(f)}'
             : '$precio · próxima fecha ${fechaCorta(f)} · ${quienesN == 1 ? 'cobra' : 'cobran'} $quienes');
     // F52/F53: «Lo administras» o «Participas» (sin «Por números»), y el estado solo si pide algo (no «en marcha»).
-    final bool conEstado = estadoTexto != null && estadoTexto!.isNotEmpty && estadoTexto != 'en marcha';
+    final bool conEstado = estadoTexto != null && estadoTexto!.isNotEmpty && estadoTexto != tr('en marcha');
     final String lineaRol = modoReal
         ? <String>[puedeOrganizar(san) ? 'Lo administras' : 'Participas', if (conEstado) estadoTexto!].join(' · ')
         : <String>[

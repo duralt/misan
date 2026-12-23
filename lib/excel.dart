@@ -10,7 +10,7 @@ import 'xlsx/leer_xlsx.dart';
 const String _bom = '﻿';
 
 const List<String> _meses = <String>[
-  'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', // idiomas: clave
 ];
 
 /// Sin tildes ni mayúsculas.
@@ -59,7 +59,9 @@ DateTime? leerFecha(String texto) {
   } else if (c != null) {
     dia = int.parse(c.group(1)!);
     final String mes3 = c.group(2)!.substring(0, 3);
-    final int i = _meses.indexOf(mes3 == 'set' ? 'sep' : mes3);
+    int i = _meses.indexOf(mes3 == 'set' ? 'sep' : mes3);
+    // En otro idioma, también los meses como los escribe la app («17 Dec 2026»).
+    if (i < 0) i = _meses.indexWhere((String m) => _plano(tr(m)).replaceAll('.', '') == c.group(2));
     if (i < 0) return null;
     mes = i + 1;
     anio = _anio(c.group(3)!);
@@ -225,7 +227,7 @@ String fechaDMA(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 /// «27 ene 2027».
-String fechaConAnio(DateTime d) => '${d.day} ${_meses[d.month - 1]} ${d.year}';
+String fechaConAnio(DateTime d) => '${d.day} ${tr(_meses[d.month - 1])} ${d.year}';
 
 /// Una fila de la tabla tal como se leyó: sin juzgarla todavía.
 /// Lo que se leyó de una celda de cantidad de números.
@@ -418,10 +420,26 @@ String _separadorDe(String linea) {
   return sep;
 }
 
+// idiomas: claves
+const List<String> _titulosDeLaPlantilla = <String>[
+  'Nombre', 'Números', 'Teléfono', 'Fecha de cobro', 'Fecha de cobro (opcional)',
+];
+// idiomas: dentro
+
+/// El título de una columna, sin tildes ni mayúsculas. Los de la plantilla en otro idioma se leen como en español:
+/// quien bajó la plantilla en inglés la puede volver a subir.
+String _titulo(String celda) {
+  final String p = _plano(celda);
+  for (final String t in _titulosDeLaPlantilla) {
+    if (p.isNotEmpty && p == _plano(tr(t))) return _plano(t);
+  }
+  return p;
+}
+
 /// 0.35.4: si una fila tiene pinta de títulos: al menos dos celdas con texto, una de nombre (los mismos títulos
 /// de nombre que reconoce [leerTabla]) y ningún dígito.
 bool _esFilaDeTitulos(List<String> celdas) {
-  final List<String> p = <String>[for (final String c in celdas) _plano(c)];
+  final List<String> p = <String>[for (final String c in celdas) _titulo(c)];
   if (p.where((String c) => c.isNotEmpty).length < 2) return false;
   if (p.any((String c) => RegExp(r'\d').hasMatch(c))) return false;
   return p.any((String c) =>
@@ -449,6 +467,7 @@ int _filaDeTitulos(List<List<String>> filas) {
 }
 
 /// Los rótulos de la fila de sumas (sin tildes, en minúsculas y sin «:» al final).
+// idiomas: fuera
 const Set<String> _rotulosDeSumas = <String>{
   'total',
   'totales',
@@ -458,6 +477,7 @@ const Set<String> _rotulosDeSumas = <String>{
   'suma',
   'sumas',
 };
+// idiomas: dentro
 
 TablaLeida _leerTabla(String texto) {
   final List<String> todas = texto
@@ -483,7 +503,7 @@ TablaLeida _leerTabla(String texto) {
   // Columnas por título.
   final Map<String, int> col = <String, int>{};
   void poner(String campo, int i) => col.putIfAbsent(campo, () => i);
-  final List<String> primera = <String>[for (final String c in filas.first) _plano(c)];
+  final List<String> primera = <String>[for (final String c in filas.first) _titulo(c)];
   bool totalEsCobro = false;
   for (int i = 0; i < primera.length; i++) {
     final String c = primera[i];
@@ -792,19 +812,19 @@ Uint8List exportarXlsx(San san) => escribirXlsx(filasDeSan(san), hoja: 'San');
 /// Las filas del modelo descargable: títulos y tres ejemplos con nombres inventados.
 List<List<String>> filasDelModelo() => <List<String>>[
       <String>['Nombre', 'Teléfono', 'Números', 'Fecha de cobro'],
-      <String>['Ana Pérez', '809-555-0101', '5', '17 dic 2026'],
-      <String>['Luis Gómez', '809-555-0102', '3', '17 dic 2026'],
-      <String>['Marta Díaz', '809-555-0103', '2', '24 dic 2026'],
+      <String>['Ana Pérez', '809-555-0101', '5', fechaConAnio(DateTime(2026, 12, 17))], // idiomas: no
+      <String>['Luis Gómez', '809-555-0102', '3', fechaConAnio(DateTime(2026, 12, 17))], // idiomas: no
+      <String>['Marta Díaz', '809-555-0103', '2', fechaConAnio(DateTime(2026, 12, 24))], // idiomas: no
     ];
 
 /// La plantilla de «Desde Excel» en el modo conectado: los títulos que la app lee y dos filas de
 /// ejemplo con nombres y celulares inventados. La fecha de cobro es opcional: vacía, se asigna sola.
-const String nombreDePlantilla = 'MiSan - plantilla.xlsx';
+const String nombreDePlantilla = 'MiSan - plantilla.xlsx'; // idiomas: no
 
 List<List<String>> filasDeLaPlantilla() => <List<String>>[
       <String>['Nombre', 'Números', 'Teléfono', 'Fecha de cobro (opcional)'],
-      <String>['Ana Pérez', '2', '809-555-0101', '17 dic 2026'],
-      <String>['Luis Gómez', '1', '809-555-0102', ''],
+      <String>['Ana Pérez', '2', '809-555-0101', fechaConAnio(DateTime(2026, 12, 17))], // idiomas: no
+      <String>['Luis Gómez', '1', '809-555-0102', ''], // idiomas: no
     ];
 
 Uint8List plantillaXlsx() => escribirXlsx(filasDeLaPlantilla(), hoja: 'San');
@@ -851,7 +871,7 @@ String tablaDeXlsx(Uint8List bytes) {
   final Set<int> columnasDeFecha = <int>{};
   if (filas.isNotEmpty) {
     for (int c = 0; c < filas[titulos].length; c++) {
-      final String h = _plano(filas[titulos][c]);
+      final String h = _titulo(filas[titulos][c]);
       if ((h.contains('fecha') || h.contains('entrega')) && !h.contains('monto') && !h.contains('total')) {
         columnasDeFecha.add(c);
       }
@@ -925,7 +945,7 @@ int _seqImportacion = 0;
 /// El san que sale de las filas ya revisadas. Con fechas, esas fechas y quién cobra en cada una
 /// (sin sorteo); quien no trae fecha queda sin fecha. Todo se revisa en /armar.
 San sanDeImportacion(List<FilaImportada> filas, int valor,
-    {String nombre = 'San de Excel', String? id}) {
+    {String? nombre, String? id}) {
   final List<Miembro> gente = <Miembro>[
     for (final FilaImportada f in filas) miembroImportado(f.nombre, f.telefonoOk),
   ];
@@ -988,7 +1008,7 @@ San sanDeImportacion(List<FilaImportada> filas, int valor,
   final int nFechas = porFecha <= 0 ? 0 : total ~/ porFecha;
   return San(
     id: id ?? 'excel-${++_seqImportacion}',
-    nombre: nombre,
+    nombre: nombre ?? 'San de Excel',
     rol: Rol.administras,
     cuota: valor,
     frecuencia: fechasAMedida(filas) != null ? frecuenciaAMedida : calendario.frecuencia.name,

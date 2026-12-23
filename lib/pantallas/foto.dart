@@ -21,6 +21,7 @@ import 'importar.dart' show HojaCorregirFila;
 @visibleForTesting
 List<FilaImportada>? filasDeFotoDePrueba;
 
+// idiomas: fuera
 const List<FilaImportada> filasDeFotoEjemplo = <FilaImportada>[
   FilaImportada(nombre: 'Daniela Rosario', telefono: '+18095550111', numeros: 4, fechaTexto: '17/12/2026'),
   FilaImportada(nombre: 'Rafael Núñez', telefono: '+18295550112', numeros: 3, fechaTexto: '17/12/2026'),
@@ -29,6 +30,7 @@ const List<FilaImportada> filasDeFotoEjemplo = <FilaImportada>[
   FilaImportada(nombre: 'Karina Batista', telefono: '+18295550115', numeros: 3, fechaTexto: 'cuando pueda'),
   FilaImportada(nombre: 'Esteban Cruz', telefono: '849-555-01l6', numeros: 3),
 ];
+// idiomas: dentro
 
 /// «Leer una lista en foto»: solo demostración. La lectura de fotos de verdad se hará en el
 /// servidor; aquí se enseña cómo se verá, con una lista de ejemplo.

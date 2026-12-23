@@ -127,7 +127,7 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
       _invitados.addAll(<_Invitado>[
         _Invitado(nombre: Gente.pedro.corto, tieneMiSan: true)..respuesta = 2,
         _Invitado(nombre: Gente.wanda.corto, tieneMiSan: true),
-        _Invitado(nombre: 'Darío S.', tieneMiSan: false),
+        _Invitado(nombre: 'Darío S.', tieneMiSan: false), // idiomas: no
       ]);
     }
   }

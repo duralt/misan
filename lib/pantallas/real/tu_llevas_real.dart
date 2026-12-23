@@ -24,7 +24,7 @@ bool puedeCambiarMisNumeros(San san) =>
 
 /// «semana», «quincena», «mes» (o «fecha», con fechas a la medida).
 String periodoDeCobro(String? frecuencia, {bool aMedida = false}) =>
-    aMedida ? 'fecha' : (frecuencia == 'semanal' ? 'semana' : (frecuencia == 'quincenal' ? 'quincena' : 'mes'));
+    aMedida ? tr('fecha') : (frecuencia == 'semanal' ? tr('semana') : (frecuencia == 'quincenal' ? tr('quincena') : tr('mes')));
 
 String _periodo(San san) => periodoDeCobro(san.frecuencia, aMedida: san.aMedida);
 
@@ -250,8 +250,8 @@ class _EstadoHojaMisNumeros extends State<_HojaMisNumeros> {
     final int mas = siguienteCantidad(_unidades, escala);
     final String libres = _libres == 0
         ? 'no quedan libres'
-        : '${_libres <= escala ? 'queda' : 'quedan'} ${cantidadSola(_libres, escala)} '
-            '${_libres <= escala ? 'libre' : 'libres'}';
+        : '${_libres <= escala ? tr('queda') : tr('quedan')} ${cantidadSola(_libres, escala)} '
+            '${_libres <= escala ? tr('libre') : tr('libres')}';
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.viewPaddingOf(context).bottom),

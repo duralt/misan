@@ -290,8 +290,8 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
   String? get _razon {
     if (!modoReal || !_seSortea) return _a.razonPendiente;
     final List<String> r = <String>[
-      for (final String x in _a.razones)
-        if (!x.contains('sin fecha') && !(x.startsWith('La fecha ') && !x.contains('quítale'))) x,
+      for (final (TipoRazon tipo, String x) in _a.razonesConTipo)
+        if (tipo != TipoRazon.sinFecha && tipo != TipoRazon.fechaIncompleta) x,
     ];
     return r.isEmpty ? null : '${r.first}.';
   }
@@ -300,17 +300,18 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
   /// se puede guardar lo que hay: el servidor admite menos personas que el cupo.
   bool get _soloFaltaGente {
     if (!modoReal || _a.sinDueno <= 0) return false;
-    final List<String> r = <String>[
-      for (final String x in _a.razones)
-        if (!_seSortea || !(x.contains('sin fecha') || (x.startsWith('La fecha ') && !x.contains('quítale')))) x,
+    final List<TipoRazon> r = <TipoRazon>[
+      for (final (TipoRazon tipo, String _) in _a.razonesConTipo)
+        if (!_seSortea || (tipo != TipoRazon.sinFecha && tipo != TipoRazon.fechaIncompleta)) tipo,
     ];
-    return r.length == 1 && r.first.contains('por repartir');
+    return r.length == 1 && r.first == TipoRazon.porRepartir;
   }
 
   /// «Falta 1 número por repartir. Puedes agregar a esa persona después.»
   String get _lineaSoloGente {
     final String r = _razon ?? '';
-    final bool una = r.startsWith('Falta ');
+    // La misma cuenta que «Falta 1 número por repartir» en [Armado.razonesConTipo].
+    final bool una = _a.sinDueno == _a.escala || (_a.escala == 2 && _a.sinDueno == 1);
     return '$r Puedes agregar a ${una ? 'esa persona' : 'esas personas'} después.';
   }
 
@@ -354,7 +355,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         if (fila == null) continue;
         final ({String estado, String nombre})? d = datos[fila];
         if (d == null || d.estado == 'rechazo') {
-          est[p.id] = 'ya no';
+          est[p.id] = 'ya no'; // idiomas: no
         } else if (d.estado == 'activo') {
           est[p.id] = 'activo';
           if (d.nombre.trim().isNotEmpty && d.nombre != p.nombre) {
@@ -683,6 +684,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     );
   }
 
+  // idiomas: fuera
   static const List<(String, String)> _gentePedida = <(String, String)>[
     ('Nicolás Ferreira', '+18095550231'),
     ('Yahaira Montás', '+18295550232'),
@@ -691,6 +693,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
     ('Hugo Mercedes', '+18295550235'),
     ('Ámbar Valdez', '+18495550236'),
   ];
+  // idiomas: dentro
 
   /// Demostración: llega el siguiente pedido de una lista fija de personas inventadas.
   void _llegaUnPedido() {
@@ -770,7 +773,7 @@ class _EstadoPantallaArmar extends State<PantallaArmar> with WidgetsBindingObser
         PersonaArmada('p2', Gente.ana),
         PersonaArmada('p3', Gente.pedro),
         PersonaArmada('p4', Gente.massiel),
-        PersonaArmada('p5', miembroImportado('Raul Jimenez', '+18095550177')),
+        PersonaArmada('p5', miembroImportado('Raul Jimenez', '+18095550177')), // idiomas: no
       ],
       puestos: <Puesto>[
         Puesto('p1', 3, 0, true),
@@ -1952,8 +1955,8 @@ class _Pasos extends StatelessWidget {
     required this.minimo,
     required this.maximo,
     required this.alCambiar,
-    this.quitar = 'Quitar un número',
-    this.agregar = 'Agregar un número',
+    this.quitar,
+    this.agregar,
     this.escala = 1,
   });
 
@@ -1963,8 +1966,8 @@ class _Pasos extends StatelessWidget {
   final int minimo;
   final int maximo;
   final ValueChanged<int> alCambiar;
-  final String quitar;
-  final String agregar;
+  final String? quitar;
+  final String? agregar;
 
   @override
   Widget build(BuildContext context) {
@@ -1973,7 +1976,7 @@ class _Pasos extends StatelessWidget {
       children: <Widget>[
         IconButton(
           icon: const Icon(Icons.remove_rounded),
-          tooltip: quitar,
+          tooltip: quitar ?? 'Quitar un número',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: anteriorCantidad(valor, escala) >= minimo && valor > minimo
               ? () => alCambiar(anteriorCantidad(valor, escala))
@@ -1989,7 +1992,7 @@ class _Pasos extends StatelessWidget {
         ),
         IconButton(
           icon: const Icon(Icons.add_rounded),
-          tooltip: agregar,
+          tooltip: agregar ?? 'Agregar un número',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: siguienteCantidad(valor, escala) <= maximo
               ? () => alCambiar(siguienteCantidad(valor, escala))
@@ -3053,7 +3056,7 @@ class _EstadoHojaParaQueCuadre extends State<_HojaParaQueCuadre> {
                           ),
                         ),
                         Text(
-                            'Caben ${_juntar(<String>[for (final int c in caben) cantidadSola(c, a.escala)], 'o')}.',
+                            'Caben ${_juntar(<String>[for (final int c in caben) cantidadSola(c, a.escala)], tr('o'))}.',
                             style: suave),
                       ],
                       if (libres != null) ...<Widget>[

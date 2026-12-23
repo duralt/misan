@@ -66,9 +66,10 @@ class _PuestosVista extends StatelessWidget {
 
 /// La administradora anota el número que le salió a cada miembro.
 class PantallaOrden extends StatefulWidget {
-  const PantallaOrden({super.key, this.titulo = 'Pon el orden', this.nombres});
+  const PantallaOrden({super.key, this.titulo, this.nombres});
 
-  final String titulo;
+  /// Si es nulo, «Pon el orden».
+  final String? titulo;
 
   /// Si es nulo, usa los nombres del San de la oficina.
   final List<String>? nombres;
@@ -184,7 +185,7 @@ class _EstadoPantallaOrden extends State<PantallaOrden> {
     final ThemeData t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.titulo),
+        title: Text(widget.titulo ?? 'Pon el orden'),
         leading: BotonVolver('/inicio'),
       ),
       body: ListView(

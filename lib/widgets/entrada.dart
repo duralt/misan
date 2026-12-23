@@ -26,7 +26,7 @@ class OpcionesEntrada extends StatelessWidget {
       children: <Widget>[
         OutlinedButton(
           style: estilo,
-          onPressed: () => _proveedor(context, 'Google'),
+          onPressed: () => _proveedor(context, 'Google'), // idiomas: no
           child: const Text('Seguir con Google'),
         ),
         const SizedBox(height: 12),
@@ -38,7 +38,7 @@ class OpcionesEntrada extends StatelessWidget {
         const SizedBox(height: 12),
         OutlinedButton(
           style: estilo,
-          onPressed: () => alElegir('Correo'),
+          onPressed: () => alElegir('Correo'), // idiomas: no
           child: const Text('Seguir con mi correo'),
         ),
       ],
@@ -55,7 +55,7 @@ void entrarConProveedor(String via) {
   final DatosRegistro r = estado.registro;
   r.via = via;
   r.correoEntrada = correoDeMuestra(via);
-  r.nombre = 'Yokasta Rodríguez';
+  r.nombre = 'Yokasta Rodríguez'; // idiomas: no
 }
 
 /// «Demostración»: lo que se vería al abrir la ventana de Google o de Apple.

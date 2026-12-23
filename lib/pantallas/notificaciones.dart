@@ -13,7 +13,7 @@ class PantallaNotificaciones extends StatelessWidget {
 
   static IconoMiSan _icono(Aviso a) {
     // «{X} recibió RD$…» lleva el mismo ícono que en Actividad: el de la cuenta de cobro.
-    if (a.texto.contains(' recibió ')) return IconoMiSan.cuenta;
+    if (a.alguienRecibio) return IconoMiSan.cuenta;
     switch (a.tipo) {
       case TipoAviso.captura:
         return IconoMiSan.comprobante;
@@ -82,7 +82,7 @@ class PantallaNotificaciones extends StatelessWidget {
                 tipo: TipoAviso.recordatorio,
                 grupo: GrupoAviso.hoy,
                 texto: sinTerminar.avisos[i].$1,
-                hora: 'hoy',
+                hora: tr('hoy'),
                 cuando: DateTime(sinTerminar.avisos[i].$2.year, sinTerminar.avisos[i].$2.month,
                     sinTerminar.avisos[i].$2.day, 23, 30),
                 ruta: '/sanes',

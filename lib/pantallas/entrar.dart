@@ -15,7 +15,7 @@ class PantallaEntrar extends StatelessWidget {
 
   void _elegir(BuildContext context, String via) {
     if (via == 'Correo') {
-      estado.registro.via = 'Correo';
+      estado.registro.via = 'Correo'; // idiomas: no
       Navigator.of(context).pushNamed('/entrar/correo');
       return;
     }

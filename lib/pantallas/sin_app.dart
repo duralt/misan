@@ -34,9 +34,9 @@ DateTime? _fechaDeCobro(San san, Miembro m) {
 }
 
 String _cada(San san) => switch (san.calendario?.frecuencia) {
-      Frecuencia.semanal => 'semana',
-      Frecuencia.quincenal => 'quincena',
-      _ => 'mes',
+      Frecuencia.semanal => tr('semana'),
+      Frecuencia.quincenal => tr('quincena'),
+      _ => tr('mes'),
     };
 
 /// Lo que [m] pone por fecha: en la maqueta, la cuenta de la muestra; conectado, lo del servidor.

@@ -51,10 +51,25 @@ enum PagoVia { directo, organizadora }
 enum EstadoCambio { pendiente, aprobado, rechazado }
 
 /// 0.34.1: el día de la semana va COMPLETO («mar» se leía «marzo»). Índice: `weekday % 7` (0 = domingo).
+// idiomas: claves
 const List<String> _diasSemana = <String>['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const List<String> _mesesCortos = <String>[
   'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
 ];
+// idiomas: dentro
+
+/// Los meses cortos que se han escrito, en cualquier idioma, con su número: [fechaDe] los vuelve a leer aunque
+/// después se haya cambiado de idioma.
+final Map<String, int> _mesesEscritos = <String, int>{
+  for (int i = 0; i < _mesesCortos.length; i++) _mesesCortos[i]: i + 1,
+};
+
+/// El mes corto (1 a 12) en el idioma en uso: «dic».
+String mesCorto(int mes) {
+  final String t = tr(_mesesCortos[mes - 1]);
+  _mesesEscritos[t] = mes;
+  return t;
+}
 
 /// Hoy en la maqueta: jueves 3 de diciembre de 2026.
 final DateTime hoyMaqueta = DateTime(2026, 12, 3);
@@ -98,7 +113,7 @@ Miembro get yo => modoReal ? (yoDelServidor ?? _nadie) : Gente.yokasta;
 
 /// DateTime(2026, 12, 5) -> «sábado 5 dic» (el día completo, en minúsculas; el mes sigue abreviado).
 String fechaCorta(DateTime d) =>
-    '${_diasSemana[d.weekday % 7]} ${d.day} ${_mesesCortos[d.month - 1]}';
+    '${tr(_diasSemana[d.weekday % 7])} ${d.day} ${mesCorto(d.month)}';
 
 /// Lo mismo con la inicial en mayúscula, para el principio de una línea o de un título: «Sábado 5 dic».
 String fechaCortaInicial(DateTime d) {
@@ -107,13 +122,13 @@ String fechaCortaInicial(DateTime d) {
 }
 
 /// DateTime(2026, 12, 5) -> «5 dic» (sin el día de la semana).
-String fechaSinDia(DateTime d) => '${d.day} ${_mesesCortos[d.month - 1]}';
+String fechaSinDia(DateTime d) => '${d.day} ${mesCorto(d.month)}';
 
 /// «5 dic» -> DateTime. De julio a diciembre es 2026; de enero a junio, 2027.
 DateTime fechaDe(String corta) {
   final List<String> partes = corta.trim().split(' ');
   final int dia = int.parse(partes[0]);
-  final int mes = _mesesCortos.indexOf(partes[1]) + 1;
+  final int mes = _mesesEscritos[partes[1]] ?? 0;
   return DateTime(mes >= 7 ? 2026 : 2027, mes, dia);
 }
 
@@ -122,29 +137,40 @@ String fechaConDia(String corta) => fechaCorta(fechaDe(corta));
 
 enum Frecuencia { quincenal, semanal, mensual }
 
+// idiomas: claves
 const List<String> _diasLargos = <String>[
   'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo',
 ];
+const List<String> _losDias = <String>[
+  'los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos',
+];
+// idiomas: dentro
 
-/// Lunes a viernes ya terminan en «s» en plural.
-bool _terminaEnS(int dia) => dia >= 1 && dia <= 5;
+/// Cada semana ese día (1 = lunes ... 7 = domingo): «los sábados».
+String losDiasDeSemana(int dia) => tr(_losDias[(dia - 1) % 7]);
 
 /// Nombre del día de la semana (1 = lunes ... 7 = domingo): «sábado».
-String nombreDiaSemana(int dia) => _diasLargos[(dia - 1) % 7];
+String nombreDiaSemana(int dia) => tr(_diasLargos[(dia - 1) % 7]);
 
+// idiomas: claves
 const List<String> _mesesLargos = <String>[
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
   'octubre', 'noviembre', 'diciembre',
 ];
+// idiomas: dentro
+
+/// El mes completo (1 a 12) en el idioma en uso: «diciembre».
+String mesLargo(int mes) => tr(_mesesLargos[mes - 1]);
 
 /// DateTime(2026, 12, 3) -> «Jueves 3 de diciembre» (con la inicial en mayúscula).
 String fechaLarga(DateTime d) {
   final String dia = nombreDiaSemana(d.weekday);
-  return '${dia[0].toUpperCase()}${dia.substring(1)} ${d.day} de ${_mesesLargos[d.month - 1]}';
+  final String conInicial = '${dia[0].toUpperCase()}${dia.substring(1)}';
+  return tr('{dia} {numero} de {mes}', {'dia': conInicial, 'numero': d.day, 'mes': mesLargo(d.month)});
 }
 
 /// «12 de enero» (0.42.0).
-String diaDelMesLargo(DateTime d) => '${d.day} de ${_mesesLargos[d.month - 1]}';
+String diaDelMesLargo(DateTime d) => tr('{dia} de {mes}', {'dia': d.day, 'mes': mesLargo(d.month)});
 
 // ---------- 0.34.0: fechas a la medida ----------
 
@@ -158,7 +184,7 @@ String textoEnFechasAMedida(int n) => 'En $n fechas a la medida';
 String textoFechasAMedida(int n) => '$n fechas a la medida';
 
 /// «17 de diciembre».
-String diaDeMes(DateTime d) => '${d.day} de ${_mesesLargos[d.month - 1]}';
+String diaDeMes(DateTime d) => tr('{dia} de {mes}', {'dia': d.day, 'mes': mesLargo(d.month)});
 
 /// «en cada una de las 10 fechas (la primera, el 17 de diciembre)»: lo que va tras «pagas RD$5,000».
 String cadaFechaAMedida(List<DateTime> fechas) => fechas.isEmpty
@@ -198,7 +224,7 @@ class Calendario {
         final List<int> d = List<int>.of(dias)..sort();
         return d.join(' y ');
       case Frecuencia.semanal:
-        return 'los ${nombreDiaSemana(dias.first)}${_terminaEnS(dias.first) ? '' : 's'}';
+        return losDiasDeSemana(dias.first);
       case Frecuencia.mensual:
         return 'el día ${dias.first}';
     }
@@ -207,8 +233,8 @@ class Calendario {
   /// «quincenal (12 y 27)».
   String get frecuenciaTexto {
     final String f = frecuencia == Frecuencia.quincenal
-        ? 'quincenal'
-        : (frecuencia == Frecuencia.semanal ? 'semanal' : 'mensual');
+        ? tr('quincenal')
+        : (frecuencia == Frecuencia.semanal ? tr('semanal') : tr('mensual'));
     return '$f ($descripcion)';
   }
 }
@@ -244,8 +270,8 @@ String frasePagoDelCalendario(Calendario c, DateTime desde) {
 String frecuenciaTextoDeFechas(Calendario c, List<DateTime> fechas) {
   if (fechas.isEmpty) return c.frecuenciaTexto;
   final String solo = c.frecuencia == Frecuencia.quincenal
-      ? 'quincenal'
-      : (c.frecuencia == Frecuencia.semanal ? 'semanal' : 'mensual');
+      ? tr('quincenal')
+      : (c.frecuencia == Frecuencia.semanal ? tr('semanal') : tr('mensual'));
   bool coincide(DateTime f) {
     final int ultimo = DateTime(f.year, f.month + 1, 0).day;
     bool esDia(int d) => f.day == d || (d > ultimo && f.day == ultimo);
@@ -262,7 +288,7 @@ String frecuenciaTextoDeFechas(Calendario c, List<DateTime> fechas) {
   if (c.frecuencia == Frecuencia.semanal) {
     final int d = fechas.first.weekday;
     if (fechas.every((DateTime f) => f.weekday == d)) {
-      return 'semanal (los ${nombreDiaSemana(d)}${_terminaEnS(d) ? '' : 's'})';
+      return '$solo (${losDiasDeSemana(d)})';
     }
     return solo;
   }
@@ -294,7 +320,7 @@ String? etiquetaExtra(Calendario c, DateTime d) {
   if (c.frecuencia == Frecuencia.semanal) {
     for (final PagoExtra e in c.extras) {
       if (e.mes == d.month && d.day == _diaReal(d.year, e.mes, e.dia)) {
-        return e.nombre.isEmpty ? 'extra' : 'extra · ${e.nombre}';
+        return e.nombre.isEmpty ? tr('extra') : 'extra · ${e.nombre}';
       }
     }
     return null;
@@ -305,7 +331,7 @@ String? etiquetaExtra(Calendario c, DateTime d) {
   }
   for (final PagoExtra e in c.extras) {
     if (e.mes == d.month && d.day == _diaReal(d.year, e.mes, e.dia)) {
-      return e.nombre.isEmpty ? 'extra' : 'extra · ${e.nombre}';
+      return e.nombre.isEmpty ? tr('extra') : 'extra · ${e.nombre}';
     }
   }
   return null;
@@ -636,7 +662,7 @@ class SanNuevo {
           ? items.first
           : '${items.sublist(0, items.length - 1).join(', ')} y ${items.last}';
       lineas.add(
-          'En ${_mesesLargos[m - 1]} hay ${deMes.length} ${deMes.length == 1 ? 'pago extra' : 'pagos extra'}: $lista');
+          'En ${mesLargo(m)} hay ${deMes.length} ${deMes.length == 1 ? 'pago extra' : 'pagos extra'}: $lista');
     }
     return lineas;
   }
@@ -672,6 +698,7 @@ class SanNuevo {
       aMedida ? '${dinero(cuota)} · ${textoFechasAMedida(fechasAMedida!.length)}' : '${dinero(cuota)} ${calendario.frecuenciaTexto}';
 }
 
+// idiomas: fuera
 /// San de muestra al que te invitan (organiza Ana Lucía F.; 5 ya dentro).
 final SanNuevo sanPrimas = SanNuevo(
   nombre: 'San de las primas',
@@ -756,6 +783,10 @@ final SanNuevo sanCooperativa = SanNuevo(
   apartados: 5,
 );
 
+// idiomas: dentro
+/// La primera letra en minúscula, para seguir una frase: «De antes de MiSan» -> «de antes de MiSan».
+String enMinuscula(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
+
 /// Agrega el punto final solo si el texto no termina ya en «.» (por ejemplo, «Yokasta R.»).
 String conPunto(String s) => s.endsWith('.') ? s : '$s.';
 
@@ -768,12 +799,14 @@ String textoAtraso(DateTime fecha, DateTime hoy) {
   return d <= 0 ? '' : 'Atrasada ${contarDias(d)}';
 }
 
+// idiomas: fuera
 /// Tratamientos y parentescos que no son el nombre: «Doña Tita» no se acorta a «Doña T.».
 const Set<String> _tratamientos = <String>{
   'don', 'dona', 'sr', 'sra', 'srta', 'senor', 'senora', 'dr', 'dra', 'lic', 'ing', 'prof', 'tio', 'tia',
   'abuela', 'abuelo', 'mama', 'papa', 'primo', 'prima', 'compadre', 'comadre', //
 };
 
+// idiomas: dentro
 /// ¿[palabra] es un tratamiento? Sin punto, sin tildes (la ñ cuenta como n) y sin importar mayúsculas.
 bool esTratamiento(String palabra) {
   const String con = 'áéíóúüñÁÉÍÓÚÜÑ';
@@ -1358,7 +1391,7 @@ class San {
 
   String get resumen {
     final String g = gananciaPct == 0 ? 'sin comisión' : 'comisión $gananciaPct %';
-    return '${dinero(cuota)} $frecuencia · $numeros números · $g';
+    return '${dinero(cuota)} ${tr(frecuencia)} · $numeros números · $g';
   }
 
   /// «Próximo: tú recibes el 15 dic» o «Próximo: Carolina M. recibe el sáb 5 dic».
@@ -2122,6 +2155,7 @@ List<Transferencia> entregasDeRifa(San san, List<Boleto> salieron) => <Transfere
 List<Transferencia> pagosDiasAntes(San san, List<Boleto> salieron) =>
     planDePagos(san: san, cobranEsaFecha: cobranDe(salieron), todosVia: PagoVia.directo);
 
+// idiomas: fuera
 /// Once personas inventadas que completan el San de Contabilidad (28 participantes).
 class GenteConta {
   GenteConta._();
@@ -2414,6 +2448,8 @@ final San _contabilidadSinSortear = San(
   primerPago: DateTime(2026, 11, 27),
 );
 
+// idiomas: dentro
+
 // ---------- Cuadrar el cupo (sugerencias) ----------
 
 /// Formas de completar lo que queda del cupo: cada una es una lista de grupos
@@ -2455,7 +2491,7 @@ List<List<(int, int)>> sugerenciasCupo(int quedan, int tope, [int escala = 1]) {
 /// «4 personas de 5» («1 persona de 5») con un grupo; «2 de 5 y 1 de 3» con dos. Con [escala] 2 las
 /// cantidades van en medios: «1 persona de 1½», «1 de 1 y 1 de medio».
 String textoSugerencia(List<(int, int)> grupos, [int escala = 1]) {
-  String cant(int u) => escala == 2 && u == 1 ? 'medio' : cantidadSola(u, escala);
+  String cant(int u) => escala == 2 && u == 1 ? tr('medio') : cantidadSola(u, escala);
   if (grupos.length == 1) {
     final (int personas, int numeros) = grupos.first;
     return '$personas ${personas == 1 ? 'persona' : 'personas'} de ${cant(numeros)}';
@@ -2472,7 +2508,7 @@ String resumenFilas(int asignados, int porFecha, int fechas) {
   final int resto = asignados % porFecha;
   final int vacias = fechas - llenas - (resto > 0 ? 1 : 0);
   return <String>[
-    if (llenas > 0) '$llenas ${llenas == 1 ? 'llena' : 'llenas'}',
+    if (llenas > 0) '$llenas ${llenas == 1 ? tr('llena') : tr('llenas')}',
     if (resto > 0) 'a la ${llenas + 1}.ª le faltan ${porFecha - resto}',
     if (vacias > 0) '$vacias ${vacias == 1 ? 'vacía' : 'vacías'}',
   ].join(' · ');
@@ -2539,11 +2575,14 @@ int anteriorCantidad(int unidades, [int escala = 1]) {
 String cantidadParaLector(int unidades, [int escala = 1]) {
   final (int e, bool medio) = _partesDe(unidades, escala);
   if (!medio) return '$e';
-  if (e == 0) return 'medio';
+  if (e == 0) return tr('medio');
   return e == 1 ? 'uno y medio' : '$e y medio';
 }
 
 // ---------- Armar el san (0.10): números y fechas a mano ----------
+
+/// Cada cosa que puede faltar para terminar de armar un san (ver [Armado.razonesConTipo]).
+enum TipoRazon { cantidad, tope, fechaPasada, porRepartir, sinFecha, fechaIncompleta, porAceptar, telefonos }
 
 /// Una persona del san que se arma: su contacto. Puede tener más de un puesto.
 class PersonaArmada {
@@ -3237,8 +3276,8 @@ class Armado {
   /// avisarle; [marcaPartida] la ponía la 0.32 a quien traía en dos fechas (ya no se usa: se ignora).
   final Map<String, String> marcas;
 
-  static const String marcaCambiado = 'cambiado';
-  static const String marcaPartida = 'partida';
+  static const String marcaCambiado = 'cambiado'; // idiomas: no
+  static const String marcaPartida = 'partida'; // idiomas: no
 
   /// Las fechas (posiciones) que la gente puede elegir por el enlace.
   final Set<int> abiertas;
@@ -3457,7 +3496,7 @@ class Armado {
     ];
     if (con.isEmpty) return null;
     String uno(int f, bool primero) =>
-        '${cantidadSola(faltanEn(f), escala)} ${primero ? '${faltanEn(f) <= escala ? 'puesto' : 'puestos'} ' : ''}el ${fechaCorta(fechas[f])}';
+        '${cantidadSola(faltanEn(f), escala)} ${primero ? '${faltanEn(f) <= escala ? tr('puesto') : tr('puestos')} ' : ''}el ${fechaCorta(fechas[f])}';
     final List<String> partes = <String>[
       for (int k = 0; k < con.length; k++) uno(con[k], k == 0),
     ];
@@ -3656,43 +3695,46 @@ class Armado {
 
   /// Todo lo que falta, en orden de importancia y sin punto final: una fecha pasada, números
   /// por repartir, personas sin fecha, la primera fecha incompleta y teléfonos.
-  List<String> get razones {
-    final List<String> r = <String>[];
+  List<String> get razones => <String>[for (final (TipoRazon _, String t) in razonesConTipo) t];
+
+  /// Lo mismo que [razones], cada una con su tipo: quien necesita una sola clase la busca por el tipo, no por el texto.
+  List<(TipoRazon, String)> get razonesConTipo {
+    final List<(TipoRazon, String)> r = <(TipoRazon, String)>[];
     for (final PersonaArmada m in personasConCantidadMala) {
-      r.add('${m.miembro.corto} lleva ${cantidadTexto(numerosDe(m.id), escala)}. $textoMediosOEnteros');
+      r.add((TipoRazon.cantidad, '${m.miembro.corto} lleva ${cantidadTexto(numerosDe(m.id), escala)}. $textoMediosOEnteros'));
     }
     for (final PersonaArmada m in personasPasadasDelTope) {
-      r.add('${m.miembro.corto} lleva ${cantidadTexto(numerosDe(m.id), escala)} y el máximo por persona es '
-          '${cantidadTexto(tope, escala)}');
+      r.add((TipoRazon.tope, '${m.miembro.corto} lleva ${cantidadTexto(numerosDe(m.id), escala)} y el máximo por persona es '
+          '${cantidadTexto(tope, escala)}'));
     }
     final int? pasada = fechaPasada;
     if (pasada != null) {
       final int sobra = ocupadosEn(pasada) - porFecha;
-      r.add('La fecha ${pasada + 1} tiene ${cantidadSola(ocupadosEn(pasada), escala)} de '
-          '${cantidadSola(porFecha, escala)}: quítale ${cantidadSola(sobra, escala)}');
+      r.add((TipoRazon.fechaPasada, 'La fecha ${pasada + 1} tiene ${cantidadSola(ocupadosEn(pasada), escala)} de '
+          '${cantidadSola(porFecha, escala)}: quítale ${cantidadSola(sobra, escala)}'));
     }
     final int sd = sinDueno;
     if (sd > 0) {
       final bool uno = sd == escala || (escala == 2 && sd == 1);
-      r.add('${uno ? 'Falta' : 'Faltan'} ${cantidadTexto(sd, escala)} por repartir');
+      r.add((TipoRazon.porRepartir, '${uno ? 'Falta' : 'Faltan'} ${cantidadTexto(sd, escala)} por repartir'));
     }
     final int sin = personasSinFecha;
-    if (sin > 0) r.add(sin == 1 ? 'Hay 1 persona sin fecha' : 'Hay $sin personas sin fecha');
+    if (sin > 0) r.add((TipoRazon.sinFecha, sin == 1 ? 'Hay 1 persona sin fecha' : 'Hay $sin personas sin fecha'));
     if (sd == 0 && sin == 0) {
       for (int i = 0; i < fechas.length; i++) {
         if (faltanEn(i) > 0) {
-          r.add('La fecha ${i + 1} tiene ${cantidadSola(ocupadosEn(i), escala)} de '
-              '${cantidadSola(porFecha, escala)}');
+          r.add((TipoRazon.fechaIncompleta, 'La fecha ${i + 1} tiene ${cantidadSola(ocupadosEn(i), escala)} de '
+              '${cantidadSola(porFecha, escala)}'));
           break;
         }
       }
     }
     if (porAceptar.isNotEmpty) {
       final int n = porAceptar.length;
-      r.add(n == 1 ? 'Hay 1 persona por aceptar' : 'Hay $n personas por aceptar');
+      r.add((TipoRazon.porAceptar, n == 1 ? 'Hay 1 persona por aceptar' : 'Hay $n personas por aceptar'));
     }
     final int tel = sinTelefono;
-    if (tel > 0) r.add(tel == 1 ? 'Falta 1 teléfono' : 'Faltan $tel teléfonos');
+    if (tel > 0) r.add((TipoRazon.telefonos, tel == 1 ? 'Falta 1 teléfono' : 'Faltan $tel teléfonos'));
     return r;
   }
 
@@ -4577,6 +4619,7 @@ PagoVia? _viaDe(San base, Miembro m) {
   return null;
 }
 
+// idiomas: fuera
 /// San en formación de muestra: la organizadora (Yokasta) lo está armando. No sale en Inicio,
 /// ni en Sanes, ni en Pagos: solo en /armar, donde [armadoCooperativa] trae sus fechas y su gente.
 final San cooperativa = San(
@@ -4669,6 +4712,7 @@ SanNuevo sanNuevoDeSan(San s, int ocupados, int dentro) => SanNuevo(
       moneda: s.moneda,
     );
 
+// idiomas: fuera
 /// «San del barrio»: igual para todos, RD\$1,000 cada sábado, se rifa en cada entrega al reunir
 /// el dinero. Las tres entregas que ya hubo salen de [rifarEntrega] (ver `EstadoApp.rifasDe`).
 final San _barrioBase = San(
@@ -4706,6 +4750,8 @@ final San _barrioBase = San(
   calendario: const Calendario(Frecuencia.semanal, <int>[6]),
   primerPago: DateTime(2026, 11, 14),
 );
+
+// idiomas: dentro
 
 /// Solo para pruebas: reemplaza la lista de sanes de la persona (p. ej. quien no organiza ninguno).
 /// Solo se lee en modo de depuración: en una app publicada no tiene ningún efecto.
@@ -4912,6 +4958,7 @@ San sanConSalidas(San base) {
 /// Un san de demostración aparte (no sale en Sanes): siete personas a RD$1,000, ya cobró Ramón P. y
 /// debe las cuotas del 15 y del 30 de noviembre. Sirve para ver la deuda en el cuadre y probar
 /// «La cubro yo» sin tocar las cifras de los demás sanes.
+// idiomas: fuera
 const San sanDemoDeuda = San(
   id: 'demo-deuda',
   nombre: 'San de la cuadra',
@@ -4950,6 +4997,8 @@ const San sanDemoDeuda = San(
   ],
 );
 
+// idiomas: dentro
+
 /// Una sola regla para todo lo que es de quien organiza: el rol va por san.
 bool puedeOrganizar(San san) {
   final Map<String, Rol>? deLaPrueba = kDebugMode ? rolesDePrueba : null;
@@ -4987,7 +5036,7 @@ String get resumenSanes => '${sanesTodos.length} sanes · administras ${sanesQue
 
 /// Cómo se nombran los cuatro canales en una frase: «notificación y correo».
 String textoCanales(List<bool> marcados) {
-  const List<String> nombres = <String>['notificación', 'correo', 'WhatsApp', 'SMS'];
+  final List<String> nombres = <String>[tr('notificación'), tr('correo'), 'WhatsApp', 'SMS'];
   final List<String> activos = <String>[
     for (int i = 0; i < nombres.length; i++)
       if (marcados[i]) nombres[i],
@@ -5160,7 +5209,11 @@ class Aviso {
     required this.hora,
     required this.cuando,
     required this.ruta,
+    this.alguienRecibio = false,
   });
+
+  /// «{X} recibió RD$…»: otra persona ya cobró (lleva el ícono de la cuenta).
+  final bool alguienRecibio;
 
   final String id;
   final TipoAviso tipo;
@@ -5873,9 +5926,9 @@ class EstadoApp extends ChangeNotifier {
         }
         final Object? cuando = crudo['cuando'];
         for (final (String grupo, EstadoMovimiento e) in <(String, EstadoMovimiento)>[
-          ('otro', EstadoMovimiento.pideOtro),
-          ('conf', EstadoMovimiento.confirmado),
-          ('no', EstadoMovimiento.noLlego),
+          ('otro', EstadoMovimiento.pideOtro), // idiomas: no
+          ('conf', EstadoMovimiento.confirmado), // idiomas: no
+          ('no', EstadoMovimiento.noLlego), // idiomas: no
         ]) {
           final Object? porSan = crudo[grupo];
           if (porSan is! Map) continue;
@@ -6202,7 +6255,7 @@ class EstadoApp extends ChangeNotifier {
         grupo: GrupoAviso.hoy,
         texto: 'Salió ${x.salieron.map((Boleto b) => b.miembro.corto).join(' y ')} '
             'en la rifa del ${fechaCorta(x.fecha)}',
-        hora: 'ahora',
+        hora: tr('ahora'),
         cuando: DateTime(2026, 12, 3, 23, 59),
         ruta: '/san/barrio',
       ));
@@ -6594,7 +6647,7 @@ class EstadoApp extends ChangeNotifier {
           tipo: tipo,
           grupo: GrupoAviso.hoy,
           texto: texto,
-          hora: 'ahora',
+          hora: tr('ahora'),
           cuando: DateTime(h.year, h.month, h.day, 23, 58),
           ruta: rutaDeSan(san),
         ));
@@ -6610,7 +6663,7 @@ class EstadoApp extends ChangeNotifier {
         return CuotaHistorial(
           fecha: fecha,
           estado: EstadoCuota.confirmado,
-          confirmo: 'tú',
+          confirmo: 'tú', // idiomas: no
           confirmadoEn: _diaConfirmado(san, m),
           conCaptura: true,
           deRevision: true,
@@ -7092,7 +7145,7 @@ class EstadoApp extends ChangeNotifier {
           continue;
         }
         final DivisionDeNumero d = crearDivision(c,
-            nombre: 'Nena Rosario', celular: '+18095550166', mitadesPasa: c.mitades > 2 ? 2 : 1);
+            nombre: 'Nena Rosario', celular: '+18095550166', mitadesPasa: c.mitades > 2 ? 2 : 1); // idiomas: no
         _cambiarDivision(d.id, (DivisionDeNumero x) => x.copia(otraAcepto: true));
         return divisionPorId(d.id);
       }
@@ -7132,7 +7185,7 @@ class EstadoApp extends ChangeNotifier {
     final DivisionDeNumero d = crearDivision(
       const ContextoDivision(
         clave: 'invitacion-rafael',
-        sanNombre: 'San de la cuadra',
+        sanNombre: 'San de la cuadra', // idiomas: no
         mitades: 2,
         cuotaNumero: 1000,
         cobroNumero: 10000,
@@ -8343,7 +8396,7 @@ class EstadoApp extends ChangeNotifier {
         tipo: TipoAviso.confirmado,
         grupo: GrupoAviso.semana,
         texto: 'Massiel U. aceptó entrar a San del equipo (2 de 8)',
-        hora: 'mar 1 dic',
+        hora: 'mar 1 dic', // idiomas: no
           cuando: DateTime(2026, 12, 1, 12, 0),
         ruta: '/invitar',
       ),
@@ -8352,7 +8405,7 @@ class EstadoApp extends ChangeNotifier {
         tipo: TipoAviso.cancelado,
         grupo: GrupoAviso.semana,
         texto: 'Pedro A. no quiso entrar a San del equipo',
-        hora: 'lun 30 nov',
+        hora: 'lun 30 nov', // idiomas: no
           cuando: DateTime(2026, 11, 30, 12, 0),
         ruta: '/invitar',
       ),
@@ -8361,7 +8414,7 @@ class EstadoApp extends ChangeNotifier {
         tipo: TipoAviso.cambio,
         grupo: GrupoAviso.semana,
         texto: 'Franklin T. pidió cambiar su turno con Yudelka B.',
-        hora: 'ayer',
+        hora: tr('ayer'),
           cuando: DateTime(2026, 12, 2, 17, 0),
         ruta: '/cambio',
       ),
@@ -8370,7 +8423,7 @@ class EstadoApp extends ChangeNotifier {
         tipo: TipoAviso.turno,
         grupo: GrupoAviso.antes,
         texto: 'Te toca cobrar el 15 dic: te llegan ${oficina.dinero(18000)} (tu turno de ${oficina.dinero(20000)} menos tu cuota).',
-        hora: 'sáb 28 nov',
+        hora: 'sáb 28 nov', // idiomas: no
           cuando: DateTime(2026, 11, 28, 9, 0),
         ruta: '/san/oficina',
       ),
@@ -8378,8 +8431,9 @@ class EstadoApp extends ChangeNotifier {
         id: 'rafael-recibio',
         tipo: TipoAviso.confirmado,
         grupo: GrupoAviso.antes,
+        alguienRecibio: true,
         texto: 'Rafael R. recibió ${familiar.dinero(4000)} del San familiar',
-        hora: 'sáb 28 nov',
+        hora: 'sáb 28 nov', // idiomas: no
           cuando: DateTime(2026, 11, 28, 15, 0),
         ruta: '/familiar',
       ),
@@ -8428,7 +8482,7 @@ class EstadoApp extends ChangeNotifier {
       final Turno t = turnos[i];
       final bool ultima = i == turnos.length - 1;
       final Miembro recibe = t.miembro;
-      final String quien = recibe == yo ? 'tú' : recibe.corto;
+      final String quien = recibe == yo ? 'tú' : recibe.corto; // idiomas: no
       if (recibe == m) {
         filas.add(CuotaHistorial(fecha: t.fecha, estado: EstadoCuota.propia));
         continue;
@@ -8474,7 +8528,7 @@ class EstadoApp extends ChangeNotifier {
     return CuotaHistorial(
       fecha: fecha,
       estado: EstadoCuota.confirmado,
-      confirmo: recibe == yo ? 'tú' : recibe.corto,
+      confirmo: recibe == yo ? 'tú' : recibe.corto, // idiomas: no
       confirmadoEn: '${fechaSinDia(dia)} 10:05 a. m.',
       conCaptura: true,
     );

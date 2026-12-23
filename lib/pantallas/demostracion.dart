@@ -180,7 +180,7 @@ void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
       if (c == null || !c.puedeDividir || (conElSanAndando && !c.empezo)) continue;
       if (estado.divisionActiva(c.clave) != null) continue;
       d = estado.crearDivision(c,
-          nombre: 'Nena Rosario', celular: '+18095550166', mitadesPasa: c.mitades > 2 ? 2 : 1);
+          nombre: 'Nena Rosario', celular: '+18095550166', mitadesPasa: c.mitades > 2 ? 2 : 1); // idiomas: no
       break;
     }
   }
@@ -189,7 +189,7 @@ void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
   d ??= estado.crearDivision(
     ContextoDivision(
       clave: conElSanAndando ? 'cuadra-andando' : 'cuadra-nuevo',
-      sanNombre: 'San de la cuadra',
+      sanNombre: 'San de la cuadra', // idiomas: no
       mitades: 2,
       cuotaNumero: 1000,
       cobroNumero: 10000,
@@ -197,7 +197,7 @@ void _verInvitacion(BuildContext context, {required bool conElSanAndando}) {
       organiza: Gente.ana,
       enlace: 'misan.do/u/CUADRA2026',
     ),
-    nombre: 'Nena Rosario',
+    nombre: 'Nena Rosario', // idiomas: no
     celular: '+18095550166',
     mitadesPasa: 1,
   );

@@ -11,6 +11,7 @@ class _Apartado {
   final String texto;
 }
 
+// idiomas: fuera (los textos legales se traducen en la etapa 3)
 const List<_Apartado> _terminos = <_Apartado>[
   _Apartado(
     '¿Qué es MiSan?',
@@ -79,6 +80,7 @@ const List<_Apartado> _privacidad = <_Apartado>[
         'aquí antes del lanzamiento.',
   ),
 ];
+// idiomas: dentro
 
 /// Términos de uso y política de privacidad (borrador).
 class PantallaTerminos extends StatelessWidget {

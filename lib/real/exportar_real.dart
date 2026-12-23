@@ -182,7 +182,7 @@ String nombreDeArchivoReal(San san, DateTime dia) {
       .replaceAll(RegExp(r' +'), ' ')
       .trim();
   final String f = '${dia.year.toString().padLeft(4, '0')}-${dia.month.toString().padLeft(2, '0')}-${dia.day.toString().padLeft(2, '0')}';
-  return 'MiSan - ${limpio.isEmpty ? 'san' : limpio} - $f.xlsx';
+  return 'MiSan - ${limpio.isEmpty ? 'san' : limpio} - $f.xlsx'; // idiomas: no
 }
 
 Uint8List exportarSanRealXlsx(San san) => escribirXlsx(filasDeSanReal(san), hoja: 'San');

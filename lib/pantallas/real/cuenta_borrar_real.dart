@@ -144,7 +144,7 @@ class _EstadoReportarReal extends State<PantallaReportarReal> {
       final FalloApp? fallo = widget.fallo;
       final String texto = _c.text.trim();
       await reportarProblemaReal(
-        fallo != null && texto.isEmpty ? 'Fallo de la app (la persona no escribió más).' : texto,
+        fallo != null && texto.isEmpty ? 'Fallo de la app (la persona no escribió más).' : texto, // idiomas: no
         widget.pantalla,
         versionCompilada,
         detalle: fallo?.detalle(versionCompilada),

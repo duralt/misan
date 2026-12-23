@@ -2,10 +2,10 @@
 library;
 
 enum Moneda {
-  dop('RD\$', 'DOP', 'pesos'),
-  usd('US\$', 'USD', 'dólares');
+  dop('RD\$', 'DOP', 'pesos'), // idiomas: clave
+  usd('US\$', 'USD', 'dólares'); // idiomas: clave
 
-  const Moneda(this.simbolo, this.codigo, this.palabra);
+  const Moneda(this.simbolo, this.codigo, this._palabra);
 
   /// «RD$» o «US$».
   final String simbolo;
@@ -14,7 +14,8 @@ enum Moneda {
   final String codigo;
 
   /// «pesos» o «dólares».
-  final String palabra;
+  final String _palabra;
+  String get palabra => tr(_palabra);
 
   /// Lo que no sea «USD» (también nulo: lo guardado antes de las monedas) es pesos.
   static Moneda deCodigo(String? c) => c == 'USD' ? Moneda.usd : Moneda.dop;

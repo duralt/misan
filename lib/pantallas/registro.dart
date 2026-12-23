@@ -34,7 +34,7 @@ class _EstadoRegistroEntrada extends State<PantallaRegistroEntrada> {
 
   void _elegir(String via) {
     if (via == 'Correo') {
-      estado.registro.via = 'Correo';
+      estado.registro.via = 'Correo'; // idiomas: no
       Navigator.of(context).pushNamed('/registro/correo');
       return;
     }
@@ -95,7 +95,7 @@ class _EstadoRegistroCorreo extends State<PantallaRegistroCorreo> {
     if (_enviado) return;
     _enviado = true;
     final DatosRegistro r = estado.registro;
-    r.via = 'Correo';
+    r.via = 'Correo'; // idiomas: no
     r.correoEntrada = _correo.text.trim();
     Navigator.of(context)
         .pushNamed(widget.entrar ? '/entrar/codigo' : '/registro/correo-codigo')

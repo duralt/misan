@@ -331,14 +331,15 @@ const Color papelA4 = Color(0xFFFFFFFF);
 class PaletaMiSan {
   const PaletaMiSan({
     required this.id,
-    required this.nombre,
+    required String nombre,
     required this.claro,
     required this.oscuro,
     required this.soloOscuro,
-  });
+  }) : _nombre = nombre;
 
   final String id;
-  final String nombre;
+  final String _nombre;
+  String get nombre => tr(_nombre);
   final ColoresMiSan? claro;
   final ColoresMiSan oscuro;
   final bool soloOscuro;
@@ -763,6 +764,7 @@ const ColoresMiSan _ambarNocheOscuro = ColoresMiSan(
   gorroBorde: Color(0xFFFFFFFF),
 );
 
+// idiomas: claves
 const List<PaletaMiSan> paletasMiSan = <PaletaMiSan>[
   PaletaMiSan(id: 'flamboyan', nombre: 'Flamboyán', claro: _flamboyanClaro, oscuro: _flamboyanOscuro, soloOscuro: false),
   PaletaMiSan(id: 'larimar', nombre: 'Larimar y barro', claro: _larimarClaro, oscuro: _larimarOscuro, soloOscuro: false),
@@ -772,6 +774,7 @@ const List<PaletaMiSan> paletasMiSan = <PaletaMiSan>[
   PaletaMiSan(id: 'tinta', nombre: 'Tinta y ámbar', claro: _tintaClaro, oscuro: _tintaOscuro, soloOscuro: false),
   PaletaMiSan(id: 'ambarNoche', nombre: 'Ámbar de noche', claro: null, oscuro: _ambarNocheOscuro, soloOscuro: true),
 ];
+// idiomas: dentro
 
 PaletaMiSan paletaPorId(String id) =>
     paletasMiSan.firstWhere((PaletaMiSan p) => p.id == id, orElse: () => paletasMiSan.first);
@@ -826,9 +829,9 @@ class PreferenciasApariencia extends ChangeNotifier {
   String get modoTexto {
     switch (_modo) {
       case ThemeMode.light:
-        return 'claro';
+        return tr('claro');
       case ThemeMode.dark:
-        return 'oscuro';
+        return tr('oscuro');
       case ThemeMode.system:
         return 'como el teléfono';
     }
@@ -869,13 +872,13 @@ class TemaMarca extends StatelessWidget {
   }
 }
 
-const String familiaLetra = 'IBMPlexSans';
+const String familiaLetra = 'IBMPlexSans'; // idiomas: no
 
 /// Lema de MiSan, en un solo lugar (splash y bienvenida). El cargador de web/index.html lo copia con tools/generar_cargador.py.
 const String lemaMiSan = '¡Chin a chin, todos llegan!';
 
 /// Fuente de títulos: Fraunces (500 y 600). Las cifras nunca la usan.
-const String familiaTitulo = 'Fraunces';
+const String familiaTitulo = 'Fraunces'; // idiomas: no
 
 /// Estilo de título en Fraunces; sin color, toma el del texto que lo rodea.
 TextStyle estiloTitulo(double tam, {FontWeight peso = FontWeight.w600, double? altura, Color? color}) {

@@ -65,10 +65,12 @@ class _ExtraEditable {
   final Key llave = UniqueKey();
 }
 
+// idiomas: claves
 const List<String> _meses = <String>[
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
   'octubre', 'noviembre', 'diciembre',
 ];
+// idiomas: dentro
 
 /// Las pantallas del paso a paso: una pregunta cada una.
 enum _Q {
@@ -139,7 +141,7 @@ class PantallaNuevoSan extends StatefulWidget {
 }
 
 class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
-  static const List<String> _diasCorto = <String>['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+  static const List<String> _diasCorto = <String>['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']; // idiomas: clave
 
   final TextEditingController _nombre = TextEditingController();
   final TextEditingController _cuota = TextEditingController();
@@ -368,8 +370,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       return 'Faltan ${cantidadTexto(n, a.escala)} por repartir entre las personas.';
     }
     final List<String> r = <String>[
-      for (final String x in a.razones)
-        if (!(sorteo && (x.contains('sin fecha') || (x.startsWith('La fecha ') && !x.contains('quítale'))))) x,
+      for (final (TipoRazon tipo, String x) in a.razonesConTipo)
+        if (!(sorteo && (tipo == TipoRazon.sinFecha || tipo == TipoRazon.fechaIncompleta))) x,
     ];
     if (r.isEmpty) return null;
     final int sin = a.personasSinFecha;
@@ -1338,7 +1340,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// «Quincenal · 15 y 30», «Semanal · vie», «Mensual · día 30».
   String get _cadaCuantoTexto => switch (_frecuencia) {
-        Frecuencia.semanal => 'Semanal · ${_diasCorto[_diaSemana - 1]}',
+        Frecuencia.semanal => 'Semanal · ${tr(_diasCorto[_diaSemana - 1])}',
         Frecuencia.quincenal => 'Quincenal · ${_dias[0]} y ${_dias[1]}',
         Frecuencia.mensual => 'Mensual · día $_diaMes',
       };
@@ -2075,7 +2077,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               'San de la oficina',
               'San de la familia',
               'San del barrio',
-              'San de ${_meses[cajaNegra.ahora().month - 1]}',
+              'San de ${tr(_meses[cajaNegra.ahora().month - 1])}',
             ], (String s) {
               _nombre.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
               setState(() {});
@@ -2520,7 +2522,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   Future<void> _descargarModelo() async {
     final bool listo = modoReal
         ? await descargarConAviso(context, nombreDePlantilla, plantillaXlsx(), tipo: _tipoXlsx)
-        : await descargarConAviso(context, 'Modelo MiSan.xlsx', modeloXlsx(), tipo: _tipoXlsx);
+        : await descargarConAviso(context, 'Modelo MiSan.xlsx', modeloXlsx(), tipo: _tipoXlsx); // idiomas: no
     if (listo && mounted) setState(() => _modeloBajado = true);
   }
 
@@ -2578,7 +2580,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             runSpacing: 8,
             children: <Widget>[
               for (int d = 1; d <= 7; d++)
-                chip(_diasCorto[d - 1], _diaSemana == d, () => _cambiarCalendario(() => _diaSemana = d)),
+                chip(tr(_diasCorto[d - 1]), _diaSemana == d, () => _cambiarCalendario(() => _diaSemana = d)),
             ],
           )
         else ...<Widget>[
@@ -2813,7 +2815,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             isExpanded: true,
             decoration: campo('Mes'),
             items: <DropdownMenuItem<int>>[
-              for (int m = 1; m <= 12; m++) DropdownMenuItem<int>(value: m, child: Text(_meses[m - 1])),
+              for (int m = 1; m <= 12; m++) DropdownMenuItem<int>(value: m, child: Text(tr(_meses[m - 1]))),
             ],
             onChanged: (int? v) {
               if (v != null) _cambiarCalendario(() => _mesExtra = v);

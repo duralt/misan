@@ -177,12 +177,12 @@ class AreaDeRuta extends StatelessWidget {
 class RielEscritorio extends StatelessWidget {
   const RielEscritorio({super.key});
 
-  static const List<({String rotulo, IconData icono, IconData elegido})> _destinos =
+  static List<({String rotulo, IconData icono, IconData elegido})> get _destinos =>
       <({String rotulo, IconData icono, IconData elegido})>[
-    (rotulo: 'Inicio', icono: Icons.home_outlined, elegido: Icons.home_rounded),
-    (rotulo: 'Sanes', icono: Icons.groups_outlined, elegido: Icons.groups_rounded),
-    (rotulo: 'Pagos', icono: Icons.receipt_long_outlined, elegido: Icons.receipt_long_rounded),
-    (rotulo: 'Perfil', icono: Icons.person_outline_rounded, elegido: Icons.person_rounded),
+    (rotulo: tr('Inicio'), icono: Icons.home_outlined, elegido: Icons.home_rounded),
+    (rotulo: tr('Sanes'), icono: Icons.groups_outlined, elegido: Icons.groups_rounded),
+    (rotulo: tr('Pagos'), icono: Icons.receipt_long_outlined, elegido: Icons.receipt_long_rounded),
+    (rotulo: tr('Perfil'), icono: Icons.person_outline_rounded, elegido: Icons.person_rounded),
   ];
 
   static void _abrir(String ruta) => claveNavegador.currentState?.pushNamed(ruta);

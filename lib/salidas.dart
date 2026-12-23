@@ -326,8 +326,9 @@ class CuentaDeSalida {
           'No puedes salir hasta pagarlas.';
     }
     if (atrasadas > 0) {
-      return 'Tienes ${_cuotasTexto(atrasadas)} atrasada${atrasadas == 1 ? '' : 's'} (${moneda.escribe(deudaAtrasada)}). '
-          'Págal${atrasadas == 1 ? 'a' : 'as'} antes de salir.';
+      return atrasadas == 1
+          ? 'Tienes 1 cuota atrasada (${moneda.escribe(deudaAtrasada)}). Págala antes de salir.'
+          : 'Tienes $atrasadas cuotas atrasadas (${moneda.escribe(deudaAtrasada)}). Págalas antes de salir.';
     }
     if (pagado == 0) {
       return 'Todavía no has pagado nada. Para salir, alguien tiene que tomar tu número.';

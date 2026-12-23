@@ -153,7 +153,7 @@ class _EstadoPantallaPagar extends State<PantallaPagar> {
                 titulo: 'Este turno recibe ${recibe.nombre}',
                 hijos: <Widget>[
                   _dato('Banco', cuenta.banco),
-                  _dato('Tipo', cuenta.tipo),
+                  _dato('Tipo', tr(cuenta.tipo)),
                   _dato(
                     'Número',
                     cuenta.numeroFormateado,
@@ -362,7 +362,7 @@ class _EstadoPagarNumeros extends State<_PagarNumeros> {
       titulo: 'Transfiere ${san.dinero(x.monto)} a ${x.para.nombre}',
       hijos: <Widget>[
         dato('Banco', Text(cuenta.banco, style: estilo)),
-        dato('Tipo', Text(cuenta.tipo, style: estilo)),
+        dato('Tipo', Text(tr(cuenta.tipo), style: estilo)),
         dato(
           'Número',
           Row(

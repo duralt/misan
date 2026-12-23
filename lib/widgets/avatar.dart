@@ -9,10 +9,10 @@ const List<String> nombresAvatar = <String>[
   'control de videojuego',
   'avión',
   'casco de construcción',
-  'birrete',
-  'casita',
+  tr('birrete'),
+  tr('casita'),
   'bate con pelota',
-  'carro',
+  tr('carro'),
   'maletín',
 ];
 

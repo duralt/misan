@@ -50,11 +50,11 @@ class _EstadoPantallaSanBarrio extends State<PantallaSanBarrio> {
   String _cabecera(San san) {
     final int dia = san.calendario!.dias.first;
     final String nombreDia = nombreDiaSemana(dia);
-    final String plural = dia >= 6 ? '${nombreDia}s' : nombreDia;
+    final String plural = dia == 6 ? 'sábados' : (dia == 7 ? tr('domingos') : nombreDia);
     final String cuando = san.cuandoRifa == CuandoRifa.alReunir
         ? 'le pagan a quien organiza'
         : 'pagan directo al que sale';
-    return '${san.dinero(san.valorNumero)} ${san.frecuencia} ($plural) · ${san.participaciones.length} personas · '
+    return '${san.dinero(san.valorNumero)} ${tr(san.frecuencia)} ($plural) · ${san.participaciones.length} personas · '
         'se rifa en cada entrega · $cuando';
   }
 

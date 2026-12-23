@@ -550,12 +550,15 @@ Future<String?> subirComprobante(Uint8List? bytes) async {
   return vigilarSesion(() => servidor.subirCaptura(bytes, 'jpg'));
 }
 
+/// Lo mismo que dice el servidor cuando nadie ha dicho cómo va a cobrar.
+const String textoSinCuentaDeCobro = 'Todavía no puso su cuenta de cobro';
+
 /// La cuenta de quien cobra, tapada por el servidor.
 Future<Map<String, Object?>> cuentaParaPagar(String fechaId, String para) async {
   final Object? r = await vigilarSesion(
       () => servidor.rpc('cuenta_para_pagar', <String, Object?>{'p_fecha': fechaId, 'p_para_miembro': para}));
   final Object? fila = r is List ? (r.isEmpty ? null : r.first) : r;
-  if (fila is! Map) throw ErrorDeServidor('Todavía no puso su cuenta de cobro');
+  if (fila is! Map) throw ErrorDeServidor(textoSinCuentaDeCobro);
   return Map<String, Object?>.from(fila);
 }
 

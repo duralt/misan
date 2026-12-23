@@ -22,18 +22,18 @@ import '../importar.dart' show verFechasAMedida;
 
 /// «semana», «quincena» o «mes».
 String _cada(String f) =>
-    f == 'semanal' ? 'semana' : (f == 'quincenal' ? 'quincena' : (f == frecuenciaAMedida ? 'fecha' : 'mes'));
+    f == 'semanal' ? tr('semana') : (f == 'quincenal' ? tr('quincena') : (f == frecuenciaAMedida ? tr('fecha') : tr('mes')));
 
 String _frecuenciaTexto(String f) {
   switch (f) {
     case 'semanal':
-      return 'semanal';
+      return tr('semanal');
     case 'quincenal':
-      return 'quincenal';
+      return tr('quincenal');
     case frecuenciaAMedida:
       return 'en fechas a la medida';
     default:
-      return 'mensual';
+      return tr('mensual');
   }
 }
 
@@ -503,7 +503,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
       case OrdenSan.sorteo:
         return 'sorteo en la app';
       case OrdenSan.papelitos:
-        return 'papelitos';
+        return tr('papelitos');
       case OrdenSan.acuerdo:
         return 'por acuerdo';
       case OrdenSan.rifaCadaEntrega:
@@ -706,7 +706,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
 
   String _diaSemanaDe(InvitacionReal inv) {
     final DateTime? d = inv.primeraFecha;
-    if (inv.dias.isEmpty || d == null) return 'semana';
+    if (inv.dias.isEmpty || d == null) return tr('semana');
     return nombreDiaSemana(primeraFechaDelCalendario(Calendario(frecuenciaDe(inv.frecuencia), inv.dias), d).weekday).toLowerCase();
   }
 
@@ -831,7 +831,7 @@ class _EstadoInvitacionReal extends State<PantallaInvitacionReal> {
               : (inv.porNumeros && !(inv.tope == 1 && inv.escala == 1)
                   // «Queda 1 número» y «Queda medio número»; con más de uno, «Quedan».
                   ? '${inv.libres <= inv.escala ? 'Queda' : 'Quedan'} ${cantidadTexto(inv.libres, inv.escala)}'
-                  : 'Quedan ${contar(inv.libres, 'lugar', 'lugares')}'.replaceFirst(RegExp(r'^Quedan 1 lugar$'), 'Queda 1 lugar')),
+                  : (inv.libres == 1 ? 'Queda 1 lugar' : 'Quedan ${inv.libres} lugares')),
         ),
         if (textoVanEnInvitacion(inv.personas, inv.topePersonas) != null)
           Fila(

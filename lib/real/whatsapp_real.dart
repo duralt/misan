@@ -57,7 +57,7 @@ String? _soloCifras(Object? v) {
 }
 
 /// Lo que se le escribe a MiSan para validar el celular (el servidor reconoce la palabra «validar»).
-const String mensajeValidarCelularWa = 'Quiero validar mi celular';
+const String mensajeValidarCelularWa = 'Quiero validar mi celular'; // idiomas: no
 
 /// El enlace de WhatsApp que abre el chat con MiSan con «Quiero validar mi celular».
 String urlValidarCelularWa(String numero) =>

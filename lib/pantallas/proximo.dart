@@ -71,11 +71,9 @@ class _EstadoPantallaProximo extends State<PantallaProximo> {
     final San san = _san;
     final Participacion p = _gente.first;
     final String nombre = p.miembro.nombre.split(' ').first;
-    final String suyos = switch (cantidadTexto(p.numeros, san.escala)) {
-      '1 número' => 'mi 1 número',
-      'medio número' => 'mi medio número',
-      final String t => 'mis $t',
-    };
+    final String suyos = p.numeros == san.escala
+        ? 'mi 1 número'
+        : (san.escala == 2 && p.numeros == 1 ? 'mi medio número' : 'mis ${cantidadTexto(p.numeros, san.escala)}');
     final String codigo = (san.clave ?? san.id).split('-').first;
     return 'Hola, $nombre. El ${san.nombre} termina el ${_diaMes(_ultima)}. '
         '¿Vas a participar en el próximo? Responde aquí: Sí, con $suyos · '

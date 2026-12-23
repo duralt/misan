@@ -66,18 +66,18 @@ class AvisoReal {
 }
 
 const List<String> _mesesCortos = <String>[
-  'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', //
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', // idiomas: clave
 ];
 
 /// Cuánto hace que pasó: «ahora», «hace 5 min», «hace 3 h», «ayer», «6 dic» (con el año si es otro).
 String cuandoTexto(DateTime creada, DateTime ahora) {
   final Duration d = ahora.difference(creada);
-  if (d.inMinutes < 1) return 'ahora';
+  if (d.inMinutes < 1) return tr('ahora');
   if (d.inMinutes < 60) return 'hace ${d.inMinutes} min';
   if (d.inHours < 24) return 'hace ${d.inHours} h';
   final int dias = diasEntre(creada, ahora);
-  if (dias == 1) return 'ayer';
-  final String dia = '${creada.day} ${_mesesCortos[creada.month - 1]}';
+  if (dias == 1) return tr('ayer');
+  final String dia = '${creada.day} ${tr(_mesesCortos[creada.month - 1])}';
   return creada.year == ahora.year ? dia : '$dia ${creada.year}';
 }
 

@@ -11,13 +11,14 @@
 library;
 
 class Pais {
-  const Pais(this.iso, this.nombre, this.codigo, this.minimo, this.maximo, this.areas);
+  const Pais(this.iso, this._nombre, this.codigo, this.minimo, this.maximo, this.areas);
 
   /// «DO».
   final String iso;
 
   /// «República Dominicana».
-  final String nombre;
+  final String _nombre;
+  String get nombre => tr(_nombre);
 
   /// El código de llamada, sin «+»: «1», «34».
   final String codigo;
@@ -299,7 +300,7 @@ YE|Yemen|967|7|9|
 DJ|Yibuti|253|8|8|
 ZM|Zambia|260|9|9|
 ZW|Zimbabue|263|9|9|
-""";
+"""; // idiomas: columna 2
 
 /// Todos los países, en el orden de la lista de arriba (los cuatro más usados primero).
 final List<Pais> paises = _leerPaises();
@@ -426,7 +427,7 @@ Pais? paisDelMasUno(String digitos) {
 
 /// Lo que se muestra para un «+1» cuya área no está en la lista: «+1» y «Norteamérica». No sale
 /// en el selector de países.
-const Pais paisNorteamerica = Pais('+1', 'Norteamérica', '1', 10, 10, <String>[]);
+const Pais paisNorteamerica = Pais('+1', 'Norteamérica', '1', 10, 10, <String>[]); // idiomas: clave
 
 /// El país de un celular internacional («+34612345678»), aunque el número esté incompleto; nulo si
 /// el código no es de ningún país.

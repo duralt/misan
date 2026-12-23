@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 /// Burbuja de un mensaje de WhatsApp de MiSan (vista previa de recordatorios).
 class BurbujaMensaje extends StatelessWidget {
-  const BurbujaMensaje({super.key, required this.texto, this.hora = '9:00 a. m.'});
+  const BurbujaMensaje({super.key, required this.texto, this.hora});
 
   final String texto;
-  final String hora;
+  /// Si es nula, las 9:00 de la mañana.
+  final String? hora;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +31,7 @@ class BurbujaMensaje extends StatelessWidget {
               child: Text(texto, style: t.textTheme.bodyMedium),
             ),
             const SizedBox(height: 4),
-            Text(hora, style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
+            Text(hora ?? tr('9:00 a. m.'), style: t.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant)),
           ],
         ),
       ),

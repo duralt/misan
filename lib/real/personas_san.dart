@@ -31,5 +31,5 @@ String? textoVanEnInvitacion(int? personas, int? tope) {
 /// (no «al san San…»). Sin [organiza], «Te invitaron…».
 String textoTeInvito(String organiza, String nombre) {
   final String quien = organiza.isEmpty ? 'Te invitaron' : '$organiza te invitó';
-  return '$quien ${nombre.toLowerCase().startsWith('san ') ? 'a' : 'al san'} $nombre';
+  return '$quien ${nombre.toLowerCase().startsWith('san ') ? tr('a') : 'al san'} $nombre';
 }

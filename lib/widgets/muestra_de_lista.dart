@@ -9,11 +9,13 @@ class MuestraDeLista extends StatelessWidget {
   const MuestraDeLista({super.key});
 
   static const List<String> encabezados = <String>['Nombre', 'Números', 'Teléfono', 'Fecha de cobro'];
+  // idiomas: fuera
   static const List<List<String>> filas = <List<String>>[
     <String>['Ana Méndez', '1', '809-555-0101', '15 ene'],
     <String>['Luis Peña', '2', '829-555-0102', '30 ene'],
     <String>['Carla Ruiz', '1', '849-555-0103', '15 feb'],
   ];
+  // idiomas: dentro
 
   @override
   Widget build(BuildContext context) {

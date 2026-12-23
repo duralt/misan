@@ -217,9 +217,10 @@ List<DateTime> fechasDeCobroDe(San san, Miembro m) {
 
 /// «mensual (el día 17)» → «cada mes (el día 17)»; lo que no se reconoce queda igual.
 String cadaDeFrecuencia(String f) {
-  if (f.startsWith('mensual')) return 'cada mes${f.substring(7)}';
-  if (f.startsWith('quincenal')) return 'cada quincena${f.substring(9)}';
-  if (f.startsWith('semanal')) return 'cada semana${f.substring(7)}';
+  final String mensual = tr('mensual'), quincenal = tr('quincenal'), semanal = tr('semanal');
+  if (f.startsWith(mensual)) return '${tr('cada mes')}${f.substring(mensual.length)}';
+  if (f.startsWith(quincenal)) return '${tr('cada quincena')}${f.substring(quincenal.length)}';
+  if (f.startsWith(semanal)) return '${tr('cada semana')}${f.substring(semanal.length)}';
   return f;
 }
 
@@ -310,7 +311,8 @@ String mensajeInvitacionDeArmado(San san, Armado a, PersonaArmada p, {required S
 
 // 0.35.0: conectar el WhatsApp de la persona para los avisos automáticos.
 /// Lo que la persona manda a MiSan para conectar su WhatsApp.
-String mensajeDeConexionWa(String codigo) => 'Quiero recibir los avisos de MiSan. Mi código es $codigo';
+String mensajeDeConexionWa(String codigo) =>
+    'Quiero recibir los avisos de MiSan. Mi código es $codigo'; // idiomas: no (lo lee el robot de WhatsApp)
 
 /// El enlace de WhatsApp que abre el chat con MiSan y el mensaje listo.
 String urlDeConexionWa(String numero, String codigo) =>

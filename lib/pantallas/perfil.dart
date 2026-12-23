@@ -29,7 +29,7 @@ class PantallaPerfil extends StatelessWidget {
   static String _entrasCon() {
     final DatosRegistro r = estado.registro;
     if (r.via.isEmpty) return 'Google · ${correoDeMuestra('Google')}';
-    return '${r.via} · ${r.correoEntrada}';
+    return '${tr(r.via)} · ${r.correoEntrada}';
   }
 
   @override
@@ -98,7 +98,7 @@ class PantallaPerfil extends StatelessWidget {
                       hijos: <Widget>[
                         Fila(
                           inicio: const CuadritoIcono(IconoMiSan.cuenta),
-                          titulo: '${cuenta.banco} · ${cuenta.tipo}',
+                          titulo: '${cuenta.banco} · ${tr(cuenta.tipo)}',
                           subtitulo: '${cuenta.enmascarada} · a nombre de ${cuenta.titular}',
                           flecha: true,
                           alTocar: () => Navigator.of(context).pushNamed('/cuenta'),

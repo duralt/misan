@@ -1,20 +1,32 @@
 /// Todos los textos del «?» de cada función, en un solo sitio: una clave por función.
 /// Se corrigen y se traducen aquí; ninguna pantalla escribe su propia ayuda.
 class TextoAyuda {
-  const TextoAyuda({required this.titulo, required this.texto, this.ejemplo});
+  const TextoAyuda({required String titulo, required String texto, String? ejemplo})
+      : _titulo = titulo,
+        _texto = texto,
+        _ejemplo = ejemplo;
+
+  final String _titulo;
+  final String _texto;
+  final String? _ejemplo;
 
   /// Nombre de la función; también el nombre para el lector de pantalla («Qué es …»).
-  final String titulo;
+  String get titulo => tr(_titulo);
 
   /// Una o dos frases de qué hace.
-  final String texto;
+  String get texto => tr(_texto);
 
   /// «Por ejemplo: …», con cifras.
-  final String? ejemplo;
+  String? get ejemplo {
+    final String? e = _ejemplo;
+    return e == null ? null : tr(e);
+  }
 }
 
 class Ayudas {
   const Ayudas._();
+
+  // idiomas: claves
 
   static const TextoAyuda igualParaTodos = TextoAyuda(
     titulo: 'Igual para todos',
@@ -127,6 +139,8 @@ class Ayudas {
     titulo: 'Plus por san',
     texto: 'Plus se activa en cada san por separado: RD\$199 al mes por san.',
   );
+
+  // idiomas: dentro
 
   /// Todas, para revisar que cada una se use y que ninguna quede sin título.
   static const List<TextoAyuda> todas = <TextoAyuda>[

@@ -20,6 +20,7 @@ class FalloApp {
   final bool deLaApp;
 
   /// Lo que se manda como detalle: solo ruta, función, código y mensaje (sin datos personales ni montos).
+  // idiomas: fuera (lo lee quien revisa los reportes, no la persona)
   String detalle(String version) {
     final String d = <String>[
       'pantalla: $pantalla',
@@ -37,8 +38,9 @@ class FalloApp {
       .replaceAll(RegExp(r'\S*(@|%40)\S*', caseSensitive: false), '[correo]')
       .replaceAll(RegExp(r'(?<!\d)\d{6,}(?!\d)'), '[código]');
 
+  // idiomas: dentro
   /// Dos fallos son «el mismo» si fallan en la misma función con el mismo mensaje.
-  String get clave => '${funcion ?? (deLaApp ? 'app' : 'servidor')}|$mensaje';
+  String get clave => '${funcion ?? (deLaApp ? 'app' : 'servidor')}|$mensaje'; // idiomas: no
 }
 
 /// Verdadero si un error del servidor cuenta como fallo que se ofrece reportar: no es de red, ni sesión

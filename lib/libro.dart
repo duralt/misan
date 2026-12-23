@@ -859,7 +859,7 @@ String _fecha(DateTime d) => fechaCorta(d);
 /// Qué dice un movimiento desde el punto de vista de [m].
 String textoDeMovimiento(Movimiento x, Miembro m, {required Moneda moneda}) {
   final String suf = switch (x.estado) {
-    EstadoMovimiento.confirmado => 'confirmado',
+    EstadoMovimiento.confirmado => tr('confirmado'),
     EstadoMovimiento.enviado => 'enviado, falta confirmar',
     EstadoMovimiento.noLlego => 'marcado «No me llegó»',
     EstadoMovimiento.pideOtro => 'falta otro comprobante',
@@ -941,12 +941,12 @@ List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
           _queFue(x),
           celdaNumerica(x.monto),
           switch (x.estado) {
-            EstadoMovimiento.confirmado => 'confirmado',
-            EstadoMovimiento.enviado => 'enviado',
+            EstadoMovimiento.confirmado => tr('confirmado'),
+            EstadoMovimiento.enviado => tr('enviado'),
             EstadoMovimiento.noLlego => 'no llegó',
             EstadoMovimiento.pideOtro => 'falta otro comprobante',
           },
-          x.comprobante ? 'sí' : 'no',
+          x.comprobante ? 'sí' : tr('no'),
         ],
       for (final FilaCuadre f in c.filas)
         for (final DeudaDeCuota d in f.deudas)
@@ -957,13 +957,13 @@ List<List<String>> filasDeMovimientos(Cuadre c) => <List<String>>[
               '${f.miembro.nombre} → ${d.para.nombre}',
               'Cuota · atrasada',
               celdaNumerica(d.monto),
-              'atrasado',
-              'no',
+              tr('atrasado'),
+              tr('no'),
             ],
     ];
 
 /// El cuadre para auditar: .xlsx con las hojas «Cuadre» y «Movimientos».
 Uint8List cuadreXlsx(Cuadre c) => escribirXlsxHojas(<String, List<List<String>>>{
-      'Cuadre': filasDelCuadre(c),
-      'Movimientos': filasDeMovimientos(c),
+      tr('Cuadre'): filasDelCuadre(c),
+      tr('Movimientos'): filasDeMovimientos(c),
     });

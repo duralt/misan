@@ -345,7 +345,7 @@ class SinTerminar {
     final int sd = a.sinDueno;
     if (sd > 0) {
       final bool uno = sd == a.escala || (a.escala == 2 && sd == 1);
-      return '${uno ? 'falta' : 'faltan'} ${cantidadTexto(sd, a.escala)}';
+      return '${uno ? tr('falta') : tr('faltan')} ${cantidadTexto(sd, a.escala)}';
     }
     final List<String> r = a.razones;
     if (r.isEmpty) return 'listo para terminar';
@@ -355,7 +355,7 @@ class SinTerminar {
   /// «Lo tocaste hoy» / «ayer» / «hace 5 días» · «se borra el 4 ene».
   String lineaTocado(DateTime hoy) {
     final int d = diasSinTocar(hoy);
-    final String cuando = d <= 0 ? 'hoy' : (d == 1 ? 'ayer' : 'hace $d días');
+    final String cuando = d <= 0 ? tr('hoy') : (d == 1 ? tr('ayer') : 'hace $d días');
     final DateTime borra = tocado.add(const Duration(days: diasDeVidaSinTerminar));
     return 'Lo tocaste $cuando · se borra el ${diaMes(borra)}';
   }
@@ -689,12 +689,13 @@ final GestorSinTerminar sinTerminar = GestorSinTerminar()..reiniciar();
 
 /// Arma el san que sale de importar o de la foto y lo deja guardado como «sin terminar», con las
 /// filas, para poder volver a /armar al punto exacto.
-San sanSinTerminarDeImportacion(List<FilaImportada> filas, int valor, {String nombre = 'San de Excel'}) {
-  final San san = sanDeImportacion(filas, valor, nombre: nombre);
+San sanSinTerminarDeImportacion(List<FilaImportada> filas, int valor, {String? nombre}) {
+  final String nombreFinal = nombre ?? 'San de Excel';
+  final San san = sanDeImportacion(filas, valor, nombre: nombreFinal);
   sinTerminar.guardar(SinTerminar(
     id: san.id,
     origen: OrigenSinTerminar.importar,
-    nombre: nombre,
+    nombre: nombreFinal,
     tocado: sinTerminar.hoy,
     filas: <Map<String, Object?>>[for (final FilaImportada f in filas) filaAJson(f)],
     valor: valor,

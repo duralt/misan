@@ -811,7 +811,7 @@ class _EstadoPagarReal extends State<PantallaPagarReal> {
     } on ErrorDeServidor catch (e) {
       if (e.sesionVencida || !mounted) return;
       // «Todavía no puso su cuenta de cobro»: nadie ha dicho cómo va a cobrar.
-      if (e.mensaje.startsWith('Todavía no puso su cuenta')) {
+      if ((e.mensaje.startsWith('Todavía no puso su cuenta') || e.mensaje == textoSinCuentaDeCobro)) {
         setState(() => _info[para] = const _InfoCobro(sabe: true));
       }
     }
@@ -1769,7 +1769,7 @@ class _EstadoCuentaReal extends State<PantallaCuentaReal> {
       setState(() {
         _cuenta = CuentaCobro(
           banco: '${f?['banco'] ?? ''}',
-          tipo: f?['tipo'] == 'corriente' ? 'Corriente' : 'Ahorro',
+          tipo: f?['tipo'] == 'corriente' ? 'Corriente' : 'Ahorro', // idiomas: no
           numero: '${f?['numero'] ?? ''}',
           titular: '${f?['titular'] ?? (sanesReales.persona?.nombreCompleto ?? '')}',
           tipoDocumento: cedula ? TipoDocumento.cedula : TipoDocumento.pasaporte,
@@ -1887,7 +1887,7 @@ class CuotasDeFechaReal extends StatelessWidget {
         // F17: la cuota atrasada dice de qué fecha es y cuánto lleva; si es de antes de MiSan, de dónde viene (sin
         // contar días).
         String lineaAtraso(CuotaReal c) => esDeudaDeAntes(c)
-            ? 'Cuota del ${fechaCorta(c.fecha)} · ${textoDeudaDeAntes(san.id).replaceFirst('De antes', 'de antes')}'
+            ? 'Cuota del ${fechaCorta(c.fecha)} · ${enMinuscula(textoDeudaDeAntes(san.id))}'
             : 'Cuota del ${fechaCorta(c.fecha)} · ${textoAtraso(c.fecha, hoy).toLowerCase()}';
         // F50/F52: el estado va bajo el nombre y el monto a la derecha; quien ya envió no «debe».
         String estadoDe(CuotaReal c) => c.alDia
@@ -2042,7 +2042,7 @@ class CuotasDeFechaReal extends StatelessWidget {
         ];
         final String? quienCobra = cobran.isEmpty
             ? null
-            : (cobran.length == 1 && cobran.first == 'tú' ? 'Cobras tú' : '${cobran.length == 1 ? 'Cobra' : 'Cobran'} ${cobran.join(' y ')}');
+            : (cobran.length == 1 && san.cobros[i].first.miembro == sanYo ? 'Cobras tú' : '${cobran.length == 1 ? 'Cobra' : 'Cobran'} ${cobran.join(' y ')}');
         Widget lineaCobra({required bool compacta}) => Padding(
               padding: compacta ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 0, 16, 0),
               child: Text(

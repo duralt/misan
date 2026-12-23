@@ -38,7 +38,7 @@ Future<void> olvidarPin(BuildContext context) async {
   final String via = viaDeEntrada();
   if (via == 'Correo') {
     if (estado.registro.correoEntrada.isEmpty) {
-      estado.registro.correoEntrada = correoDeMuestra('Correo');
+      estado.registro.correoEntrada = correoDeMuestra('Correo'); // idiomas: no
     }
     await nav.pushNamed('/entrar/olvide');
     return;

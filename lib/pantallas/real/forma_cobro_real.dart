@@ -21,7 +21,7 @@ Future<CuentaCobro> _cuentaInicial() async {
   final bool cedula = RegExp(r'^[0-9]{11}$').hasMatch(doc) || doc.isEmpty;
   return CuentaCobro(
     banco: '${f?['banco'] ?? ''}',
-    tipo: f?['tipo'] == 'corriente' ? 'Corriente' : 'Ahorro',
+    tipo: f?['tipo'] == 'corriente' ? 'Corriente' : 'Ahorro', // idiomas: no
     numero: '${f?['numero'] ?? ''}',
     titular: '${f?['titular'] ?? (sanesReales.persona?.nombreCompleto ?? '')}',
     tipoDocumento: cedula ? TipoDocumento.cedula : TipoDocumento.pasaporte,
