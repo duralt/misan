@@ -80,7 +80,7 @@ void main() {
   });
 
   testWidgets('«Ya no quedan números»: sin pregunta, el texto queda a la vista', (WidgetTester tester) async {
-    await pedirYRechazar(tester, 'Ya no quedan números', veces: 1);
+    await pedirYRechazar(tester, 'Ya no quedan números');
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Ya no quedan números'), findsOneWidget);
     await cerrar(tester);
