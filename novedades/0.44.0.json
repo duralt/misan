@@ -1,0 +1,10 @@
+{
+  "version": "0.44.0",
+  "fecha": "2026-12-23",
+  "nuevo": [
+    "Ahora un san puede ser en dólares: eliges pesos o dólares al poner la cuota.",
+    "Si tienes sanes en pesos y en dólares, tus cuotas por pagar salen con las dos cifras, sin mezclarlas.",
+    "La invitación de un san en dólares lo dice bien claro: «En dólares · US$»."
+  ],
+  "arreglado": []
+}
