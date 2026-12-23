@@ -89,7 +89,7 @@ class Fallos extends ChangeNotifier {
   void alErrorDelServidor(ErrorDeServidor e) {
     if (!activo || _enviandoReporte || e.sinRed || e.frenado || e.sesionVencida || e.funcionNoExiste) return;
     final FalloApp f = FalloApp(
-      mensaje: _cortar(e.mensaje),
+      mensaje: _cortar(e.original),
       pantalla: pantalla(),
       funcion: e.funcion,
       codigo: e.codigo,

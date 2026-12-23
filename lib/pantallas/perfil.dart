@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../datos.dart';
+import '../idioma.dart';
 import '../sin_terminar.dart';
 import '../tema.dart';
 import '../version/version.dart';
@@ -10,6 +11,7 @@ import '../widgets/banda.dart';
 import '../widgets/foto_perfil.dart';
 import '../widgets/grupo.dart';
 import '../widgets/iconos.dart';
+import '../widgets/selector_idioma.dart';
 import 'reglas.dart';
 
 class PantallaPerfil extends StatelessWidget {
@@ -196,6 +198,7 @@ class PantallaPerfil extends StatelessWidget {
                       titulo: 'La app',
                       sangria: 72,
                       hijos: <Widget>[
+                        const FilaIdioma(),
                         ListenableBuilder(
                           listenable: apariencia,
                           builder: (BuildContext context, Widget? _) => Fila(

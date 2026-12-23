@@ -9,7 +9,7 @@ import '../version/version.dart';
 import '../tema.dart';
 
 /// El navegador de la app (para abrir pantallas desde fuera de ella, como la franja de fallo).
-final GlobalKey<NavigatorState> claveNavegador = GlobalKey<NavigatorState>();
+GlobalKey<NavigatorState> claveNavegador = GlobalKey<NavigatorState>();
 
 /// Lo que lleva «/reportar» cuando se abre desde la franja de un fallo.
 class ArgumentosReportar {

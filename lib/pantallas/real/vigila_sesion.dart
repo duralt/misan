@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../real/idioma_cuenta.dart';
 import '../../real/sesion_real.dart';
 
 /// Envuelve cada pantalla del modo real y reacciona a la sesión:
@@ -20,6 +23,8 @@ class _EstadoVigilaSesion extends State<VigilaSesion> {
   void initState() {
     super.initState();
     sesionReal.addListener(_revisar);
+    // Después del cuadro: las lecturas de la pantalla van primero y el idioma no estorba.
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) => unawaited(ponerIdiomaAlDia()));
   }
 
   @override

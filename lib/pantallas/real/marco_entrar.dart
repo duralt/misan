@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../idioma.dart';
 import '../../tema.dart';
 import '../../widgets/boton_volver.dart';
+import '../../widgets/selector_idioma.dart';
 
 /// Ancho máximo de la tarjeta (en computadora y en tabletas).
 const double anchoMaximoTarjetaEntrar = 420;
@@ -142,7 +144,7 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
                                       child: ConstrainedBox(
                                         constraints: const BoxConstraints(maxWidth: 300),
                                         child: Text(
-                                          'Tú y tu grupo ponen el dinero; MiSan lleva las anotaciones.',
+                                          tr('Tú y tu grupo ponen el dinero; MiSan lleva las anotaciones.'),
                                           key: _claveFrase,
                                           textAlign: TextAlign.center,
                                           style: t.textTheme.bodyMedium!
@@ -179,6 +181,12 @@ class _EstadoMarcoEntrar extends State<MarcoEntrar> {
                             child: const BotonVolver('/bienvenida'),
                           ),
                         ),
+                      // 0.45.0: el idioma, arriba a la derecha.
+                      Positioned(
+                        right: 16,
+                        top: mq.padding.top + 8,
+                        child: const PastillaIdioma(),
+                      ),
                     ],
                   ),
                 ),

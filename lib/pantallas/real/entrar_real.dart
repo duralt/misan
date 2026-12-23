@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../idioma.dart';
 import '../../real/correo_sugerido.dart';
 import '../../real/sesion_real.dart';
 import '../../tema.dart';
@@ -48,9 +49,9 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
         final String? error = sesionReal.error;
         return MarcoEntrar(
           aviso: sesionReal.aviso,
-          titulo: 'Entra con tu correo',
-          detalle: 'Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.',
-          boton: 'Enviarme el código',
+          titulo: tr('Entra con tu correo'),
+          detalle: tr('Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.'),
+          boton: tr('Enviarme el código'),
           alBoton: sesionReal.cargando ? null : _enviar,
           ocupado: sesionReal.cargando,
           hijos: <Widget>[
@@ -58,7 +59,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
               controller: _correo,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const <String>[AutofillHints.email],
-              decoration: campoEntrar(context, 'Correo', error: error != null),
+              decoration: campoEntrar(context, tr('Correo'), error: error != null),
               textInputAction: TextInputAction.done,
               onSubmitted: (String _) {
                 if (!sesionReal.cargando) _enviar();

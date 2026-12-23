@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 
+import '../idioma.dart';
+
 // La puerta al servidor. Solo `servidor_supabase.dart` conoce la librería de Supabase;
 // el resto de la app (y las pruebas, con `ServidorFalso`) habla con esta clase.
 
-/// Error que se le enseña a la persona tal cual llega (ya viene en español).
+/// Error que se le enseña a la persona: llega en español y [mensaje] lo dice en el idioma en uso.
 class ErrorDeServidor implements Exception {
-  ErrorDeServidor(this.mensaje,
+  ErrorDeServidor(this.original,
       {this.sinRed = false,
       this.sesionVencida = false,
       this.funcionNoExiste = false,
@@ -14,7 +16,11 @@ class ErrorDeServidor implements Exception {
       this.funcion,
       this.codigo});
 
-  final String mensaje;
+  /// El mensaje en español, como llegó: es el que lee el código que necesita saber qué pasó.
+  final String original;
+
+  /// El mensaje para enseñar, traducido en el momento de pedirlo.
+  String get mensaje => trServidor(original);
 
   /// Verdadero cuando la sesión ya no vale: hay que volver a entrar.
   final bool sesionVencida;
@@ -38,7 +44,7 @@ class ErrorDeServidor implements Exception {
   String? codigo;
 
   @override
-  String toString() => 'ErrorDeServidor: $mensaje';
+  String toString() => 'ErrorDeServidor: $original';
 }
 
 /// La sesión abierta: quién es la persona y con qué correo entró.
