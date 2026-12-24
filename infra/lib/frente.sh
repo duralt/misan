@@ -67,6 +67,8 @@ frente_caddy_viejo() { # <entorno>
   printf '%s' "${ids%%$'\n'*}"
 }
 
+frente_al_dia() { frente_compose up -d --wait --wait-timeout 120 >/dev/null 2>&1; }
+
 # Pone el sitio nuevo de <entorno> en marcha: valida todo, y recarga (o arranca el frente la primera vez).
 # $1 = entorno. Si algo falla, devuelve el sitio anterior (o lo quita) y sale con 1.
 # Antes de llamarla, el archivo sitios/<entorno>.caddy ya está escrito y sitios/<entorno>.caddy.anterior
@@ -83,6 +85,12 @@ frente_aplicar() {
     return 1
   fi
   if frente_corriendo; then
+    # Si cambió compose.yml (p. ej. un volumen nuevo), se recrea el Caddy (unos segundos, una vez); si no, no hace nada.
+    if ! frente_al_dia; then
+      deshacer
+      dec "ERROR: no se pudo actualizar el contenedor del frente; mira: docker compose -f $FRENTE/compose.yml logs caddy"
+      return 1
+    fi
     if frente_compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
       rm -f "$ant"
       dec "  frente: Caddy recargó los sitios de «$ent» (sin corte para los demás)"

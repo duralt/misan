@@ -52,6 +52,11 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
     { grep -vE "# misan-copia:${ENTORNO}\$" <<< "$cron_actual" || true; } | crontab -
     echo "Borrado: tarea diaria de copia de «$ENTORNO» (crontab)"
   fi
+  cron_actual=$(crontab -l 2>/dev/null || true)
+  if command -v crontab >/dev/null 2>&1 && grep -qE "# misan-visitas:${ENTORNO}\$" <<< "$cron_actual"; then
+    { grep -vE "# misan-visitas:${ENTORNO}\$" <<< "$cron_actual" || true; } | crontab -
+    echo "Borrado: tarea diaria de visitas de «$ENTORNO» (crontab)"
+  fi
 fi
 
 if [[ -d "$DIR" ]]; then
@@ -60,6 +65,7 @@ if [[ -d "$DIR" ]]; then
   tenia_llave=no
   [[ -f "$DIR/age_servidor.key" ]] && tenia_llave=sí
   rm -rf -- "${DIR:?}"
+  rm -rf -- "${RAIZ_MISAN:?}/registros/${ENTORNO:?}"
   [[ -n "$FRENTE_WEB" && "$FRENTE_WEB" != "/" ]] && rm -rf -- "${FRENTE_WEB:?}/${ENTORNO:?}"
   echo "Borrado: carpeta $DIR (llave age del servidor incluida: $tenia_llave; versiones de la app incluidas: $tenia_app)"
 fi

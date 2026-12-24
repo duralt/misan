@@ -23,6 +23,8 @@
 # (una línea, por ejemplo «mi-remoto:copias»). La configuración de rclone (sus llaves)
 # vive en ~/.config/rclone/rclone.conf de quien corre este script, nunca en el repo.
 #
+# Cuando la subida termina bien queda la fecha en <entorno>/subida_fuera.txt (salud.sh la mira).
+#
 # COPIA_SIN_RCLONE=1 desactiva la subida (lo usa probar_restauracion.sh).
 #
 # Salida: 0 todo bien · 1 falló la copia local · 2 la local quedó bien pero falló la subida.
@@ -145,6 +147,7 @@ if [[ -z "$RCLONE_DEST" ]]; then
 fi
 command -v rclone >/dev/null || { echo "ERROR: hay destino de rclone pero rclone no está instalado." >&2; exit 2; }
 if rclone copy "$FINAL" "${RCLONE_DEST%/}/${ENTORNO}/${SELLO}" --checksum >/dev/null 2>&1; then
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$DIR/subida_fuera.txt"   # marca para salud.sh
   echo "Copia subida fuera del servidor: ${RCLONE_DEST%/}/${ENTORNO}/${SELLO}"
 else
   echo "ERROR: la copia local quedó bien pero falló la subida con rclone." >&2
