@@ -88,7 +88,7 @@ except Exception:
       pl="${pl//$'\r'/}"
       if [[ "$pl" =~ ^([0-9]+)\ ([0-9]+)$ ]]; then
         pl_n="${BASH_REMATCH[1]}"; pl_ap="${BASH_REMATCH[2]}"
-        ok "avisos: plantillas con estado: $pl_n de 5 (aprobadas: $pl_ap)"
+        ok "avisos: plantillas con estado: $pl_n de 15 (aprobadas: $pl_ap)"
         if [[ "$pl_n" == "0" && -n "$(leer_env "$ENVF" WA_WABA_ID || true)" ]]; then
           aviso "avisos: ninguna plantilla tiene estado todavía (la consulta a Meta corre al arrancar y cada 15 min)"
         fi

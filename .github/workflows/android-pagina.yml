@@ -47,13 +47,21 @@ jobs:
           [ -f "$notas" ] || { echo "::error::Falta $notas en main"; exit 1; }
           remoto="/tmp/misan-notas-pagina-$GITHUB_RUN_ID.json"
           scp -q "$notas" "servidor:$remoto"
-          ssh servidor "bash ~/infra/publicar_apk.sh $ENTORNO --pagina $remoto; rc=\$?; rm -f $remoto; exit \$rc" | tail -n 3
+          # Traducciones de las novedades (las mismas de la app): la página sale también en /android/en/ y /android/fr/.
+          jq -n --slurpfile en assets/idiomas/en.json --slurpfile fr assets/idiomas/fr.json '{en:$en[0],fr:$fr[0]}' > "$RUNNER_TEMP/trad.json"
+          remoto_trad="/tmp/misan-trad-$GITHUB_RUN_ID.json"
+          scp -q "$RUNNER_TEMP/trad.json" "servidor:$remoto_trad"
+          ssh servidor "bash ~/infra/publicar_apk.sh $ENTORNO --pagina $remoto $remoto_trad; rc=\$?; rm -f $remoto $remoto_trad; exit \$rc" | tail -n 3
           pagina="https://$portada/android/"
           html="$(curl -fsS --max-time 20 "$pagina?t=$GITHUB_RUN_ID")"
           grep -q "MiSan para Android" <<<"$html" && grep -qF "MiSan-$ver-" <<<"$html" \
             || { echo "::error::La página no muestra la $ver"; exit 1; }
           grep -q '<meta property="og:image" content="https://[^"]*/icons/Icon-512.png">' <<<"$html" \
             || { echo "::error::La página no trae la imagen de la vista previa (og:image)"; exit 1; }
+          for i in en fr; do
+            h="$(curl -fsS --max-time 20 "${pagina}$i/?t=$GITHUB_RUN_ID")"
+            grep -q "<html lang=\"$i\"" <<<"$h" && grep -qF "MiSan-$ver-" <<<"$h" || { echo "::error::${pagina}$i/ no sale en su idioma o con la $ver"; exit 1; }
+          done
           csp="$(curl -fsSI --max-time 20 "$pagina" | tr -d '\r' | sed -n 's/^[Cc]ontent-[Ss]ecurity-[Pp]olicy: //p' | head -n 1)"
           [[ "$csp" == *"font-src 'self'"* && "$csp" == *"frame-ancestors 'none'"* ]] || { echo "::error::CSP inesperada en /android/: $csp"; exit 1; }
           for f in $(grep -oE '/android/fuentes/[a-z0-9-]+\.woff2' <<<"$html" | sort -u); do

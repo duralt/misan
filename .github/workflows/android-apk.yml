@@ -199,7 +199,11 @@ jobs:
           remoto_notas="/tmp/misan-notas-$GITHUB_RUN_ID.json"
           scp -q build/app/outputs/flutter-apk/app-release.apk "servidor:$remoto"
           scp -q "$notas" "servidor:$remoto_notas"
-          salida="$(ssh servidor "bash ~/infra/publicar_apk.sh $ENTORNO $remoto $ver $comp $remoto_notas; rc=\$?; rm -f $remoto $remoto_notas; exit \$rc")"
+          # Traducciones de las novedades (las mismas de la app): la página sale también en /android/en/ y /android/fr/.
+          jq -n --slurpfile en assets/idiomas/en.json --slurpfile fr assets/idiomas/fr.json '{en:$en[0],fr:$fr[0]}' > "$RUNNER_TEMP/trad.json"
+          remoto_trad="/tmp/misan-trad-$GITHUB_RUN_ID.json"
+          scp -q "$RUNNER_TEMP/trad.json" "servidor:$remoto_trad"
+          salida="$(ssh servidor "bash ~/infra/publicar_apk.sh $ENTORNO $remoto $ver $comp $remoto_notas $remoto_trad; rc=\$?; rm -f $remoto $remoto_notas $remoto_trad; exit \$rc")"
           echo "$salida" | tail -n 3
           # Comprobarlo desde fuera, como lo verá un teléfono.
           json="$(curl -fsS --max-time 20 "https://$PORTADA_HOST/android/ultima.json?t=$GITHUB_RUN_ID")"
