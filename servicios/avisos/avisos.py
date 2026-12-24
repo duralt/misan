@@ -3,8 +3,9 @@
 
 Dos tareas en un solo proceso:
   1. Webhook (GET/POST /wa/webhook): comprueba la firma de Meta, pasa los mensajes entrantes a la base
-     (wa_recibir), los estados de entrega (wa_entrega) y los estados de plantilla (wa_plantilla).
-  2. Bucle cada 20 s: wa_tomar -> envío de la plantilla -> wa_resultado.
+     (wa_recibir), los estados de entrega (wa_entrega) y los estados de plantilla (wa_plantilla en español,
+     wa_plantilla_idioma en inglés y francés).
+  2. Bucle cada 20 s: wa_tomar_idioma (o wa_tomar si la base es vieja) -> envío de la plantilla -> wa_resultado.
 
 La base decide qué se manda y a quién; este servicio solo entrega. Biblioteca estándar y, para hablar con
 Postgres, psycopg (que se importa solo cuando de verdad se conecta, así las pruebas no lo necesitan).
@@ -39,6 +40,8 @@ RE_ESTADO_PLANTILLA = re.compile(r"^[a-z_]{1,32}\Z")
 RE_PARAMETRO = re.compile(r"^[a-z_][a-z0-9_]{0,63}\Z")
 RE_RETO = re.compile(r"^[A-Za-z0-9._-]{1,128}\Z")
 PLANTILLAS_PROPIAS = ("recordatorio_pago", "te_toca_cobrar", "pago_confirmado", "pago_avisado", "pago_avisado_org")
+IDIOMAS = ("es", "en", "fr")       # códigos EXACTOS de Meta que usa MiSan (en_US, es_DO… no son nuestros)
+SIN_FUNCION = "42883"             # SQLSTATE undefined_function: la base aún no tiene esa función
 RE_LARGO = re.compile(r"[0-9]{1,9}")
 RE_ACCION = re.compile(r"[a-z_]{1,30}")
 MAX_MALOS_POR_HORA = 5
@@ -67,9 +70,10 @@ class ErrorBase(Exception):
     transitorio=True: conexión, base sin lista o función aún sin subir (conviene que Meta reintente).
     transitorio=False: una función lanzó una excepción de negocio (dato_invalido…); repetirlo no la arregla."""
 
-    def __init__(self, msg="", transitorio=True):
+    def __init__(self, msg="", transitorio=True, sqlstate=None):
         super().__init__(msg)
         self.transitorio = transitorio
+        self.sqlstate = sqlstate
 
 
 def sanear(valor, largo):
@@ -177,6 +181,7 @@ class BasePg:
         self.dsn = dsn
         self.con = None
         self.cierre = threading.Lock()
+        self.sin_idioma = False          # True mientras la base no tenga wa_tomar_idioma (solo para anotarlo una vez)
 
     def _conectar(self):
         import psycopg
@@ -204,7 +209,7 @@ class BasePg:
                     # un error de SQL (función que no existe, permiso) no se arregla reconectando
                     if intento == 2 or estado:
                         raise ErrorBase("%s%s" % (type(e).__name__, " sqlstate=%s" % estado if estado else ""),
-                                        transitorio=_es_transitorio(estado)) from None
+                                        transitorio=_es_transitorio(estado), sqlstate=estado) from None
 
     def recibir(self, wa, texto, mensaje_id, usuario=None):
         r = self._correr("select public.wa_recibir(%s::text, %s::text, %s::text, %s::text) as r", (wa, texto, mensaje_id, usuario))
@@ -212,7 +217,21 @@ class BasePg:
         return json.loads(v) if isinstance(v, str) else (v or {})
 
     def tomar(self, maximo):
-        return self._correr("select id, destino, plantilla, datos, intentos from public.wa_tomar(%s::int)", (maximo,))
+        """Toma un lote. Primero prueba wa_tomar_idioma; con la base vieja (no existe) usa wa_tomar y todo va en español.
+        Se vuelve a probar en cada llamada, así la base nueva se aprovecha sin reiniciar el servicio."""
+        try:
+            filas = self._correr("select id, destino, plantilla, datos, intentos, idioma from public.wa_tomar_idioma(%s::int)",
+                                 (maximo,))
+        except ErrorBase as e:
+            if e.sqlstate != SIN_FUNCION:
+                raise
+            if not self.sin_idioma:
+                log.warning("base sin wa_tomar_idioma: se usa wa_tomar (avisos en español)")
+                self.sin_idioma = True
+            filas = self._correr("select id, destino, plantilla, datos, intentos from public.wa_tomar(%s::int)", (maximo,))
+            return [{**f, "idioma": "es"} for f in filas]
+        self.sin_idioma = False
+        return filas
 
     def resultado(self, id_, ok, wa_mensaje_id, error):
         self._correr("select public.wa_resultado(%s::bigint, %s::boolean, %s::text, %s::text)", (id_, ok, wa_mensaje_id, error))
@@ -222,6 +241,9 @@ class BasePg:
 
     def plantilla(self, nombre, estado):
         self._correr("select public.wa_plantilla(%s::text, %s::text)", (nombre, estado))
+
+    def plantilla_idioma(self, nombre, idioma, estado):
+        self._correr("select public.wa_plantilla_idioma(%s::text, %s::text, %s::text)", (nombre, idioma, estado))
 
     def usuario_cambio(self, anterior, actual):
         self._correr("select public.wa_usuario_cambio(%s::text, %s::text)", (anterior, actual))
@@ -332,8 +354,11 @@ class Servicio:
             if not RE_PARAMETRO.match(str(k)):
                 raise ValueError("parametro")
             parametros.append({"type": "text", "parameter_name": str(k), "text": self._limpiar_parametro(v)})
+        idioma = f.get("idioma")
+        if idioma not in IDIOMAS:
+            idioma = "es"
         cuerpo = {"messaging_product": "whatsapp", **quien, "type": "template",
-                  "template": {"name": plantilla, "language": {"code": "es"},
+                  "template": {"name": plantilla, "language": {"code": idioma},
                                "components": [{"type": "body", "parameters": parametros}]}}
         return self._post_meta(cuerpo)
 
@@ -488,16 +513,19 @@ class Servicio:
             if not isinstance(e, dict):
                 continue
             nombre, idioma, estado_p = e.get("name"), e.get("language"), e.get("status")
-            if nombre not in PLANTILLAS_PROPIAS or (idioma is not None and idioma != "es"):
+            idioma = "es" if idioma is None else idioma
+            if nombre not in PLANTILLAS_PROPIAS or idioma not in IDIOMAS:
                 continue
             if not isinstance(estado_p, str) or not RE_ESTADO_PLANTILLA.match(estado_p.lower()):
                 continue
             try:
-                self.base.plantilla(nombre, estado_p.lower())
+                self._guardar_plantilla(nombre, idioma, estado_p.lower())
             except ErrorBase as ex:
-                log.warning("plantillas_consulta_fallida motivo=base %s", ex)
-                return
-            log.info("plantilla nombre=%s estado=%s origen=consulta", nombre, estado_p.lower())
+                log.warning("plantillas_consulta_fallida motivo=base %s nombre=%s idioma=%s", ex, nombre, idioma)
+                if ex.sqlstate == SIN_FUNCION or not ex.transitorio:
+                    continue          # falta esa función o la rechazó: las demás sí se pueden anotar
+                return                # la base no responde: se reintenta en la próxima consulta
+            log.info("plantilla nombre=%s idioma=%s estado=%s origen=consulta", nombre, idioma, estado_p.lower())
 
     # ----- consumo de WhatsApp (mensajes y costo del mes, para el panel)
     def _get_meta(self, ruta_consulta):
@@ -877,10 +905,18 @@ class Servicio:
     def _plantilla(self, valor):
         nombre = valor.get("message_template_name")
         estado = str(valor.get("event") or "").lower()
-        if nombre not in PLANTILLAS_PROPIAS or not RE_ESTADO_PLANTILLA.match(estado):
+        idioma = valor.get("message_template_language")
+        idioma = "es" if idioma is None else idioma
+        if nombre not in PLANTILLAS_PROPIAS or idioma not in IDIOMAS or not RE_ESTADO_PLANTILLA.match(estado):
             return
-        self.base.plantilla(nombre, estado)
-        log.info("plantilla nombre=%s estado=%s", nombre, estado)
+        self._guardar_plantilla(nombre, idioma, estado)
+        log.info("plantilla nombre=%s idioma=%s estado=%s", nombre, idioma, estado)
+
+    def _guardar_plantilla(self, nombre, idioma, estado):
+        if idioma == "es":
+            self.base.plantilla(nombre, estado)
+        else:
+            self.base.plantilla_idioma(nombre, idioma, estado)
 
     def _cambios_usuario(self, valor, estado):
         """user_id_update: Meta avisa que el BSUID de una persona cambió (value.user_id_update[].user_id.previous/current).

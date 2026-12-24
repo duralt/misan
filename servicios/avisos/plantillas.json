@@ -39,6 +39,86 @@
       "parameter_format": "named",
       "cuerpo": "MiSan: {{nombre}} avisó su pago de {{monto}} a {{recibe}} en el san {{san}}. Quien cobra lo confirma.",
       "ejemplos": {"nombre": "Carlos", "monto": "RD$ 1,500", "recibe": "Marta", "san": "San de Prueba"}
+    },
+    {
+      "name": "recordatorio_pago",
+      "language": "en",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: tomorrow, {{fecha}}, your {{monto}} contribution is due in the san {{san}}. If you already paid, report it in the app.",
+      "ejemplos": {"fecha": "Tue Dec 16", "monto": "RD$ 1,500", "san": "Test San"}
+    },
+    {
+      "name": "te_toca_cobrar",
+      "language": "en",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: this {{fecha}} you get paid {{monto}} in the san {{san}}. Open the app to see how it’s going.",
+      "ejemplos": {"fecha": "Tue Dec 16", "monto": "RD$ 15,000", "san": "Test San"}
+    },
+    {
+      "name": "pago_confirmado",
+      "language": "en",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: {{organiza}} confirmed your payment of {{monto}} in the san {{san}}. It’s now recorded.",
+      "ejemplos": {"organiza": "Ana", "monto": "RD$ 1,500", "san": "Test San"}
+    },
+    {
+      "name": "pago_avisado",
+      "language": "en",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: {{nombre}} reported a payment of {{monto}} in the san {{san}}. Open the app to check it.",
+      "ejemplos": {"nombre": "Carlos", "monto": "RD$ 1,500", "san": "Test San"}
+    },
+    {
+      "name": "pago_avisado_org",
+      "language": "en",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan: {{nombre}} reported a payment of {{monto}} to {{recibe}} in the san {{san}}. The person getting paid confirms it.",
+      "ejemplos": {"nombre": "Carlos", "monto": "RD$ 1,500", "recibe": "Marta", "san": "Test San"}
+    },
+    {
+      "name": "recordatorio_pago",
+      "language": "fr",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan : demain, {{fecha}}, payez votre cotisation de {{monto}} pour le san {{san}}. Déjà payée ? Signalez-le dans l’appli.",
+      "ejemplos": {"fecha": "mar. 16 déc.", "monto": "RD$ 1,500", "san": "San d’essai"}
+    },
+    {
+      "name": "te_toca_cobrar",
+      "language": "fr",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan : ce {{fecha}}, c’est à vous de recevoir {{monto}} dans le san {{san}}. Ouvrez l’appli pour voir où ça en est.",
+      "ejemplos": {"fecha": "mar. 16 déc.", "monto": "RD$ 15,000", "san": "San d’essai"}
+    },
+    {
+      "name": "pago_confirmado",
+      "language": "fr",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan : {{organiza}} a confirmé votre paiement de {{monto}} dans le san {{san}}. C’est noté.",
+      "ejemplos": {"organiza": "Ana", "monto": "RD$ 1,500", "san": "San d’essai"}
+    },
+    {
+      "name": "pago_avisado",
+      "language": "fr",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan : {{nombre}} a signalé un paiement de {{monto}} dans le san {{san}}. Ouvrez l’appli pour le vérifier.",
+      "ejemplos": {"nombre": "Carlos", "monto": "RD$ 1,500", "san": "San d’essai"}
+    },
+    {
+      "name": "pago_avisado_org",
+      "language": "fr",
+      "category": "UTILITY",
+      "parameter_format": "named",
+      "cuerpo": "MiSan : {{nombre}} a signalé un paiement de {{monto}} à {{recibe}} dans le san {{san}}. La personne qui reçoit le confirme.",
+      "ejemplos": {"nombre": "Carlos", "monto": "RD$ 1,500", "recibe": "Marta", "san": "San d’essai"}
     }
   ]
 }

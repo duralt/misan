@@ -74,9 +74,9 @@ def payload_estado(wamid="wamid.OUT1", estado="delivered", codigo=None, mensaje_
         "messaging_product": "whatsapp", "metadata": {"phone_number_id": phone_id}, "statuses": [st]}}]}]}
 
 
-def payload_plantilla(nombre="recordatorio_pago", evento="APPROVED"):
+def payload_plantilla(nombre="recordatorio_pago", evento="APPROVED", idioma="es"):
     return {"object": "whatsapp_business_account", "entry": [{"id": "WABA1", "changes": [{"field": "message_template_status_update",
-            "value": {"event": evento, "message_template_id": 1, "message_template_name": nombre, "message_template_language": "es"}}]}]}
+            "value": {"event": evento, "message_template_id": 1, "message_template_name": nombre, "message_template_language": idioma}}]}]}
 
 
 def payload_varios(*ids, wa=TEL):
@@ -137,6 +137,10 @@ class BaseFalsa:
     def plantilla(self, nombre, estado):
         self._fallar("plantilla")
         self.llamadas.append(("plantilla", nombre, estado))
+
+    def plantilla_idioma(self, nombre, idioma, estado):
+        self._fallar("plantilla_idioma")
+        self.llamadas.append(("plantilla_idioma", nombre, idioma, estado))
 
     def usuario_cambio(self, anterior, actual):
         self._fallar("usuario_cambio")
