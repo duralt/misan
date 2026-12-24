@@ -32,6 +32,7 @@ import '../widgets/seleccion.dart';
 import '../widgets/titulo_se_guarda.dart';
 import 'nuevo/duraciones_y_textos.dart';
 import 'nuevo/etiqueta_nuevo.dart';
+import 'nuevo/logica_nuevo.dart';
 import 'nuevo/piezas_nuevo.dart';
 
 export 'nuevo/duraciones_y_textos.dart';
@@ -229,52 +230,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   Map<String, Object?>? _excelAJson() {
     final DatosExcel? d = _excel;
-    if (d == null) return null;
-    return <String, Object?>{
-      'valor': d.valor,
-      'conEnlace': d.conEnlace,
-      'yoFila': d.yoFila,
-      'misUnidades': d.misUnidades,
-      'filas': <Map<String, Object?>>[
-        for (final FilaImportada f in d.filas)
-          <String, Object?>{
-            'n': f.nombre,
-            't': f.telefono,
-            'u': f.numeros,
-            'm': f.medio,
-            'fr': f.fraccion,
-            'to': f.total,
-            'f': f.fechaTexto,
-          },
-      ],
-    };
+    return d == null ? null : listaExcelAJson(d);
   }
-
-  FilaImportada _filaDeJson(Map<String, Object?> x) => FilaImportada(
-        nombre: x['n']! as String,
-        telefono: x['t']! as String,
-        numeros: x['u'] as int?,
-        medio: x['m']! as bool,
-        fraccion: x['fr']! as bool,
-        total: x['to'] as int?,
-        fechaTexto: x['f']! as String,
-      );
 
   void _leerExcelDeCampos(Map<String, Object?> c) {
     if (widget.excel != null) return;
     if (c['conExcel'] != true) return;
     try {
-      final Map<String, Object?> e = c['excel']! as Map<String, Object?>;
-      _excelRestaurado = DatosExcel(
-        valor: e['valor']! as int,
-        conEnlace: e['conEnlace']! as bool,
-        yoFila: e['yoFila'] as int?,
-        misUnidades: e['misUnidades'] as int?,
-        migrar: _migrar,
-        filas: <FilaImportada>[
-          for (final Object? x in e['filas']! as List<Object?>) _filaDeJson(x! as Map<String, Object?>),
-        ],
-      );
+      _excelRestaurado = listaExcelDeJson(c['excel']! as Map<String, Object?>, migrar: _migrar);
     } catch (_) {
       _listaPerdida = true;
     }
@@ -289,13 +252,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
   /// 0.34.0: lo que se dice si el servidor todavía no conoce las fechas a la medida (no se crea nada).
   static String get textoSinAMedida =>
       tr('Todavía no se pueden crear sanes con fechas a la medida. Actualiza en unos minutos.');
-
-  /// El servidor viejo rechaza `frecuencia: 'a_medida'` como dato malo (o la función no lo acepta).
-  static bool _noConoceAMedida(ErrorDeServidor e) =>
-      e.funcionNoExiste ||
-      e.original.contains('Revisa los datos del san') ||
-      e.original.contains('frecuencia_san') ||
-      e.original.contains('a_medida');
 
   Future<void> _crearReal(SanNuevo san) async {
     if (_creando) return;
@@ -319,7 +275,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       if (!mounted) return;
       setState(() {
         _creando = false;
-        _errorReal = san.aMedida && _noConoceAMedida(e) ? textoSinAMedida : e.mensaje;
+        _errorReal = san.aMedida && servidorSinAMedida(e) ? textoSinAMedida : e.mensaje;
       });
       return;
     } catch (_) {
@@ -342,24 +298,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
         avisar(context, tr('Creamos tu san. Revisa su gente desde aquí.'));
       }
     }
-  }
-
-  /// Lo que falta para cerrar solo el armado de Excel (nulo si está completo y válido para el servidor).
-  String? _faltaParaCerrar(Armado a, bool sorteo) {
-    if (a.sinDueno > 0) {
-      final int n = a.sinDueno;
-      return tr('Faltan {cantidadTexto} por repartir entre las personas.', {'cantidadTexto': cantidadTexto(n, a.escala)});
-    }
-    final List<String> r = <String>[
-      for (final (TipoRazon tipo, String x) in a.razonesConTipo)
-        if (!(sorteo && (tipo == TipoRazon.sinFecha || tipo == TipoRazon.fechaIncompleta))) x,
-    ];
-    if (r.isEmpty) return null;
-    final int sin = a.personasSinFecha;
-    if (!sorteo && sin > 0) {
-      return tr('Faltan {sin} {v1} por colocar en una fecha.', {'sin': sin, 'v1': sin == 1 ? tr('persona') : tr('personas')});
-    }
-    return '${r.first}.';
   }
 
   Future<void> _despuesDeCrear(NavigatorState nav, String id, SanNuevo san) async {
@@ -387,7 +325,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       if (a != null) {
         sanesReales.armadoPendiente[id] = a;
         final bool sorteo = san.orden == OrdenSan.sorteo;
-        final String? falta = avisos.isNotEmpty ? avisos.join(' ') : _faltaParaCerrar(a, sorteo);
+        final String? falta = avisos.isNotEmpty ? avisos.join(' ') : faltaParaCerrarArmado(a, sorteo);
         if (falta == null) {
           // Armado completo: se hace «Listo» aquí mismo y se aterriza en «Invitaciones».
           try {
@@ -500,20 +438,13 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     return jsonEncode(c);
   }
 
-  T _enum<T extends Enum>(List<T> valores, Object? nombre, T otro) {
-    for (final T v in valores) {
-      if (v.name == nombre) return v;
-    }
-    return otro;
-  }
-
   void _aplicar(Map<String, Object?> c) {
     _codigo = (c['codigo'] as String?) ?? _codigo;
     _migrar = (c['migrar'] as bool?) ?? _migrar;
     _leerExcelDeCampos(c);
     final Object? pr = c['pregunta'];
     // Un borrador de antes del paso a paso (con «paso») abre en el resumen.
-    _q = pr is String ? _enum(_Q.values, pr, _Q.queHacer) : (c.containsKey('paso') ? _Q.resumen : _Q.queHacer);
+    _q = pr is String ? valorPorNombre(_Q.values, pr, _Q.queHacer) : (c.containsKey('paso') ? _Q.resumen : _Q.queHacer);
     _editando = (c['editando'] as bool?) ?? false;
     _saltar = (c['saltar'] as bool?) ?? false;
     _vistas
@@ -538,15 +469,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _reparte.text = (c['reparte'] as String?) ?? _reparte.text;
     _topePers.text = (c['topePers'] as String?) ?? '';
     _participantes = (c['participantes'] as int?) ?? _participantes;
-    _modalidad = _enum(ModalidadSan.values, c['modalidad'], _modalidad);
+    _modalidad = valorPorNombre(ModalidadSan.values, c['modalidad'], _modalidad);
     _tope = (c['tope'] as int?) ?? _tope;
     _topeTocado = (c['topeTocado'] as bool?) ?? _topeTocado;
-    _asigna = _enum(AsignaNumeros.values, c['asigna'], _asigna);
+    _asigna = valorPorNombre(AsignaNumeros.values, c['asigna'], _asigna);
     _empezar = (c['empezar'] as int?) ?? _empezar;
     _nFechas = (c['nFechas'] as int?) ?? _nFechas;
     _medios = (c['medios'] as bool?) ?? _medios;
-    _pagoVia = _enum(PagoVia.values, c['pagoVia'], _pagoVia);
-    _frecuencia = _enum(Frecuencia.values, c['frecuencia'], _frecuencia);
+    _pagoVia = valorPorNombre(PagoVia.values, c['pagoVia'], _pagoVia);
+    _frecuencia = valorPorNombre(Frecuencia.values, c['frecuencia'], _frecuencia);
     _preset = (c['preset'] as int?) ?? _preset;
     _otroA = (c['otroA'] as int?) ?? _otroA;
     _otroB = (c['otroB'] as int?) ?? _otroB;
@@ -557,8 +488,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     _gracia = (c['gracia'] as int?) ?? _gracia;
     _gananciaOn = (c['gananciaOn'] as bool?) ?? _gananciaOn;
     _gananciaPct = ((c['gananciaPct'] as int?) ?? _gananciaPct).clamp(1, 10).toInt();
-    _orden = _enum(OrdenSan.values, c['orden'], _orden);
-    _cuando = _enum(CuandoRifa.values, c['cuando'], _cuando);
+    _orden = valorPorNombre(OrdenSan.values, c['orden'], _orden);
+    _cuando = valorPorNombre(CuandoRifa.values, c['cuando'], _cuando);
     _diasAntes = (c['diasAntes'] as int?) ?? _diasAntes;
     _entranSolos = (c['entranSolos'] as bool?) ?? _entranSolos;
     _hayExtras = (c['hayExtras'] as bool?) ?? _hayExtras;
@@ -1307,7 +1238,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             : tr('De {minPersonas} a {numerosMaximos} personas.', {'minPersonas': _minPersonas, 'numerosMaximos': numerosMaximos});
       case _Q.porFecha:
         if (_kFecha < 1 || _numeros % _kFecha != 0) {
-          return _kFecha < 1 ? tr('Escribe cuántos números cobran en cada fecha.') : _noPareja;
+          return _kFecha < 1 ? tr('Escribe cuántos números cobran en cada fecha.') : textoNoParejo(_numeros, _kFecha);
         }
         if (_numeros ~/ _kFecha < 2) return tr('Tiene que haber al menos 2 fechas: baja los números de cada fecha.');
         if (_cupoGrande) {
@@ -1340,16 +1271,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   /// Las fechas que tendría el san por números con lo respondido (0 si no cuadra).
   int get _fechasPorNumeros => _kFecha > 0 && _numeros > 0 && _numeros % _kFecha == 0 ? _numeros ~/ _kFecha : 0;
-
-  /// «12 números no se reparten parejo en grupos de 5. Prueba con 2, 3, 4 o 6.»
-  String get _noPareja {
-    final List<int> prueba = <int>[
-      for (int d = 1; d <= _numeros ~/ 2; d++)
-        if (_numeros % d == 0) d,
-    ];
-    final String sug = prueba.isEmpty ? '' : tr(' Prueba con {prueba}.', {'prueba': prueba.take(5).map((int d) => '$d').join(', ')});
-    return tr('{numeros} números no se reparten parejo de {kFecha} en {kFecha}.{sug}', {'numeros': _numeros, 'kFecha': _kFecha, 'sug': sug});
-  }
 
   bool _okDe(_Q q) {
     switch (q) {
@@ -1418,16 +1339,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     // a mano y esa persona cobra en varias fechas ([_excelVarios]).
     final List<DateTime> fechas = _fechasSan;
     if (fechas.isEmpty) return null;
-    for (int i = 0; i < ex.filas.length; i++) {
-      final FilaImportada f = ex.filas[i];
-      final DateTime? d = f.fecha;
-      if (d == null) continue;
-      if (!fechas.any((DateTime x) => x.year == d.year && x.month == d.month && x.day == d.day)) {
-        return tr('Fila {v1} · {nombre}: el {fechaCorta} {year} no es una fecha de este san. '
-            'Vuelve a «Traer desde Excel» y corrígela o déjala vacía.', {'v1': i + 1, 'nombre': f.nombre, 'fechaCorta': fechaCorta(d), 'year': d.year});
-      }
-    }
-    return null;
+    return textoFilaSinLugar(ex.filas, fechas);
   }
 
   bool get _puedeCrear => !_listaPerdida && _filaSinLugar == null && _paso1Ok && _diasOk && _primeroListo && (!_porNumeros || _fechasPorNumeros >= 2);
