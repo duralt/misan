@@ -13,7 +13,7 @@ import sys
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 MIGRACIONES = RAIZ / 'supabase' / 'migrations'
 # Estas las usan el panel de administración (se queda en español), la encuesta de la web y el robot de WhatsApp, no la app.
-FUERA = re.compile(r'^(admin_|panel_|encuesta_|wa_recibir$|wa_numero_compartido$)')
+FUERA = re.compile(r'^(admin_|panel_|encuesta_|wa_recibir$|wa_numero_compartido$|wa_texto$)')
 
 _SIN = {'int': 'integer', 'int4': 'integer', 'int8': 'bigint', 'int2': 'smallint', 'bool': 'boolean', 'varchar': 'text',
         'timestamptz': 'timestamp with time zone', 'decimal': 'numeric'}

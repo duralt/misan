@@ -3150,7 +3150,7 @@
 {"clave": "en esta maqueta no se manda ningún correo.", "donde": ["lib/pantallas/registro.dart"], "origen": "app"},
 {"clave": "en esta maqueta no se manda ningún correo. Escribe cualquier código menos 000000.", "donde": ["lib/pantallas/registro.dart"], "origen": "app"},
 {"clave": "en esta maqueta no se manda ningún mensaje. Escribe cualquier código menos 000000.", "donde": ["lib/pantallas/registro.dart"], "origen": "app"},
-{"clave": "en fechas a la medida", "donde": ["lib/pantallas/real/invitacion_real.dart"], "origen": "app"},
+{"clave": "en fechas a la medida", "donde": ["lib/pantallas/real/invitacion_real.dart", "supabase:editar_san"], "origen": "app"},
 {"clave": "en marcha", "donde": ["lib/pantallas/real/principal_real.dart", "lib/widgets/resumen_san.dart"], "origen": "app"},
 {"clave": "en tu fecha de cobro no pagas", "donde": ["lib/pantallas/real/pagos_real.dart"], "origen": "app"},
 {"clave": "en tus {veces} fechas de cobro no pagas", "donde": ["lib/pantallas/real/pagos_real.dart"], "origen": "app"},
