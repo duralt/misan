@@ -26,7 +26,19 @@ external _Documento get _documento;
 
 extension type _Documento._(JSObject _) implements JSObject {
   external String get visibilityState;
+  external set title(String t);
+  external _Raiz get documentElement;
   external void addEventListener(String tipo, JSFunction f);
+}
+
+extension type _Raiz._(JSObject _) implements JSObject {
+  external set lang(String idioma);
+}
+
+/// Pone `<html lang>` y el título de la pestaña.
+void ponerIdiomaDeLaPagina(String idioma, String titulo) {
+  _documento.documentElement.lang = idioma;
+  _documento.title = titulo;
 }
 
 /// Lee [ruta] (relativa a la base de la app) sin caché. Si no se puede (sin red, 404), null.

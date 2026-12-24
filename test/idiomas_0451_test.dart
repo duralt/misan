@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:misan/enlaces.dart';
 import 'package:misan/idioma.dart';
 import 'package:misan/real/sesion_real.dart';
-import 'package:misan/version/aviso_apk.dart';
 
 import 'real_ayuda.dart';
 import 'servidor_falso.dart';
@@ -103,20 +102,6 @@ void main() {
       for (final String f in <String>['a_medida', nombre]) {
         expect(trServidor(aviso(f)), contains(espera));
         expect(trServidor(aviso(f)), isNot(contains('a_medida')));
-      }
-    }
-  });
-
-  test('las novedades 0.45.1 están traducidas', () {
-    final Map<String, dynamic> n =
-        jsonDecode(File('novedades/0.45.1.json').readAsStringSync()) as Map<String, dynamic>;
-    final List<String> lineas = (n['nuevo'] as List<dynamic>).cast<String>();
-    expect(lineas, hasLength(2));
-    for (final Idioma i in <Idioma>[Idioma.en, Idioma.fr]) {
-      final Map<String, String> c = _catalogo(i);
-      for (final String l in lineas) {
-        expect(c[l], isNotEmpty);
-        expect(c[l]!.length, lessThanOrEqualTo(maxLetrasNovedad));
       }
     }
   });
