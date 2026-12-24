@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Comprueba las páginas de portada/ (español y, con traducir.py, inglés y francés). Sale con error si algo falla."""
-import hashlib, importlib.util, os, re, sys
+import hashlib, html, importlib.util, json, os, re, sys
 
 RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 h = open(RUTA, encoding="utf-8").read()
@@ -184,8 +184,74 @@ if os.path.isfile(os.path.join(RAIZ, "tools", "generar_legales.py")):
     traducir = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(traducir)
     fallos += traducir.comprobar()
+    spec = importlib.util.spec_from_file_location("generar_legales", os.path.join(RAIZ, "tools", "generar_legales.py"))
+    legales = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(legales)
+    textos, version = legales.leer_cadenas()
+    for p in legales.PAGINAS:  # lo mismo que «generar_legales.py --comprobar»
+        r = os.path.join(os.path.dirname(RUTA), p["dir"], "index.html")
+        if os.path.isfile(r):
+            with open(r, encoding="utf-8", newline="") as f:
+                exige(legales.sin_bloques(f.read()) == legales.pagina(p, textos, version),
+                      "%s: desincronizada (corre: python3 -I tools/generar_legales.py y después portada/traducir.py)" % p["dir"])
 else:
     fallos.append("falta tools/generar_legales.py")
+
+# Buscadores e íconos: robots, sitemap = páginas que existen, 404, íconos con su tamaño y manifiesto.
+AQUI = os.path.dirname(RUTA)
+
+
+def lee(nombre, binario=False):
+    r = os.path.join(AQUI, nombre)
+    if not os.path.isfile(r):
+        fallos.append("falta portada/" + nombre)
+        return b"" if binario else ""
+    with open(r, "rb") as f:
+        d = f.read()
+    return d if binario else d.decode("utf-8")
+
+
+robots = lee("robots.txt")
+exige("Sitemap: https://misan.do/sitemap.xml" in robots and "Allow: /" in robots and "Disallow" not in robots, "robots.txt debe permitir todo y apuntar al sitemap")
+hay = set()
+for d, _, fs in os.walk(AQUI):
+    if "index.html" in fs:
+        r = os.path.relpath(d, AQUI).replace(os.sep, "/")
+        hay.add("https://misan.do/" + ("" if r == "." else r + "/"))
+locs = re.findall(r"<loc>([^<]+)</loc>", lee("sitemap.xml"))
+exige(len(locs) == len(set(locs)) and set(locs) == hay, "sitemap.xml no coincide con las páginas que existen: %s" % sorted(set(locs) ^ hay))
+for nombre, lado, tipo in (("icono-192.png", 192, 6), ("icono-512.png", 512, 6), ("apple-touch-icon.png", 180, 2)):
+    d = lee(nombre, True)  # tipo 2 = RGB, sin transparencia; 6 = RGBA
+    exige(d[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(d[16:20], "big") == int.from_bytes(d[20:24], "big") == lado and d[25] == tipo,
+          "%s debe ser un PNG de %d×%d%s" % (nombre, lado, lado, " sin transparencia" if tipo == 2 else ""))
+ico = lee("favicon.ico", True)
+exige(ico[:4] == b"\0\0\1\0" and sorted(ico[6 + 16 * k] for k in range(ico[4])) == [16, 32, 48], "favicon.ico debe traer 16, 32 y 48")
+try:
+    mani = json.loads(lee("site.webmanifest"))
+    exige(mani["name"] == "MiSan" and mani["start_url"] == "/" and {x["src"] for x in mani["icons"]} == {"/icono-192.png", "/icono-512.png"}, "site.webmanifest: nombre, start_url o íconos")
+except (ValueError, KeyError) as e:
+    fallos.append("site.webmanifest no se puede leer: %r" % e)
+h404 = lee("404.html")
+exige('name="robots" content="noindex"' in h404 and "<script" not in h404 and "http://" not in h404, "404.html: noindex, sin JavaScript y sin http://")
+exige(set(re.findall(r'<a [^>]*href="([^"]+)"', h404)) == {"/", "/en/", "/fr/"}, "404.html: solo enlaza a /, /en/ y /fr/")
+exige(not re.search(r"(?:href|src)=\"(?!/|data:)|url\((?!/)", h404), "404.html: todas las rutas deben ser absolutas (se sirve desde cualquier ruta)")
+exige(set(re.findall(r"/fuentes/([a-z0-9.-]+\.woff2)", h404)) <= fdisco, "404.html: nombra una fuente que no existe")
+exige("traducir" not in globals() or traducir.ICONOS in h404, "404.html: los enlaces de los íconos no son los de las demás páginas")
+exige("ganancia" not in h404.lower(), "404.html: la palabra «ganancia» no se usa")
+
+# En todas las páginas: letra en rem (la película es un dibujo y va aparte), nada de Google Fonts y «Saltar al contenido».
+for u in sorted(hay):
+    rel = u[len("https://misan.do/"):] + "index.html"
+    t = lee(rel)
+    css = "".join(re.findall(r"<style>(.*?)</style>", t, re.S)).split("/* == película")
+    css = css[0] + css[1][css[1].find("</style>"):] if len(css) > 1 else css[0]
+    exige(not re.search(r"font-size:[^;}]*\dpx|font:\d+ [\d.]+px", css), rel + ": hay un tamaño de letra en px (va en rem: px ÷ 16)")
+    exige("fonts.googleapis" not in t and "fonts.gstatic" not in t, rel + ": no puede usar Google Fonts")
+    exige(re.search(r'<body>\s*<a class="salta" href="#(contenido|app)">', t), rel + ": «Saltar al contenido» debe ser lo primero del <body>")
+exige(texto.count("© 2026 MiSan") == 1, "el pie debe decir «© 2026 MiSan» una vez")
+# El molde «Frase. No tal cosa.»: como mucho una vez en lo que se ve de la portada.
+moldes = re.findall(r"[^.!?]*[.!]\s+No\s[^.!?]*[.!?]", re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<!--.*?-->|<style.*?</style>", " ", vis, flags=re.S)))))
+exige(len(moldes) <= 1, "el molde «X. No Y.» se repite: %s" % [m.strip()[-90:] for m in moldes])
 
 if fallos:
     print("FALLA:")
