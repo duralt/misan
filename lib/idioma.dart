@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show AssetBundle, ByteData, rootBundle;
 
 import 'almacen/almacen.dart';
+import 'version/pagina.dart';
 
 /// Un idioma de la app. [nombre] va escrito en su propio idioma y no se traduce.
 enum Idioma {
@@ -313,9 +314,14 @@ Future<Map<String, String>?> _cargar(Idioma idioma) async {
   }
 }
 
+/// Cómo se le dice el idioma a la página web (`<html lang>` y el título); en Android no hace nada.
+@visibleForTesting
+void Function(String idioma, String titulo) escribirEnLaPagina = ponerIdiomaDeLaPagina;
+
 void _poner(Idioma idioma, Map<String, String> catalogo) {
   _catalogo = catalogo;
   _enUso.value = idioma;
+  escribirEnLaPagina(idioma.codigo, 'MiSan'); // idiomas: no
 }
 
 /// Cuenta los cambios pedidos: si mientras se lee un catálogo se pide otro idioma, gana el último.

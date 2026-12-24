@@ -1,5 +1,4 @@
 import 'red_de_seguridad.dart';
-import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -59,6 +58,7 @@ import 'widgets/boton_demo.dart' show rastroDeRutas;
 import 'widgets/franja_fallo.dart';
 import 'widgets/marco_escritorio.dart';
 import 'real/fallos.dart';
+import 'real/registro_errores.dart';
 import 'real/caja_negra.dart';
 import 'version/aviso_apk.dart' show avisoApk;
 
@@ -99,23 +99,12 @@ Future<void> main() async {
   // Solo en el modo real (compilado con las llaves) se conecta a Supabase; si no se puede,
   // la app abre igual, con la marca y un botón para reintentar.
   if (modoReal) {
-    // Los fallos se le ofrecen a la persona para reportarlos (sin quitar lo que ya hacía cada gancho).
+    // Los fallos se le ofrecen a la persona para reportarlos (ver red_de_seguridad.dart).
     fallos.activo = true;
     fallos.pantalla = () => rutaVisible.value ?? '/';
-    final void Function(FlutterErrorDetails)? alErrorAnterior = FlutterError.onError;
-    FlutterError.onError = (FlutterErrorDetails d) {
-      fallos.alExcepcion(d.exception);
-      if (alErrorAnterior != null) {
-        alErrorAnterior(d);
-      } else {
-        FlutterError.presentError(d);
-      }
-    };
-    final bool Function(Object, StackTrace)? alErrorDePlataforma = PlatformDispatcher.instance.onError;
-    PlatformDispatcher.instance.onError = (Object e, StackTrace pila) {
-      fallos.alExcepcion(e);
-      return alErrorDePlataforma?.call(e, pila) ?? false;
-    };
+    // Y se anotan solos en el servidor (unos pocos, sin datos personales).
+    registroErrores.activo = true;
+    registroErrores.ruta = fallos.pantalla;
     // El enlace con el que se abrió la página (p. ej. «/u/<código>») se lee ANTES del primer
     // runApp: mientras se conecta, la pantalla de espera le informa su ruta al navegador y el
     // motor web da por perdida la del enlace (la app abría en Inicio en vez de en la invitación).
