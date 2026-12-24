@@ -7,6 +7,8 @@ fuentes de portada/fuentes/. NO es parte del sitio: el workflow de publicar debe
 (ver LEEME.md, «Encuesta»).  Uso: python3 portada/generar_encuesta_imagen.py
 Con --iconos dibuja, en cambio, favicon.ico, icono-192.png, icono-512.png y apple-touch-icon.png a partir del SVG
 que la portada lleva en línea como favicon (necesita Pillow), y termina.
+Con --pelicula dibuja el cuadro final de la película (recursos/pelicula-cel y pelicula-pc.<huella>.webp), lo que se ve sin
+JavaScript, y termina: hay que correrlo si cambia la película y después traducir.py, que corrige las referencias.
 """
 import base64, hashlib, io, pathlib, re, sys, tempfile
 from playwright.sync_api import sync_playwright
@@ -41,6 +43,43 @@ def iconos():
 
 if "--iconos" in sys.argv[1:]:
     iconos()
+    sys.exit(0)
+
+
+def pelicula():
+    """El cuadro final, tal como queda con «reducir movimiento». Se dibuja al doble para pantallas finas."""
+    import functools, http.server, threading
+    from PIL import Image
+
+    class Calla(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Calla, directory=str(RAIZ)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        for nombre, ancho, caja in (("cel", 430, ".e-escena"), ("pc", 1280, ".e-ancha")):
+            pg = b.new_page(viewport={"width": ancho, "height": 900}, device_scale_factor=2, reduced_motion="reduce")
+            pg.goto("http://127.0.0.1:%d/" % srv.server_address[1])
+            pg.add_style_tag(content=".peli-boton{visibility:hidden}")
+            pg.evaluate("document.fonts.ready")
+            pg.wait_for_timeout(400)
+            im = Image.open(io.BytesIO(pg.locator(caja).screenshot())).convert("RGB")
+            mide = (780, 920) if nombre == "cel" else (2400, 920)
+            assert im.width == mide[0] and 0 <= im.height - mide[1] <= 2, im.size  # la caja puede caer a medio píxel
+            im = im.crop((0, 0) + mide)
+            sal = io.BytesIO()
+            im.save(sal, "WEBP", quality=88, method=6)
+            for v in (RAIZ / "recursos").glob("pelicula-%s.*.webp" % nombre):
+                v.unlink()
+            f = "pelicula-%s.%s.webp" % (nombre, hashlib.sha256(sal.getvalue()).hexdigest()[:8])
+            (RAIZ / "recursos" / f).write_bytes(sal.getvalue())
+            print(f, len(sal.getvalue()) // 1024, "KB")
+        b.close()
+
+
+if "--pelicula" in sys.argv[1:]:
+    pelicula()
     sys.exit(0)
 
 FUE = RAIZ / "fuentes"

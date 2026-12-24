@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """Páginas de misan.do en inglés y francés, a partir del HTML en español. Solo biblioteca estándar.
 
-  python3 -I portada/traducir.py              pone al día los bloques de idioma de las páginas en español y genera portada/en, portada/fr y sitemap.xml
+  python3 -I portada/traducir.py              pone al día los bloques de idioma de las páginas en español y genera portada/en, portada/fr y sitemap.xml;
+                                              también renombra lo de portada/recursos/ con su huella y corrige las referencias
                                               (si cambiaron los textos legales, antes: python3 -I tools/generar_legales.py)
   python3 -I portada/traducir.py --comprobar  sale con 1 si algo está viejo, falta, sobra o quedó en español
   python3 -I portada/traducir.py --faltan en  imprime en JSON las claves que le faltan a ese idioma
 
 Catálogos: portada/idiomas/{en,fr}.json, «español → traducción». La clave es el texto tal como está en el fuente; las
 etiquetas de dentro salen numeradas (<1>…</1>) y los huecos {x} y {%x%} se copian igual. Con data-ctx="algo" en el
-elemento, la clave termina en «|algo» (el mismo español con otra traducción). En el JS se traduce solo tr('…').
+elemento, la clave termina en «|algo» (el mismo español con otra traducción). En el JS se traduce solo tr('…') y lo que
+va marcado como HTML: /*html*/`…`.
+
+Recursos: el CSS y el JS viven en portada/recursos/ como nombre.<huella>.css o .js (8 cifras del sha256 de su contenido).
+Se edita ese mismo archivo y este programa le cambia el nombre. De cada JS genera nombre.en.<huella>.js y nombre.fr.<huella>.js.
 """
+import hashlib
 import html
 import importlib.util
 import json
@@ -21,6 +27,11 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 IDIOMAS = ("en", "fr")
 PAGINAS = {"": "index.html", "encuesta/": "encuesta/index.html", "terminos/": "terminos/index.html", "privacidad/": "privacidad/index.html"}
 LEGALES = ("terminos/", "privacidad/")
+# Lo que se edita a mano en portada/recursos/ (además de las imágenes pelicula-*.webp, que hace generar_encuesta_imagen.py --pelicula).
+CSS = ("comun.css", "portada.css", "pelicula.css", "encuesta.css")
+JS = ("portada.js", "pelicula.js", "encuesta.js")
+# Las dos fuentes de lo primero que se ve en cualquier página: los títulos y el texto normal.
+PRECARGA = ("fraunces", "plex-400")
 NOMBRE = {"es": "Español", "en": "English", "fr": "Français"}
 LOCALE = {"es": "es_DO", "en": "en_US", "fr": "fr_FR"}
 ETIQUETA = {"es": "Idioma", "en": "Language", "fr": "Langue"}
@@ -48,47 +59,6 @@ ICONOS = """<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/icono-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">"""
-CSS_IDIOMAS = """<style>
-.idi{display:flex;align-items:center;font-size:.8125rem;font-weight:600;line-height:1}
-.idi a{min-width:44px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
-.idi a[aria-current]{text-decoration:none;font-weight:700}
-.oscuro .idi a[aria-current],.hero .idi a[aria-current]{color:#F2B33D}
-.idi i{font-style:normal;opacity:.6;margin:0 -8px}
-.idi-n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.idi-pie{margin-left:-13px}
-.cab-sitio,.cab{flex-wrap:wrap;row-gap:0}
-.cab-sitio .idi,.cab .idi{order:-1;flex:0 0 calc(100% + 13px);justify-content:flex-end;margin:-10px -13px -4px 0}
-.hero>.idi{grid-column:1/-1;justify-self:end;margin:-14px -13px -16px 0}
-.col>.idi{justify-content:center;margin:-6px 0 6px;color:var(--suave)}
-.hero[hidden]~.idi{display:none}
-@media (max-width:359.98px){.cab-sitio nav a:not(.entrar){display:none}.hero.ini .anillo{width:104px}}
-@media (min-width:640px){.cab .entrar{margin-left:auto}.cab .idi{order:0;flex:0 0 auto;margin:0 -13px 0 0}}
-@media (min-width:1024px){.cab-sitio nav{margin-left:auto}.cab-sitio .idi{order:0;flex:0 0 auto;margin:0 -13px 0 4px}.pie .w>.idi{grid-column:1;grid-row:3}}
-/* celular y tableta: tres zonas de 44 px que no se pisan (en escritorio, con ratón, las letras van más juntas) */
-@media (max-width:1023.98px){
-.idi i{width:0;margin:0;display:flex;justify-content:center;transform:translateX(3.5px);pointer-events:none}
-.idi:not(.idi-pie) a{position:relative}.cab-sitio .idi a::before,.cab .idi a::before{content:"";position:absolute;inset:-4px 0 0}
-.cab-sitio>a,.cab-sitio nav a,.cab>a{position:relative;z-index:1}
-.idi a+i~i{transform:translateX(-3.5px)}
-.idi a:first-child{padding-left:14px}.idi a:last-child{padding-right:14px}
-.idi-pie{margin-left:-20px}
-.cab-sitio .idi,.cab .idi{flex-basis:calc(100% + 20px);margin-right:-20px}
-.hero>.idi{margin-right:-20px;position:relative;z-index:1}
-.pie nav a{position:relative}.pie nav a::before{content:"";position:absolute;inset:0 -6px}
-}
-@media (min-width:640px) and (max-width:1023.98px){.cab .idi{flex-basis:auto}}
-.chips-3 .chip:not(:lang(es)){white-space:normal;line-height:1.15}
-.en-tu{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;background:#FCEBC2;color:#241612;font-size:.875rem;line-height:1.3}
-.en-tu[hidden],.en-tu a[hidden]{display:none}
-.en-tu a{min-height:44px;display:inline-flex;align-items:center;padding:0 8px;color:#7A2416;font-weight:600}
-.en-tu button{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:inherit;font-size:1.25rem;line-height:1;cursor:pointer}
-.nota-idi{padding:14px 16px;border-radius:14px;background:#FCEBC2}
-/* «Saltar al contenido»: primer elemento enfocable; solo se ve al llegar con el teclado */
-.salta{position:absolute;z-index:60;left:8px;top:-120px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;padding:8px 18px;border-radius:12px;background:#F2B33D;color:#241612!important;font-size:1rem;font-weight:600}
-.salta:focus{top:8px}
-.hoja-ej a,.lista a,.ya a,.texto a,.nota-idi a{position:relative;z-index:2;padding:14px 0} /* zona táctil: el relleno de un texto en línea no mueve nada */
-[tabindex="-1"]:focus{outline:none}
-</style>"""
 
 AVISO_LEGAL = {
     "en": 'This is a translation to help you read this page. The Spanish version is the one that counts: <a href="/%s" hreflang="es">read it in Spanish</a>.',
@@ -102,8 +72,8 @@ def ruta(idioma, pagina):
 
 # ---------- datos para buscadores ----------
 def preguntas():
-    """Las preguntas y respuestas de la portada, tal como están en el arreglo GRUPOS de su JS."""
-    src = lee(PAGINAS[""])
+    """Las preguntas y respuestas de la portada, tal como están en el arreglo GRUPOS de recursos/portada.<huella>.js."""
+    src = lee("recursos/" + recursos()["portada.js"])
     m = re.search(r"var GRUPOS = \[(.*?)\n    \];", src, re.S)
     return re.findall(r"\[tr\('([^'\\]*)'\), tr\('([^'\\]*)'\)\]", m.group(1)) if m else []
 
@@ -137,6 +107,66 @@ def mapa():
     return "\n".join(r) + "\n</urlset>\n"
 
 
+# ---------- recursos con huella (portada/recursos/) ----------
+RE_RECURSO = re.compile(r"\b([a-z-]+(?:\.(?:%s))?)\.([0-9a-f]{8})\.(css|js|webp)\b" % "|".join(IDIOMAS))
+
+
+def huella(datos):
+    return hashlib.sha256(datos.encode("utf-8") if isinstance(datos, str) else datos).hexdigest()[:8]
+
+
+def con_huella(nombre, datos):
+    base, ext = nombre.rsplit(".", 1)
+    return "%s.%s.%s" % (base, huella(datos), ext)
+
+
+def recursos():
+    """{nombre sin huella: nombre del archivo} de lo que hay en portada/recursos/. Falla si falta uno o hay dos versiones."""
+    r = {}
+    for f in sorted(os.listdir(os.path.join(AQUI, "recursos"))):
+        m = RE_RECURSO.fullmatch(f)
+        if not m:
+            raise ValueError("recursos/%s: el nombre debe ser nombre.<huella de 8 cifras>.css, .js o .webp" % f)
+        clave = "%s.%s" % (m.group(1), m.group(3))
+        if clave in r:
+            raise ValueError("recursos/: hay dos versiones de %s" % clave)
+        r[clave] = f
+    falta = sorted(set(CSS + JS) - set(r))
+    if falta:
+        raise ValueError("recursos/: falta %s" % ", ".join(falta))
+    return r
+
+
+def precarga():
+    """Los archivos de PRECARGA, tal como los nombra recursos/comun.<huella>.css."""
+    css = lee("recursos/" + recursos()["comun.css"])
+    return [re.search(r"fuentes/(%s\.[0-9a-f]{8}\.woff2)" % re.escape(f), css).group(1) for f in PRECARGA]
+
+
+def pon_huellas(src, hay, idioma="es"):
+    """Cada recursos/nombre.<huella>.ext de la página, con la huella de hoy (y en en/fr, el JS de ese idioma)."""
+    def cambia(m):
+        clave = "%s.%s" % (m.group(1), m.group(3))
+        if idioma != "es" and clave in JS:
+            clave = clave[:-3] + ".%s.js" % idioma
+        return "recursos/" + hay.get(clave, m.group(0)[len("recursos/"):])
+    return re.sub(r"\brecursos/" + RE_RECURSO.pattern, cambia, src)
+
+
+def renombra():
+    """Le pone a cada recurso editado a mano la huella de su contenido. Devuelve los cambios de nombre."""
+    cambios = []
+    for clave, f in recursos().items():
+        if re.search(r"\.(?:%s)\.js$" % "|".join(IDIOMAS), clave):
+            continue
+        with open(os.path.join(AQUI, "recursos", f), "rb") as a:
+            nuevo = con_huella(clave, a.read())
+        if nuevo != f:
+            os.rename(os.path.join(AQUI, "recursos", f), os.path.join(AQUI, "recursos", nuevo))
+            cambios.append((f, nuevo))
+    return cambios
+
+
 # ---------- bloques que escribe este programa (en los tres idiomas) ----------
 def bloque(tipo, idioma, pagina):
     if tipo == "cabeza":
@@ -151,7 +181,10 @@ def bloque(tipo, idioma, pagina):
         r.append(ICONOS)
         if pagina == "":
             r.append('<script type="application/ld+json">%s</script>' % datos_estructurados(idioma))
-        return "\n".join(r) + "\n" + CSS_IDIOMAS
+        raiz = {"": "", "encuesta/": "../"}.get(pagina, "/") if idioma == "es" else "/"
+        r += ['<link rel="preload" as="font" type="font/woff2" href="%sfuentes/%s" crossorigin>' % (raiz, f) for f in precarga()]
+        r.append('<link rel="stylesheet" href="%srecursos/%s">' % (raiz, recursos()["comun.css"]))
+        return "\n".join(r)
     if tipo in ("arriba", "pie"):
         r = []
         for i in NOMBRE:
@@ -206,7 +239,7 @@ def lee(rel):
 def fuente_es(pagina):
     """La página en español como debe estar guardada: con sus bloques de idioma al día."""
     src = legal_base(pagina) if pagina in LEGALES else lee(PAGINAS[pagina])
-    return pon_bloques(src, "es", pagina)
+    return pon_huellas(pon_bloques(src, "es", pagina), recursos())
 
 
 # ---------- lectura del HTML ----------
@@ -217,6 +250,7 @@ EN_LINEA = {"a", "em", "strong", "b", "span", "small", "br"}
 ATRIBUTOS = ("alt", "title", "aria-label", "placeholder", "data-t")
 METAS = ("description", "og:title", "og:description", "og:image:alt", "twitter:title", "twitter:description")
 RE_TR = re.compile(r"\btr\('((?:[^'\\\n]|\\.)*)'")
+RE_HTML_JS = re.compile(r"/\*html\*/`([^`]*)`")  # HTML dentro del JS (la plantilla de la calculadora y la película)
 RE_JS = re.compile(r"/\*.*?\*/|//[^\n]*|(?<=[(,=:!&|?{};\[])\s*/(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/[gimsuy]*|"
                    r"(?P<tr>\btr\()?'(?P<s>(?:[^'\\\n]|\\.)*)'|\"(?P<d>(?:[^\"\\\n]|\\.)*)\"", re.S)
 
@@ -274,9 +308,12 @@ def arbol(src, ini, fin):
 class Pagina:
     """Recorre un HTML y junta los trozos traducibles: (ini, fin, clave, etiquetas, clase)."""
 
-    def __init__(self, src):
+    def __init__(self, src, es_js=False):
         self.src, self.trozos, self.js = src, [], []
-        self.recorre(arbol(src, 0, len(src)), "")
+        if es_js:
+            self.guion(0, len(src))
+        else:
+            self.recorre(arbol(src, 0, len(src)), "")
 
     def anota(self, ini, fin, clase, ctx="", tags=None):
         crudo = self.src[ini:fin]
@@ -323,11 +360,7 @@ class Pagina:
     def recorre(self, n, ctx):
         if n.tipo == "script":
             m = re.match(r"<script\b([^>]*)>(.*)</script>$", self.src[n.ini:n.fin], re.S | re.I)
-            a = n.ini + m.start(2)
-            if 'id="tpl"' in m.group(1):
-                self.recorre(arbol(self.src, a, a + len(m.group(2))), "")
-            else:
-                self.guion(a, a + len(m.group(2)))
+            self.guion(n.ini + m.start(2), n.ini + m.end(2))
             return
         if n.tipo != "el":
             return
@@ -372,6 +405,13 @@ class Pagina:
                 self.solo_atributos(h)
 
     def guion(self, a, b):
+        for m in RE_HTML_JS.finditer(self.src, a, b):
+            self.literales(a, m.start())
+            self.recorre(arbol(self.src, m.start(1), m.end(1)), "")
+            a = m.end()
+        self.literales(a, b)
+
+    def literales(self, a, b):
         for m in RE_JS.finditer(self.src, a, b):
             s = m.group("s") if m.group("s") is not None else m.group("d")
             if s is None:
@@ -406,14 +446,15 @@ def huecos(t):
 
 def rutas(src, idioma):
     src = re.sub(r"url\((?:\.\./)?fuentes/", "url(/fuentes/", src)
-    src = re.sub(r"([\"'])(?:\.\./)?(videos|compartir)/", r"\1/\2/", src)
+    src = re.sub(r"([\"'])(?:\.\./)?(videos|compartir|recursos)/", r"\1/\2/", src)
     src = re.sub(r"([\"'])(https://misan\.do)?/android/(?=\1)", lambda m: "%s%s/android/%s/" % (m.group(1), m.group(2) or "", idioma), src)
     return re.sub(r"([\"'])(https://misan\.do)?/((?:encuesta|terminos|privacidad)/)?(?=\1)",
                   lambda m: "%s%s/%s/%s" % (m.group(1), m.group(2) or "", idioma, m.group(3) or ""), src)
 
 
-def genera(src, idioma, pagina, cat):
-    p = Pagina(src)
+def traduce(src, cat, es_js=False):
+    """(src con todos sus trozos traducidos, claves que faltan)."""
+    p = Pagina(src, es_js)
     cambios, faltan = [], []
     for ini, fin, clave, etiquetas, clase in p.trozos:
         t = cat.get(clave)
@@ -441,14 +482,24 @@ def genera(src, idioma, pagina, cat):
         if etiquetas:
             t = aplica(t, etiquetas, p, dentro.get((ini, fin), []))
         src = src[:ini] + t + src[fin:]
+    return src, faltan
+
+
+def genera_js(src, idioma, cat):
+    src, faltan = traduce(src, cat, es_js=True)
+    aviso = "/* Generado por portada/traducir.py desde el archivo en español: no se edita a mano. */\n"
+    return aviso + ajusta_pelicula(rutas(src, idioma)), faltan
+
+
+def genera(src, idioma, pagina, cat, hay):
+    """hay: nombres con huella de los recursos, incluidos los JS ya traducidos."""
+    src, faltan = traduce(src, cat)
     src = re.sub(r'<html lang="[^"]*"', '<html lang="%s"' % idioma, src, count=1)
     src = src.replace('<meta property="og:locale" content="es_DO">', '<meta property="og:locale" content="%s">' % LOCALE[idioma])
     src = rutas(RE_BLOQUE.sub(lambda m: "<!--idiomas:%s--><!--/idiomas-->" % m.group(1), src), idioma)
-    if pagina == "":
-        src = ajusta_pelicula(src)
     if pagina in LEGALES:
         src = src.replace('<article class="texto">\n', '<article class="texto">\n<p class="nota-idi">%s</p>\n' % (AVISO_LEGAL[idioma] % pagina), 1)
-    src = pon_bloques(src, idioma, pagina)
+    src = pon_huellas(pon_bloques(src, idioma, pagina), hay, idioma)
     src = src.replace("<html ", "<!-- Generado por portada/traducir.py desde la página en español: no se edita a mano. -->\n<html ", 1)
     return src, faltan
 
@@ -456,7 +507,7 @@ def genera(src, idioma, pagina, cat):
 def ajusta_pelicula(src):
     """Los globos de la película miden lo que mide el texto en español: el traducido se centra y no se estira."""
     src = re.sub(r' textLength="[^"]*" lengthAdjust="[^"]*"', "", src)
-    return re.sub(r'(<rect x="0" y="0" width="([\d.]+)" height="(?:26|3\d|4\d)(?:\.\d+)?" [^>]*></rect><text (?:data-ctx="\w+" )?)x="1[17]"',
+    return re.sub(r'(<rect x="0" y="0" width="([\d.]+)" height="(?:26|3\d|4\d)(?:\.\d+)?" [^>]*/><text (?:data-ctx="\w+" )?)x="1[17]"',
                   lambda m: '%sx="%g" text-anchor="middle"' % (m.group(1), float(m.group(2)) / 2), src)
 
 
@@ -515,9 +566,41 @@ def revisa_catalogo(idioma, cat, claves):
     return mal
 
 
+def revisa_generado(rel, p, src, idioma):
+    """Segunda red: se vuelve a leer lo generado y se busca español en lo que se ve."""
+    mal = []
+    for t in p.trozos:
+        w = queda_espanol(t[2], idioma)
+        if w:
+            mal.append("portada/%s: español suelto («%s») en «%s»" % (rel, w, t[2]))
+    mal += ["portada/%s: texto del JS sin traducir: %s" % (rel, s) for s in p.js]
+    if "fonts.googleapis" in src or "http://" in src:
+        mal.append("portada/%s: algo externo" % rel)
+    return mal
+
+
 def comprobar():
     """Lista de fallos (vacía si todo está bien)."""
-    mal, claves, paginas = [], set(), {}
+    mal, claves, paginas, guiones = [], set(), {}, {}
+    try:
+        hay = recursos()
+        precarga()
+    except (OSError, ValueError, AttributeError) as e:
+        return ["portada/recursos: %s (corre: python3 -I portada/traducir.py)" % e]
+    for clave, f in hay.items():
+        with open(os.path.join(AQUI, "recursos", f), "rb") as a:
+            if con_huella(clave, a.read()) != f:
+                mal.append("la huella de recursos/%s no es la de su contenido (corre: python3 -I portada/traducir.py)" % f)
+    for clave in JS:
+        guiones[clave] = lee("recursos/" + hay[clave])
+        try:
+            p = Pagina(guiones[clave], es_js=True)
+        except ValueError as e:
+            return mal + ["recursos/%s: %s" % (hay[clave], e)]
+        claves |= {t[2] for t in p.trozos}
+        mal += ["recursos/%s: texto del JS sin tr('…'): %s" % (hay[clave], s) for s in p.js]
+    if lee("404.html") != pon_huellas(lee("404.html"), hay):
+        mal.append("portada/404.html nombra un recurso viejo (corre: python3 -I portada/traducir.py)")
     for pag, rel in PAGINAS.items():
         try:
             src = fuente_es(pag)
@@ -537,25 +620,28 @@ def comprobar():
             mal.append("idiomas/%s.json: %s" % (idioma, e))
             continue
         mal += revisa_catalogo(idioma, cat, claves)
+        de_js = {}
+        for clave, src in guiones.items():
+            suya = clave[:-3] + ".%s.js" % idioma
+            nuevo, _ = genera_js(src, idioma, cat)
+            de_js[suya] = con_huella(suya, nuevo)
+            if hay.get(suya) != de_js[suya] or lee("recursos/" + hay[suya]) != nuevo:
+                mal.append("portada/recursos: %s falta o está viejo (corre: python3 -I portada/traducir.py)" % suya)
+                continue
+            mal += revisa_generado("recursos/" + hay[suya], Pagina(nuevo, es_js=True), nuevo, idioma)
         for pag, src in paginas.items():
             rel = idioma + "/" + PAGINAS[pag]
-            nuevo, _ = genera(src, idioma, pag, cat)
+            nuevo, _ = genera(src, idioma, pag, cat, dict(hay, **de_js))
             if not os.path.isfile(os.path.join(AQUI, rel)):
                 mal.append("falta portada/%s" % rel)
                 continue
-            hay = lee(rel)
-            if hay != nuevo:
+            guardada = lee(rel)
+            if guardada != nuevo:
                 mal.append("portada/%s está viejo (corre: python3 -I portada/traducir.py)" % rel)
-            # Segunda red: se vuelve a leer el generado y se busca español en lo que se ve.
-            g = Pagina(RE_BLOQUE.sub("", hay))
-            for t in g.trozos:
-                w = queda_espanol(t[2], idioma)
-                if w:
-                    mal.append("portada/%s: español suelto («%s») en «%s»" % (rel, w, t[2]))
-            mal += ["portada/%s: texto del JS sin traducir: %s" % (rel, s) for s in g.js]
-            if re.search(r"(?:src|href|data-(?:v|pv|hv|ph)|poster)=\"(?!/|https:|#|mailto:|data:|\{%|'\+)|url\((?![/\"'#])", hay):
+            mal += revisa_generado(rel, Pagina(RE_BLOQUE.sub("", guardada)), guardada, idioma)
+            if re.search(r"(?:src|href|data-(?:v|pv|hv|ph)|poster)=\"(?!/|https:|#|mailto:|data:|\{%|'\+)|url\((?![/\"'#])", guardada):
                 mal.append("portada/%s: queda una ruta relativa" % rel)
-            if "fonts.googleapis" in hay or "http://" in hay or "<script src" in hay:
+            if "fonts.googleapis" in guardada or "http://" in guardada or re.search(r'<script\b[^>]*\ssrc="(?!/recursos/)', guardada):
                 mal.append("portada/%s: algo externo" % rel)
         de_mas = {os.path.relpath(os.path.join(d, f), os.path.join(AQUI, idioma)).replace(os.sep, "/") for d, _, fs in os.walk(os.path.join(AQUI, idioma)) for f in fs}
         mal += ["sobra portada/%s/%s" % (idioma, f) for f in sorted(de_mas - set(PAGINAS.values()))]
@@ -580,9 +666,9 @@ def main():
         return 0
     if args[:1] == ["--faltan"]:
         cat = catalogo(args[1])
-        falta = {}
-        for pag in PAGINAS:
-            for t in Pagina(fuente_es(pag)).trozos:
+        falta, hay = {}, recursos()
+        for p in [Pagina(fuente_es(pag)) for pag in PAGINAS] + [Pagina(lee("recursos/" + hay[c]), es_js=True) for c in JS]:
+            for t in p.trozos:
                 if t[2] not in cat:
                     falta[t[2]] = ""
         print(json.dumps(falta, ensure_ascii=False, indent=1))
@@ -590,12 +676,25 @@ def main():
     if args:
         print(__doc__)
         return 2
-    listo = [("sitemap.xml", mapa())]
+    for viejo, nuevo in renombra():
+        print("Renombrado recursos/%s → %s" % (viejo, nuevo))
+    hay = {c: f for c, f in recursos().items() if not re.search(r"\.(?:%s)\.js$" % "|".join(IDIOMAS), c)}
+    de_antes = set(recursos().values()) - set(hay.values())
+    listo = [("sitemap.xml", mapa()), ("404.html", pon_huellas(lee("404.html"), hay))]
+    for clave in JS:
+        for idioma in IDIOMAS:
+            nuevo, faltan = genera_js(lee("recursos/" + hay[clave]), idioma, catalogo(idioma))
+            if faltan:
+                print("Faltan traducciones en %s.json: %s" % (idioma, "; ".join(faltan[:5])))
+                return 1
+            suya = clave[:-3] + ".%s.js" % idioma
+            hay[suya] = con_huella(suya, nuevo)
+            listo.append(("recursos/" + hay[suya], nuevo))
     for pag, rel in PAGINAS.items():
         src = fuente_es(pag)
         listo.append((rel, src))
         for idioma in IDIOMAS:
-            nuevo, faltan = genera(src, idioma, pag, catalogo(idioma))
+            nuevo, faltan = genera(src, idioma, pag, catalogo(idioma), hay)
             if faltan:
                 print("Faltan traducciones en %s.json: %s" % (idioma, "; ".join(faltan[:5])))
                 return 1
@@ -605,6 +704,9 @@ def main():
         with open(os.path.join(AQUI, rel), "w", encoding="utf-8", newline="\n") as f:
             f.write(txt)
         print("Escrito portada/" + rel)
+    for f in sorted(de_antes - set(hay.values())):
+        os.remove(os.path.join(AQUI, "recursos", f))
+        print("Borrado portada/recursos/%s (versión anterior)" % f)
     return 0
 
 

@@ -1,11 +1,11 @@
 # Portada de misan.do
 
-Página estática de presentación: `index.html` (un solo archivo, con CSS y JS en línea). En inglés y francés: ver «Idiomas», al final.
+Página estática de presentación: `index.html`, con su CSS y su JS en `recursos/` (ver «Recursos con huella»). En inglés y francés: ver «Idiomas», al final.
 No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fuentes se sirven desde `portada/fuentes/`.
 
 - Un solo DOM para celular y computadora. **Menos de 1024 px**: el diseño de celular (columna de
   640 px centrada). **Desde 1024 px**: el de escritorio (contenedor de 1280 px; ninguna sección con «título a un
-  lado y contenido al otro»). Lo de escritorio vive en el `@media (min-width:1024px)` del `<style>`; las piezas que
+  lado y contenido al otro»). Lo de escritorio vive en el `@media (min-width:1024px)` de `portada.css`; las piezas que
   solo existen en una de las dos vistas llevan la clase `solo-pc` o `solo-cel`. El estilo va por clases (no en línea).
 - **Orden (decisión del 18 dic 2026):** la apertura (`#inicio`) es la oferta fija desde el primer segundo —arriba el
   gancho «¿Te vuelves un lío al llevar el san?» y el h1 «Tu san claro: cada quien ve cuánto pone, cuándo cobra y quién
@@ -13,16 +13,16 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   y los vídeos), lo que MiSan hace, lo que MiSan es y lo que no es (con el registro de la ONAPI y la copia cifrada de
   cada noche), para quién es, planes, preguntas y el cierre (que repite el san de la visita: «Tu san de la boda:
   cobras el …»). Nada rota ni se mueve en la apertura.
-- El contenido está duplicado a propósito: el HTML ya armado dentro de `#app` (se ve sin JS)
-  y la plantilla `#tpl` que el script usa para repintar. La plantilla usa huecos `{%x%}`,
-  `<sc-if value="{%x%}">` y `<sc-for list="{%lista%}" as="x">`; el motor no rehace los nodos que no cambian,
-  así que un campo de texto no pierde el foco ni el cursor mientras se escribe.
-- `#app` es la plantilla pintada con el estado inicial **en modo PRE** (`window.__MISAN_PRE__ = true` antes del motor):
-  las fechas salen «—» y el enlace a la app sin datos, porque se calculan solo con JS al abrir (así no se ve una fecha
-  vieja). Para regenerarlo: pinta `#tpl` en el navegador en modo PRE, mete el contenido de cada `data-fijo` en su lugar
-  y copia el `innerHTML` de `#app`. Si cambias la plantilla, cambia `#app` igual, o la página «salta» al primer clic.
-- Bloques `data-fijo="nombre"`: contenido que solo está en `#app` (`peli` y `videos`). En `#tpl` va el mismo elemento
-  vacío y el motor lo deja quieto (ni su contenido ni sus atributos).
+- **El contenido se escribe una sola vez, dentro de `#app`** (así se lee sin JavaScript y sale desde el primer momento). Lo que
+  cambia (calculadora, metas, preguntas, botones, barra) tiene además su plantilla, `TPL` en `recursos/portada.<huella>.js`, que el
+  script usa para repintar. Usa huecos `{%x%}`, `<sc-if value="{%x%}">` y `<sc-for list="{%lista%}" as="x">`; el motor no
+  rehace los nodos que no cambian, así que un campo de texto no pierde el foco ni el cursor mientras se escribe.
+- Bloques `data-fijo="nombre"` (cabecera, oferta, «Cómo funciona», lo que hace, confianza, para quién, promesas, lema, pie): están
+  solo en `#app`. En `TPL` va el mismo elemento vacío y el motor lo deja quieto (ni su contenido ni sus atributos). Un texto de
+  ahí se cambia solo en `index.html`.
+- Lo que no es fijo se cambia en los dos sitios, o la página «salta» al primer clic (lo revisa `probar_idiomas.py`). `#app` es `TPL`
+  pintado con el estado inicial **en modo PRE** (`window.__MISAN_PRE__ = true` antes del motor): las fechas salen «—» y el enlace a
+  la app sin datos, porque se calculan solo con JS al abrir (así no se ve una fecha vieja).
 - **Calculadora** (las mismas cuentas que la app, `lib/calculadora.dart`): «Números» de 4 a 20 (uno por fecha),
   cuota con atajos RD$500 a RD$5,000 u «Otro monto» (entero de 1 a 9,999,999), «Cada cuánto», «Primer cobro» (de hoy en
   adelante; por defecto dentro de una semana) y «Comisión de quien organiza» de 0 % a 10 % (por defecto 0). Fechas con
@@ -36,7 +36,9 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   Debajo de los principales: «Entras con tu correo · sin contraseña · sin tarjeta».
 - **Barra de celular** (`.barra`): «Arma tu san gratis» con tu turno y lo que te llega. Aparece cuando no se ve ningún
   botón `[data-cta]` y se esconde cuando hay uno en pantalla (clase `con-barra` en `<html>`).
-- **La película** (`#peli`, en «Cómo funciona»): la escena de celular (390 × 460, `.e-escena`) y la panorámica de
+- **La película** (`#peli`, en «Cómo funciona»; dibujo y reproductor en `recursos/pelicula.<huella>.js`, sus animaciones en
+  `pelicula.<huella>.css`; sin JavaScript se ve su cuadro final, `pelicula-cel` y `pelicula-pc.<huella>.webp`, que hace
+  `python3 portada/generar_encuesta_imagen.py --pelicula`: córrelo si cambia el final, y después `traducir.py`): la escena de celular (390 × 460, `.e-escena`) y la panorámica de
   escritorio (1200 × 460, `.e-ancha`, clases `pz…`), con la misma narración (`.e-narra`). Arranca cuando se ve y se
   pausa si sale de la vista; el botón de la esquina dice «Pausar», «Seguir» y, al terminar, «Ver de nuevo» (los bucles
   se detienen: clase `quieta`). Con «reducir movimiento» queda quieta en el cuadro final y solo corre si la persona toca
@@ -60,11 +62,23 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   tarjetas iguales: las listas son renglones de libreta.
 - Se comprueba con `python3 portada/comprobar.py` (un solo h1 y que sea la oferta, calculadora arriba, película en
   «Cómo funciona» con «Pausar», sin corchetes ni huecos, textos obligatorios y prohibidos, ids sin repetir, enlaces
-  internos que existen, enlace a la app y a «Nuevo san», vídeos, fuentes e imagen para compartir con huella, peso
-  menor de 600 KB).
-- Para ver la página, abre `portada/index.html` en el navegador.
+  internos que existen, enlace a la app y a «Nuevo san», vídeos, fuentes, recursos e imagen para compartir con huella,
+  HTML menor de 90 KB).
+- Para ver la página, abre `portada/index.html` en el navegador o sirve la carpeta: `python3 -m http.server -d portada`.
 - La versión pública no promete lo que aún no existe: sin testimonios, cápsulas, contacto ni «quién está detrás»
   (pendiente de Alexis), ni cifras del piloto. La palabra es «comisión»; «cobrar» es solo recibir el turno.
+
+## Recursos con huella (`portada/recursos/`)
+
+- `comun.css` (fuentes, selector de idioma, «Saltar al contenido»: todas las páginas y `404.html`), `portada.css`, `pelicula.css`,
+  `encuesta.css`, `portada.js`, `pelicula.js` y `encuesta.js`. Lo propio de las legales y de `404.html` son 2 KB y sigue en línea.
+- Se llaman `nombre.<huella>.css`: 8 cifras del sha256 del contenido, así el navegador los guarda un año. **Se edita ese mismo
+  archivo y se corre `python3 -I portada/traducir.py`**: le cambia el nombre, corrige las referencias de todas las páginas y rehace los
+  JS traducidos (`portada.en.<huella>.js`…, que no se editan). `comprobar.py` falla si una referencia no existe, si la huella no es la del
+  contenido o si sobra un archivo.
+- El HTML que va dentro del JS se marca así: ``/*html*/`…` `` (`TPL` y las escenas de la película). `traducir.py` lo traduce como el de una página.
+- Se precargan solo Fraunces y Plex 400 (`PRECARGA`, en `traducir.py`). `encuesta.js` lleva `blocking="render"`: la encuesta la pinta el
+  script, y así no parpadea. En la portada siguen en línea la clase `js`, `tr()` y el aviso de idioma.
 
 ## Buscadores, íconos y accesibilidad
 
@@ -72,7 +86,7 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   `comprobar.py` falla si el sitemap no coincide con las páginas que existen.
 - **`404.html`**: una sola página en los tres idiomas, `noindex`, todo con rutas absolutas. El servidor debe darla con estado 404.
 - **JSON-LD** (solo en la portada de cada idioma): lo arma `traducir.py` (`datos_estructurados`). Las preguntas salen del arreglo `GRUPOS`
-  de la página: no se escriben aparte. Solo se dice lo que la página ya dice.
+  de `portada.js`: no se escriben aparte. Solo se dice lo que la página ya dice.
 - **Íconos** (`favicon.ico`, `icono-192.png`, `icono-512.png`, `apple-touch-icon.png`): `python3 portada/generar_encuesta_imagen.py --iconos` los
   dibuja desde el SVG en línea de `index.html`, que sigue siendo la primera opción. Los enlaces van en `ICONOS` (`traducir.py`) y en `404.html`.
 - **Letra en `rem`** (px ÷ 16), menos la película, que es un dibujo. Con la letra del navegador agrandada en un celular se aplica
@@ -83,8 +97,8 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
 
 ## Encuesta pública (`portada/encuesta/`, se sirve en `https://misan.do/encuesta/`)
 
-- `encuesta/index.html`: un solo archivo (CSS y JS en línea, sin frameworks, sin nada externo; fuentes de `../fuentes/`).
-  Una pregunta por pantalla, con la ronda de 12 puestos arriba. Las preguntas viven en el arreglo `Q` del script (claves `p1`…`p12`).
+- `encuesta/index.html`, con `encuesta.css` y `encuesta.js` en `../recursos/` (sin frameworks, sin nada externo).
+  Una pregunta por pantalla, con la ronda de 12 puestos arriba. Las preguntas viven en el arreglo `Q` de `encuesta.js` (claves `p1`…`p12`).
 - **Entrada** (`inicio`): franja oscura con la ronda en anillo (12 puestos que se encienden uno a uno; quieta con «reducir movimiento»),
   tarjeta del premio («Tus 2 primeros sanes con MiSan Plus, gratis.»), botón «Empezar» y la línea de consentimiento con «Privacidad».
   Cabe entera sin scroll en 390×700 y 360×640. El pie de privacidad solo va en la entrada y en el final; el cierre repite la franja con la ronda completa.
@@ -120,6 +134,6 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   En en/fr llevan arriba que la versión en español es la que vale.
 - Los vídeos y las imágenes para compartir siguen en español. Enlaces a Android: `/android/en/` y `/android/fr/`.
 - **Encuesta:** guarda los mismos códigos en los tres idiomas y pide el código de correo con `data: {idioma}`.
-- **Pruebas:** `python3 portada/probar_idiomas.py [--capturas CARPETA]` (12 páginas a 320, 390 y 1280 px, `#app` = `#tpl`, calculadora,
-  aviso, axe, zonas táctiles, letra al 150 %, `404.html`, JSON-LD e íconos). Necesita `axe_playwright_python`.
+- **Pruebas:** `python3 portada/probar_idiomas.py [--capturas CARPETA]` (12 páginas a 320, 390 y 1280 px, `#app` = `TPL`, calculadora,
+  sin JavaScript, segunda página, aviso, axe, zonas táctiles, letra al 150 %, `404.html`, JSON-LD e íconos). Necesita `axe_playwright_python`.
 - **No se publican:** `traducir.py`, `idiomas/` y `probar_idiomas.py` (además de los de arriba).

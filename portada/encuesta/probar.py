@@ -168,6 +168,12 @@ def nuevo(pw, ancho, alto, **kw):
     b = pw.chromium.launch()
     ctx = b.new_context(viewport={"width": ancho, "height": alto}, device_scale_factor=2 if ancho == 390 else 1, **dict({"locale": "es-DO"}, **kw))
     pg = ctx.new_page()
+    ir = pg.goto
+
+    def abre(url):  # al abrir también corre el candado de transición (300 ms): un toque antes de eso se ignora
+        ir(url)
+        pg.wait_for_timeout(350)
+    pg.goto = abre
     errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
     pg.on("request", lambda r: errores.append("petición externa: " + r.url) if r.url.startswith("http") and not r.url.startswith("http://127.0.0.1") else None)
