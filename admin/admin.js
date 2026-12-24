@@ -2377,7 +2377,7 @@
      Si cambia la forma del JSON, solo se toca esto. */
   var ADAPTADOR = {
     errores: function (d) {
-      return ((d && d.errores) || []).map(function (e) {
+      return ((d && (d.filas || d.errores)) || []).map(function (e) {
         return { mensaje: String(e.mensaje || 'Sin mensaje'), pila: String(e.pila || ''), version: String(e.version || '—'), plataforma: String(e.plataforma || '—'),
           ruta: String(e.ruta || '—'), veces: +e.veces || 0, cuentas: +e.personas || 0, primera: e.primera, ultima: e.ultima };
       }).sort(function (a, b) { return (new Date(b.ultima).getTime() || 0) - (new Date(a.ultima).getTime() || 0); });
@@ -2385,7 +2385,7 @@
     visitas: function (d) {
       d = d || {};
       return {
-        dias: (d.dias || []).map(function (x) { return { dia: String(x.dia || '').slice(0, 10), sitio: String(x.sitio || ''), visitas: +x.visitas || 0, personas: +x.personas || 0 }; }),
+        dias: (d.por_dia || d.dias || []).map(function (x) { return { dia: String(x.dia || '').slice(0, 10), sitio: String(x.sitio || ''), visitas: +x.visitas || 0, personas: +x.personas || 0 }; }),
         rutas: (d.rutas || []).map(function (x) { return { sitio: String(x.sitio || ''), ruta: String(x.ruta || '—'), visitas: +x.visitas || 0 }; }),
         origenes: (d.origenes || []).map(function (x) { return { origen: String(x.origen || 'Directo o sin dato'), visitas: +x.visitas || 0 }; })
       };

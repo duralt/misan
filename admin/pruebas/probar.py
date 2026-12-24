@@ -1737,7 +1737,7 @@ def visitas_totales_grafica_tabla_rutas_y_origenes(nav, base):
 
 @prueba
 def errores_y_visitas_vacios(nav, base):
-    api = sim.Api(datos={"admin_errores_app": {"errores": []}, "admin_visitas": {"dias": [], "rutas": [], "origenes": []}})
+    api = sim.Api(datos={"admin_errores_app": {"total": 0, "filas": []}, "admin_visitas": {"por_dia": [], "rutas": [], "origenes": []}})
     c = Ctx(nav, base, api); p = c.entrar()
     c.seccion("Errores de la app")
     expect(p.locator("#panel .vacio-grande")).to_have_text("Sin errores en este periodo.")

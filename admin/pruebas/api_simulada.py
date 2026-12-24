@@ -124,7 +124,7 @@ def visitas_base():
         dia = time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400))
         dias.append({"dia": dia, "sitio": "portada", "visitas": 20 + (i * 7) % 23, "personas": 12 + (i * 5) % 11})
         dias.append({"dia": dia, "sitio": "app", "visitas": 5 + (i * 3) % 13, "personas": 3 + i % 4})
-    return {"dias": dias,
+    return {"desde": "2026-11-25", "hasta": "2026-12-24", "por_dia": dias,
             "rutas": [{"sitio": "portada", "ruta": "/", "visitas": 610}, {"sitio": "app", "ruta": "/entrar", "visitas": 180},
                       {"sitio": "portada", "ruta": "/encuesta", "visitas": 95}, {"sitio": "portada", "ruta": PWN_OP, "visitas": 2}],
             "origenes": [{"origen": "whatsapp", "visitas": 320}, {"origen": "", "visitas": 250}, {"origen": "instagram.com", "visitas": 90}]}
@@ -190,7 +190,7 @@ def datos_base():
         "admin_reporte_marcar": None,
         "admin_opiniones": {"filas": opiniones_base()},
         "admin_encuesta": encuesta_base(),
-        "admin_errores_app": {"errores": [
+        "admin_errores_app": {"total": 3, "filas": [
             {"mensaje": "StateError: no hay ningún elemento", "pila": "#0      List.first (dart:core)\n#1      PantallaSan.build (pantalla_san.dart:212)\n#2      StatelessElement.build", "version": "0.45.2",
              "plataforma": "android", "ruta": "/san", "veces": 14, "personas": 3, "primera": _hace(3 * 86400), "ultima": _hace(2 * 3600)},
             {"mensaje": "TypeError: null is not a subtype of type String " + "x" * 160, "pila": "at pagar (main.dart.js:1:%s)" % ("9" * 200), "version": "0.45.1",
