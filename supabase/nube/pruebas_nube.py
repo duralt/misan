@@ -110,6 +110,8 @@ class Persona:
         """Teléfono de prueba que no repite ninguno de esta corrida (con 28 cuentas en 10 000 números, el azar solo chocaba ~4 % de las veces)."""
         while True:
             t = "+1809555" + "".join(secrets.choice(string.digits) for _ in range(4))
+            if t[8:10] == "01":
+                continue   # 809-555-01xx son de las listas de Excel de los robots: una cuenta con uno de ellos se queda con la invitación de otro
             if t not in Persona._telefonos:
                 Persona._telefonos.add(t)
                 return t
