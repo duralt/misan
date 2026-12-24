@@ -153,6 +153,9 @@ fase_levantar() {
     bien "crear_entorno.sh levantó el stack (todos los servicios sanos según Docker)"
   else
     mal "crear_entorno.sh falló al levantar el stack"
+    echo "  --- quién escucha en 80/443 y contenedores de la máquina ---"
+    sudo -n ss -ltnp 2>/dev/null | grep -E ':(80|443) ' | sed 's/^/  | /'
+    docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' 2>/dev/null | sed 's/^/  | /'
     volcar_logs db auth rest storage kong meta studio plantillas; volcar_frente
     return
   fi
