@@ -31,31 +31,11 @@ import '../widgets/plus.dart';
 import '../widgets/registro.dart';
 import '../widgets/seleccion.dart';
 import '../widgets/titulo_se_guarda.dart';
+import 'nuevo/duraciones_y_textos.dart';
+import 'nuevo/etiqueta_nuevo.dart';
 
-/// El argumento de la ruta `/nuevo` para abrir directo «¿Dónde lo llevas hoy?» (Inicio: «Pasar un san que ya empezó»).
-const String argumentoPasarSan = 'pasar_un_san';
-
-/// F40: la etiqueta «NUEVO» solo sale unas semanas después de la 0.41.0; luego la fila queda sin etiqueta.
-bool etiquetaNuevoVisible(DateTime hoy) => hoy.isBefore(DateTime(2027, 2, 1));
-
-/// La etiqueta «NUEVO» junto a «Pasar un san que ya empezó» (maqueta 1).
-class EtiquetaNuevo extends StatelessWidget {
-  const EtiquetaNuevo({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme c = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(8)),
-      child: Text(tr('NUEVO'),
-          style: Theme.of(context)
-              .textTheme
-              .labelSmall!
-              .copyWith(color: c.onPrimary, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
-    );
-  }
-}
+export 'nuevo/duraciones_y_textos.dart';
+export 'nuevo/etiqueta_nuevo.dart';
 
 /// Un día extra que se está editando: su día, su nombre opcional y una llave estable.
 class _ExtraEditable {
@@ -3256,39 +3236,3 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     );
   }
 }
-
-/// 0.42.0: cuántas fechas puede durar un san de [numeros] números: las que reparten parejo, de 2 a 60.
-List<int> duracionesDe(int numeros) => <int>[
-      for (int d = 2; d <= 60 && d <= numeros; d++)
-        if (numeros % d == 0) d,
-    ];
-
-/// La que propone la app: la más cercana a 10 (en un empate, la menor). [validas] va en orden y no vacía.
-int duracionPropuesta(List<int> validas) =>
-    validas.reduce((int a, int b) => (b - 10).abs() < (a - 10).abs() ? b : a);
-
-/// La nota bajo el selector: hasta 5 duraciones, las más parecidas a la propuesta (en proporción), en orden.
-String notaDeDuraciones(int numeros, List<int> validas) {
-  if (validas.length == 1) return tr('Con {numeros} números solo puede durar {validas} fechas.', {'numeros': numeros, 'validas': validas.first});
-  final int p = duracionPropuesta(validas);
-  double lejos(int d) => d > p ? d / p : p / d;
-  final List<int> cerca = <int>[...validas]..sort((int a, int b) {
-      final int c = lejos(a).compareTo(lejos(b));
-      return c != 0 ? c : a.compareTo(b);
-    });
-  final List<int> v = cerca.take(5).toList()..sort();
-  final String lista = tr('{v} o {v2}', {'v': v.sublist(0, v.length - 1).join(', '), 'v2': v.last});
-  return tr('Con {numeros} números puede durar {lista} fechas: son las que reparten parejo.', {'numeros': numeros, 'lista': lista});
-}
-
-/// H8: lo que dice «Que lo sortee la app» en la pregunta del orden de un san por números.
-String textoSubtituloSorteo(int cobranPorFecha) => cobranPorFecha <= 1
-    ? tr('MiSan sortea las fechas. Cada persona lleva 1 número.')
-    : tr('MiSan sortea las fechas. Cada persona lleva hasta {cobranPorFecha} números y los cobra todos el mismo día.', {'cobranPorFecha': cobranPorFecha});
-
-/// H8: lo que dice «Yo pongo las fechas».
-String get textoSubtituloAMano => tr('Tú decides quién cobra cuándo. Quien lleva 2 números cobra en 2 fechas distintas.');
-
-/// H9: «Sin tope» y «Pongo un máximo».
-String get textoSubtituloSinTope => tr('Cada quien lleva los números que quiera. Cada número cobra en su propia fecha.');
-String get textoSubtituloMaximo => tr('Tú decides hasta cuántos números puede llevar una persona.');
