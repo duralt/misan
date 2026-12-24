@@ -895,3 +895,47 @@ button.fila-simple{cursor:pointer}
   .enc-cuerpo{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .enc-cuerpo>.enc-resumen,.enc-cuerpo>.enc-precio,.enc-cuerpo>.vacio-grande,.enc-cuerpo>.error{grid-column:1/-1}
 }
+
+/* ---------- Errores de la app y Visitas ---------- */
+.periodo{display:inline-flex;margin-top:18px}
+.periodo button{flex:none;padding:0 16px}
+.zona-periodo{margin-top:18px}
+.nota-fija{margin:10px 0 0;font-size:14px;color:var(--suave)}
+.resumen-periodo{font-size:16px}
+.resumen-periodo strong{font:600 28px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.t-errores{--columnas:minmax(0,2fr) 78px minmax(0,1fr) 46px 60px 88px 88px}
+.t-errores .tabla-cab,.t-errores .fila{column-gap:12px}
+.error-mensaje{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.error-plataforma{display:block}
+.fila[aria-expanded=true] .error-mensaje{-webkit-line-clamp:unset}
+.fila[aria-expanded=true] .fila-chev .icono{transform:rotate(90deg)}
+.pila{padding:10px 14px 14px;border-bottom:1px solid var(--borde)}
+.pila pre{margin:0;padding:12px 14px;max-height:22rem;overflow:auto;border-radius:10px;background:var(--hueso);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.visitas-totales{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+.leyenda{list-style:none;margin:14px 0 0;padding:0;display:flex;gap:18px;font-size:14px;font-weight:600}
+.leyenda li{display:flex;align-items:center;gap:8px}
+.visitas-max{margin-top:10px;font-size:13px;color:var(--suave)}
+.visitas-barras{margin-top:6px;height:150px;display:flex;align-items:stretch;gap:2px;border-bottom:1.5px solid var(--cafe-claro)}
+.visitas-dia{flex:1 1 0;min-width:0;display:flex;flex-direction:column-reverse;gap:1px}
+.visitas-tramo{display:block;flex:0 1 auto;min-height:2px;border-radius:2px 2px 0 0}
+.sitio-portada{background:var(--tinta)}
+.sitio-app{background:var(--ambar-punto)}
+.visitas-tabla{margin-top:12px}
+.visitas-tabla table{width:100%;max-width:28rem;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.visitas-tabla th,.visitas-tabla td{padding:6px 10px;border-bottom:1px solid var(--borde);text-align:right}
+.visitas-tabla th:first-child{text-align:left}
+.t-rutas{--columnas:minmax(0,1fr) 70px 60px}
+.t-origenes{--columnas:minmax(0,1fr) 60px}
+@media (min-width:1024px) and (max-width:1199px){
+  .t-errores{--columnas:minmax(0,1fr) 70px minmax(0,.7fr) 40px 54px 66px 66px}
+}
+@media (max-width:479px){
+  .visitas-barras{gap:1px}
+}
+/* En el teléfono no hay cabecera: cada dato lleva su rótulo a la vista */
+@media (max-width:1023px){
+  .t-errores .rot,.t-rutas .rot,.t-origenes .rot{position:static!important;width:auto;height:auto;margin:0;overflow:visible;clip:auto}
+  .t-errores .error-plataforma{display:inline;margin-left:6px}
+  .t-errores .fila{position:relative;padding-right:30px}
+  .t-errores .fila-chev{position:absolute;right:4px;top:14px}
+}

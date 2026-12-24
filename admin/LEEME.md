@@ -31,6 +31,11 @@ Página estática, sin framework ni compilación. Solo habla con el servidor por
 - El dibujo QR de las capturas es un dibujo falso con forma de QR; no se puede escanear.
 
 
+## Errores de la app y Visitas (0.45.2)
+- `admin_errores_app(p_dias)` (1, 7 o 30) y `admin_visitas(p_dias)` (7, 30 o 90). La forma del JSON se traduce en un solo sitio: `ADAPTADOR`, en `admin.js`.
+- No tienen permiso propio: «Errores de la app» se ve con el de Reportes y «Visitas» con el de Resumen (`PERMISO_DE`, en `admin.js`).
+- Si el servidor no tiene la función (404 o 42883), la sección dice «Todavía no disponible en este servidor.».
+
 ## Pulido (dic 2026)
 - Estados de reporte: abierto, visto, resuelto, descartado. Se aplican al tocarlos (con «Deshacer»); el mismo error de la app repetido se junta en un renglón.
 - Direcciones: `#reportes/<id>`, `#personas/persona/<id>`, `#personas/san/<id>`, `#avisos/fallos`, `#bitacora/versiones`. El atrás del navegador vuelve de la ficha a la lista.

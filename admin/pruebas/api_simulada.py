@@ -115,6 +115,21 @@ def encuesta_base():
     }
 
 
+def visitas_base():
+    """Visitas inventadas: 30 días hasta hoy; un día sin ninguna."""
+    dias = []
+    for i in range(30):
+        if i == 4:
+            continue
+        dia = time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400))
+        dias.append({"dia": dia, "sitio": "portada", "visitas": 20 + (i * 7) % 23, "personas": 12 + (i * 5) % 11})
+        dias.append({"dia": dia, "sitio": "app", "visitas": 5 + (i * 3) % 13, "personas": 3 + i % 4})
+    return {"desde": "2026-11-25", "hasta": "2026-12-24", "por_dia": dias,
+            "rutas": [{"sitio": "portada", "ruta": "/", "visitas": 610}, {"sitio": "app", "ruta": "/entrar", "visitas": 180},
+                      {"sitio": "portada", "ruta": "/encuesta", "visitas": 95}, {"sitio": "portada", "ruta": PWN_OP, "visitas": 2}],
+            "origenes": [{"origen": "whatsapp", "visitas": 320}, {"origen": "", "visitas": 250}, {"origen": "instagram.com", "visitas": 90}]}
+
+
 def datos_base():
     t = "2026-12-1"
     return {
@@ -175,6 +190,15 @@ def datos_base():
         "admin_reporte_marcar": None,
         "admin_opiniones": {"filas": opiniones_base()},
         "admin_encuesta": encuesta_base(),
+        "admin_errores_app": {"total": 3, "filas": [
+            {"mensaje": "StateError: no hay ningún elemento", "pila": "#0      List.first (dart:core)\n#1      PantallaSan.build (pantalla_san.dart:212)\n#2      StatelessElement.build", "version": "0.45.2",
+             "plataforma": "android", "ruta": "/san", "veces": 14, "personas": 3, "primera": _hace(3 * 86400), "ultima": _hace(2 * 3600)},
+            {"mensaje": "TypeError: null is not a subtype of type String " + "x" * 160, "pila": "at pagar (main.dart.js:1:%s)" % ("9" * 200), "version": "0.45.1",
+             "plataforma": "web", "ruta": "/pagos/confirmar", "veces": 2, "personas": 0, "primera": _hace(5 * 86400), "ultima": _hace(86400)},
+            {"mensaje": PWN_OP, "pila": PWN_OP, "version": "0.45.0", "plataforma": "web", "ruta": "/", "veces": 1, "personas": 1,
+             "primera": _hace(6 * 86400), "ultima": _hace(6 * 86400)},
+        ]},
+        "admin_visitas": visitas_base(),
         "admin_avisos": {"por_canal": [
             {"canal": "correo", "pendientes": 4, "enviados_24h": 40, "fallidos_24h": 0},
             {"canal": "push", "pendientes": 2, "enviados_24h": 12, "fallidos_24h": 2}],
@@ -209,11 +233,12 @@ def datos_base():
 
 
 class Api:
-    def __init__(self, rol="dueno", es=True, factores="verificado", errores=None, codigo_ok="123456", datos=None, permisos=None, logout_cae=False):
+    def __init__(self, rol="dueno", es=True, factores="verificado", errores=None, codigo_ok="123456", datos=None, permisos=None, logout_cae=False, faltan=()):
         self.rol, self.es, self.factores = rol, es, factores
         self.permisos, self.logout_cae = permisos, logout_cae  # factores: "verificado" | "ninguno"
         self.errores = errores or {}   # {"admin_avisos": "sin_acceso"}
         self.codigo_ok = codigo_ok
+        self.faltan = set(faltan)   # funciones que este servidor todavía no tiene
         self.aal = "aal1"
         self.datos = datos_base()
         if datos:
@@ -292,6 +317,8 @@ class Api:
         cuerpo = json.loads(req.post_data or "{}")
         self.llamadas.append((fn, cuerpo))
         self.cabeceras.append(("/rest/v1/rpc/" + fn, req.headers.get("x-misan-app")))
+        if fn in self.faltan:
+            return self._json(ruta, {"code": "PGRST202", "details": None, "hint": None, "message": "Could not find the function public." + fn}, 404)
         if fn in self.errores:
             return self._json(ruta, {"code": "P0001", "details": None, "hint": None, "message": self.errores[fn]}, 400)
         if fn == "admin_yo":
