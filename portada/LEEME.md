@@ -77,8 +77,14 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   JS traducidos (`portada.en.<huella>.js`…, que no se editan). `comprobar.py` falla si una referencia no existe, si la huella no es la del
   contenido o si sobra un archivo.
 - El HTML que va dentro del JS se marca así: ``/*html*/`…` `` (`TPL` y las escenas de la película). `traducir.py` lo traduce como el de una página.
-- Se precargan solo Fraunces y Plex 400 (`PRECARGA`, en `traducir.py`). `encuesta.js` lleva `blocking="render"`: la encuesta la pinta el
-  script, y así no parpadea. En la portada siguen en línea la clase `js`, `tr()` y el aviso de idioma.
+- **CSS crítico** (portada y encuesta): el `<style>` del `<head>` es lo que necesita la parte de arriba. Lo saca `traducir.py`
+  (`critico()`) de las mismas hojas: las reglas cuyas clases, ids y etiquetas están en el `<body>` antes de la primera
+  `<link rel="stylesheet">`. No se edita: `comprobar.py` falla si queda viejo. Las hojas completas van en el `<body>`, justo donde
+  acaba esa parte (en la portada, antes de «Cambia los datos de tu san», `#datos`; `TPL` lleva ahí dos `<link data-fijo="hoja">` vacíos): no frenan el pintado de lo de arriba y funcionan sin JavaScript.
+- **Letra provisional** (`comun.css`): Arial, Roboto o Georgia del aparato, ajustadas al ancho y alto de Plex y Fraunces, para que
+  nada se mueva cuando llegan las nuestras.
+- Se precargan Fraunces y Plex 400 en las legales (`PRECARGA`), Plex 400 en la encuesta y ninguna en la portada: ahí atrasaban el
+  primer pintado. En la portada siguen en línea la clase `js`, `tr()` y el aviso de idioma.
 
 ## Buscadores, íconos y accesibilidad
 
@@ -135,5 +141,5 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
 - Los vídeos y las imágenes para compartir siguen en español. Enlaces a Android: `/android/en/` y `/android/fr/`.
 - **Encuesta:** guarda los mismos códigos en los tres idiomas y pide el código de correo con `data: {idioma}`.
 - **Pruebas:** `python3 portada/probar_idiomas.py [--capturas CARPETA]` (12 páginas a 320, 390 y 1280 px, `#app` = `TPL`, calculadora,
-  sin JavaScript, segunda página, aviso, axe, zonas táctiles, letra al 150 %, `404.html`, JSON-LD e íconos). Necesita `axe_playwright_python`.
+  sin JavaScript, segunda página, CSS crítico, aviso, axe, zonas táctiles, letra al 150 %, `404.html`, JSON-LD e íconos). Necesita `axe_playwright_python`.
 - **No se publican:** `traducir.py`, `idiomas/` y `probar_idiomas.py` (además de los de arriba).

@@ -30,8 +30,11 @@ LEGALES = ("terminos/", "privacidad/")
 # Lo que se edita a mano en portada/recursos/ (además de las imágenes pelicula-*.webp, que hace generar_encuesta_imagen.py --pelicula).
 CSS = ("comun.css", "portada.css", "pelicula.css", "encuesta.css")
 JS = ("portada.js", "pelicula.js", "encuesta.js")
-# Las dos fuentes de lo primero que se ve en cualquier página: los títulos y el texto normal.
-PRECARGA = ("fraunces", "plex-400")
+# Fuentes que se precargan en el <head>. La portada, ninguna, y la encuesta una, al inicio de su <body> (va en la página): en el
+# <head>, en una red lenta, atrasan el primer pintado.
+PRECARGA = {"": (), "encuesta/": (), "terminos/": ("fraunces", "plex-400"), "privacidad/": ("fraunces", "plex-400")}
+# Páginas con el CSS de arriba del todo en línea (lo saca critico()). Sus hojas completas van en el <body>, donde acaba esa parte.
+CRITICO = ("", "encuesta/")
 NOMBRE = {"es": "Español", "en": "English", "fr": "Français"}
 LOCALE = {"es": "es_DO", "en": "en_US", "fr": "fr_FR"}
 ETIQUETA = {"es": "Idioma", "en": "Language", "fr": "Langue"}
@@ -137,10 +140,63 @@ def recursos():
     return r
 
 
-def precarga():
-    """Los archivos de PRECARGA, tal como los nombra recursos/comun.<huella>.css."""
+def precarga(pagina):
+    """Las fuentes de PRECARGA para esa página, tal como los nombra recursos/comun.<huella>.css."""
     css = lee("recursos/" + recursos()["comun.css"])
-    return [re.search(r"fuentes/(%s\.[0-9a-f]{8}\.woff2)" % re.escape(f), css).group(1) for f in PRECARGA]
+    return [re.search(r"fuentes/(%s\.[0-9a-f]{8}\.woff2)" % re.escape(f), css).group(1) for f in PRECARGA[pagina]]
+
+
+def reglas(css):
+    """[(encabezado, cuerpo)] del primer nivel de un CSS ya sin comentarios."""
+    r, i = [], 0
+    while css.find("{", i) >= 0:
+        a = css.index("{", i)
+        n, b = 1, a + 1
+        while n:
+            n += {"{": 1, "}": -1}.get(css[b], 0)
+            b += 1
+        r.append((css[i:a].strip(), css[a + 1:b - 1].strip()))
+        i = b
+    return r
+
+
+def critico(pagina):
+    """El CSS de lo que hay en el <body> antes de su primera hoja de estilos: cada regla cuyas clases, ids, etiquetas y atributos
+    están ahí. Sale de las mismas hojas que enlaza, en su orden; estas llegan después y repiten lo mismo, así que nada cambia."""
+    src = lee(PAGINAS[pagina])
+    src = RE_BLOQUE.sub(lambda m: bloque(m.group(1), "es", pagina) if m.group(1) != "cabeza" else "", src[src.index("<body"):])
+    arriba = re.sub(r"<!--.*?-->|<script\b.*?</script>", "", src[:src.index('<link rel="stylesheet"')], flags=re.S)
+    hay = {"html", ".js"}
+    for m in re.finditer(r"<([a-z][\w-]*)((?:\"[^\"]*\"|[^>\"])*)>", arriba):
+        hay.add(m.group(1))
+        for a in re.finditer(r'([\w-]+)(?:="([^"]*)")?', m.group(2)):
+            hay.add("[" + a.group(1))
+            hay |= {{"class": ".", "id": "#"}[a.group(1)] + v for v in (a.group(2) or "").split()} if a.group(1) in ("class", "id") else set()
+
+    def sirve(selector):
+        if re.search(r":(?:hover|active|focus)|::(?:selection|after-)", selector):
+            return False  # lo que pide un gesto puede esperar a la hoja completa
+        s = re.sub(r"::?[\w-]+(?:\([^)]*\))?", "", selector)
+        s = re.sub(r"\[([\w-]+)[^\]]*\]", r" [\1 ", s)
+        return all(x in hay for x in re.findall(r"[.#\[]?[a-zA-Z][\w-]*", s))
+
+    def filtra(css):
+        r = []
+        for cabeza, cuerpo in reglas(css):
+            if cabeza.startswith("@media"):
+                dentro = filtra(cuerpo)
+                if dentro:
+                    r.append("%s{%s}" % (cabeza, dentro))
+            elif cabeza == "@font-face":
+                r.append("%s{%s}" % (cabeza, cuerpo))
+            elif not cabeza.startswith("@"):
+                suyos = [s.strip() for s in re.split(r",(?![^(]*\))", cabeza) if sirve(s)]
+                if suyos:
+                    r.append("%s{%s}" % (",".join(suyos), cuerpo))
+        return "\n".join(r)
+    completas = re.findall(r'<link rel="stylesheet" href="(?:\.\./)?recursos/([a-z]+)\.', src)
+    css = "\n".join(lee("recursos/" + recursos()[c + ".css"]) for c in completas if c != "pelicula")
+    return filtra(re.sub(r"/\*.*?\*/", "", css, flags=re.S)) + "\n"
 
 
 def pon_huellas(src, hay, idioma="es"):
@@ -182,8 +238,11 @@ def bloque(tipo, idioma, pagina):
         if pagina == "":
             r.append('<script type="application/ld+json">%s</script>' % datos_estructurados(idioma))
         raiz = {"": "", "encuesta/": "../"}.get(pagina, "/") if idioma == "es" else "/"
-        r += ['<link rel="preload" as="font" type="font/woff2" href="%sfuentes/%s" crossorigin>' % (raiz, f) for f in precarga()]
-        r.append('<link rel="stylesheet" href="%srecursos/%s">' % (raiz, recursos()["comun.css"]))
+        r += ['<link rel="preload" as="font" type="font/woff2" href="%sfuentes/%s" crossorigin>' % (raiz, f) for f in precarga(pagina)]
+        if pagina in CRITICO:
+            r.append("<style>/* Generado por traducir.py: lo de arriba del todo; las hojas completas van en el body */\n%s</style>" % critico(pagina).replace("url(../", "url(" + raiz))
+        else:
+            r.append('<link rel="stylesheet" href="%srecursos/%s">' % (raiz, recursos()["comun.css"]))
         return "\n".join(r)
     if tipo in ("arriba", "pie"):
         r = []
@@ -446,7 +505,7 @@ def huecos(t):
 
 def rutas(src, idioma):
     src = re.sub(r"url\((?:\.\./)?fuentes/", "url(/fuentes/", src)
-    src = re.sub(r"([\"'])(?:\.\./)?(videos|compartir|recursos)/", r"\1/\2/", src)
+    src = re.sub(r"([\"'])(?:\.\./)?(videos|compartir|recursos|fuentes)/", r"\1/\2/", src)
     src = re.sub(r"([\"'])(https://misan\.do)?/android/(?=\1)", lambda m: "%s%s/android/%s/" % (m.group(1), m.group(2) or "", idioma), src)
     return re.sub(r"([\"'])(https://misan\.do)?/((?:encuesta|terminos|privacidad)/)?(?=\1)",
                   lambda m: "%s%s/%s/%s" % (m.group(1), m.group(2) or "", idioma, m.group(3) or ""), src)
@@ -584,7 +643,8 @@ def comprobar():
     mal, claves, paginas, guiones = [], set(), {}, {}
     try:
         hay = recursos()
-        precarga()
+        for pagina in PAGINAS:
+            precarga(pagina)
     except (OSError, ValueError, AttributeError) as e:
         return ["portada/recursos: %s (corre: python3 -I portada/traducir.py)" % e]
     for clave, f in hay.items():

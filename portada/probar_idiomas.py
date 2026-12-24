@@ -131,6 +131,27 @@ def liviana(b):
         ctx.close()
 
 
+def primera_vista(b):
+    """Con el CSS en línea (antes de que lleguen las hojas completas) lo de arriba ya está en su sitio: ni parpadeo ni saltos."""
+    CAJAS = """s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).map(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);
+      return [e.className||e.nodeName,...[r.x,r.y,r.width,r.height].map(Math.round),c.color,c.backgroundColor,c.fontSize,c.fontWeight].join(' ')})"""
+    for pag, sel in (("", "header,header *:not(svg *),.hero-txt *,.hoja>:not(.datos),.hoja>:not(.datos) *:not(svg *)"), ("encuesta/", "header,header *:not(svg *)")):
+        for i in LOC:
+            for ancho in (360, 390, 1280):
+                visto = []
+                for solo_critico in (True, False):
+                    ctx = b.new_context(viewport={"width": ancho, "height": 844}, locale=LOC[i], java_script_enabled=False)
+                    pg = ctx.new_page()
+                    if solo_critico:
+                        pg.route("**/recursos/*.css", lambda r: r.abort())
+                    pg.goto(BASE + traducir.ruta(i, pag))
+                    pg.wait_for_timeout(250)
+                    visto.append(pg.evaluate(CAJAS, sel))
+                    ctx.close()
+                dif = [(x, y) for x, y in zip(*visto) if x != y]
+                exige(len(visto[0]) == len(visto[1]) > 5 and not dif, "%s a %d: con el CSS crítico se ve distinto: %s" % (traducir.ruta(i, pag), ancho, dif[:3]))
+
+
 ESPERA = {
     "en": {"fecha": "April 7, 2027", "corta": "Feb 7", "freq": "Payouts are monthly, on the 7th.", "llegan": "You get RD$20,000",
            "barra": "Turn 04 · Apr 7, 2027", "com": "With a 10% commission, RD$2,500 comes off every turn except the organizer’s: RD$2,500 × 9 = RD$22,500 over the whole san. Everyone sees it before joining."},
@@ -336,7 +357,7 @@ def buscadores(b):
 
 with sync_playwright() as pw:
     nav = pw.chromium.launch()
-    paginas(nav), coherencia(nav), liviana(nav), calculadora(nav), aviso(nav), accesible(nav), buscadores(nav)
+    paginas(nav), coherencia(nav), liviana(nav), primera_vista(nav), calculadora(nav), aviso(nav), accesible(nav), buscadores(nav)
     nav.close()
     letra_grande(pw)
 for f in fallos:

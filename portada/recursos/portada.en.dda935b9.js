@@ -35,6 +35,8 @@
 <a href="{%urlNuevo%}" class="boton tap" data-cta>Set up your san free<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
 <p class="micro">Sign in with your email · no password · no card</p>
 </div>
+<link data-fijo="hoja">
+<link data-fijo="hoja">
 <div class="datos" id="datos">
 <h3 class="datos-t">Change your san’s details</h3>
 <p class="datos-p">This is an example: in your san, you all agree on the contribution and the dates.</p>

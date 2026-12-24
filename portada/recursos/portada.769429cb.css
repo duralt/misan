@@ -1,7 +1,7 @@
 /* Fuentes que solo usa la portada; las demás, en comun.css */
 @font-face{font-family:Fraunces;src:url(../fuentes/fraunces-italica.5a1ff2a2.woff2) format('woff2');font-weight:600;font-style:italic;font-display:swap}
 @font-face{font-family:'IBM Plex Sans';src:url(../fuentes/plex-700.e8f3af3b.woff2) format('woff2');font-weight:700;font-style:normal;font-display:swap}
-:root{--tinta:#241612;--tinta-s:#6E5148;--papel:#F7F2EE;--hoja:#FFFCFA;--borde:#EAD9CF;--contorno:#8E7A70;--rojo:#A8341F;--rojo-o:#7A2416;--ambar:#F2B33D;--ambar-c:#FCEBC2;--claro:#E9DCD5;--claro2:#CDB8AE;--error:#8C1D18;--tit:Fraunces,Georgia,serif;--txt:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light;accent-color:#A8341F;scrollbar-color:#8E7A70 #F7F2EE}
+:root{--tinta:#241612;--tinta-s:#6E5148;--papel:#F7F2EE;--hoja:#FFFCFA;--borde:#EAD9CF;--contorno:#8E7A70;--rojo:#A8341F;--rojo-o:#7A2416;--ambar:#F2B33D;--ambar-c:#FCEBC2;--claro:#E9DCD5;--claro2:#CDB8AE;--error:#8C1D18;--tit:Fraunces,'Fraunces provisional',Georgia,serif;--txt:'IBM Plex Sans','Plex provisional',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light;accent-color:#A8341F;scrollbar-color:#8E7A70 #F7F2EE}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:#241612;color:#241612;font-family:var(--txt);font-size:1rem;line-height:1.5;overflow-wrap:break-word;caret-color:#A8341F}
 ::selection{background:#F2B33D;color:#241612}

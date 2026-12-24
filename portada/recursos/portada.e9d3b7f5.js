@@ -1,4 +1,3 @@
-/* Generado por portada/traducir.py desde el archivo en español: no se edita a mano. */
 (function () {
   'use strict';
   var app = document.getElementById('app');
@@ -16,48 +15,50 @@
 <div class="calc claro" id="calcula">
 <div class="hoja">
 <div class="hoja-cab">
-<h2 class="hoja-t" id="lbl-turno">Touchez votre tour</h2>
-<p class="hoja-ej">{%resumen%} · <a href="#datos">Modifier</a></p>
+<h2 class="hoja-t" id="lbl-turno">Toca tu turno</h2>
+<p class="hoja-ej">{%resumen%} · <a href="#datos">Cambiar</a></p>
 </div>
 <div class="ronda" role="group" aria-labelledby="lbl-turno" style="--cols-cel: {%colsCel%}; --cols-pc: {%colsPc%}">
 <sc-for list="{%turnos%}" as="t">
-<button type="button" class="puesto tap {%t.cls%}" onClick="{%t.pick%}" aria-pressed="{%t.pressed%}"><span class="oculto">Tour </span><span class="p-num">{%t.num%}</span><sc-if value="{%t.mio%}"><span class="p-tu">Vous</span></sc-if><span class="oculto">{%t.quien%}</span><span class="p-fecha">{%t.fecha%}</span></button>
+<button type="button" class="puesto tap {%t.cls%}" onClick="{%t.pick%}" aria-pressed="{%t.pressed%}"><span class="oculto">Turno </span><span class="p-num">{%t.num%}</span><sc-if value="{%t.mio%}"><span class="p-tu">Tú</span></sc-if><span class="oculto">{%t.quien%}</span><span class="p-fecha">{%t.fecha%}</span></button>
 </sc-for>
 </div>
 <p class="antes-que">{%antesTxt%}</p>
 <div class="res" aria-live="polite">
 <p class="res-l">{%resL%}</p>
 <p class="res-fecha">{%fechaCobro%}</p>
-<p class="res-llegan">Vous recevez <span class="monto"><span class="rd">RD$</span>{%teLleganN%}</span></p>
+<p class="res-llegan">Te llegan <span class="monto"><span class="rd">RD$</span>{%teLleganN%}</span></p>
 <p class="res-nota">{%notaCobro%}</p>
 </div>
 <div class="accion">
-<a href="{%urlNuevo%}" class="boton tap" data-cta>Préparez un san gratuit<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
-<p class="micro">Connexion par e-⁠mail · sans mot de passe · sans carte</p>
+<a href="{%urlNuevo%}" class="boton tap" data-cta>Arma tu san gratis<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
+<p class="micro">Entras con tu correo · sin contraseña · sin tarjeta</p>
 </div>
+<link data-fijo="hoja">
+<link data-fijo="hoja">
 <div class="datos" id="datos">
-<h3 class="datos-t">Modifiez les données de votre san</h3>
-<p class="datos-p">Ceci est un exemple : dans votre san, vous fixez ensemble la cotisation et les dates.</p>
+<h3 class="datos-t">Cambia los datos de tu san</h3>
+<p class="datos-p">Es un ejemplo: en tu san ponen la cuota y las fechas que acuerden.</p>
 <div class="ctrl ctrl-fila c-num">
-<span class="ctrl-l" id="lbl-numeros">Numéros<span class="ctrl-n">Un par date</span></span>
+<span class="ctrl-l" id="lbl-numeros">Números<span class="ctrl-n">Uno por fecha</span></span>
 <div class="paso" role="group" aria-labelledby="lbl-numeros">
-<button type="button" class="tap" onClick="{%menos%}" disabled="{%menosOff%}" aria-label="Un numéro de moins"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"/></svg></button>
+<button type="button" class="tap" onClick="{%menos%}" disabled="{%menosOff%}" aria-label="Un número menos"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"/></svg></button>
 <output aria-live="polite">{%numeros%}</output>
-<button type="button" class="tap mas" onClick="{%mas%}" disabled="{%masOff%}" aria-label="Un numéro de plus"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"/></svg></button>
+<button type="button" class="tap mas" onClick="{%mas%}" disabled="{%masOff%}" aria-label="Un número más"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"/></svg></button>
 </div>
 </div>
 <div class="ctrl c-cuota">
-<span class="ctrl-l" id="lbl-cuota">Cotisation par numéro</span>
+<span class="ctrl-l" id="lbl-cuota">Cuota por número</span>
 <div class="chips" role="group" aria-labelledby="lbl-cuota">
 <sc-for list="{%cuotas%}" as="c">
 <button type="button" class="chip tap" onClick="{%c.pick%}" aria-pressed="{%c.pressed%}">{%c.label%}</button>
 </sc-for>
-<label class="otro" data-estado="{%otroEstado%}"><span aria-hidden="true">RD$</span><input id="otro-monto" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Autre montant" aria-label="Autre montant, en pesos" aria-describedby="otro-msg" aria-invalid="{%otroMal%}" value="{%otroTxt%}" onChange="{%cambiaOtro%}"></label>
+<label class="otro" data-estado="{%otroEstado%}"><span aria-hidden="true">RD$</span><input id="otro-monto" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Otro monto" aria-label="Otro monto, en pesos" aria-describedby="otro-msg" aria-invalid="{%otroMal%}" value="{%otroTxt%}" onChange="{%cambiaOtro%}"></label>
 </div>
 <p id="otro-msg" class="msg" aria-live="polite">{%otroMsg%}</p>
 </div>
 <div class="ctrl c-freq">
-<span class="ctrl-l" id="lbl-freq">Fréquence</span>
+<span class="ctrl-l" id="lbl-freq">Cada cuánto</span>
 <div class="chips chips-3" role="group" aria-labelledby="lbl-freq">
 <sc-for list="{%freqs%}" as="q">
 <button type="button" class="chip tap" onClick="{%q.pick%}" aria-pressed="{%q.pressed%}">{%q.label%}</button>
@@ -66,16 +67,16 @@
 <p class="ctrl-n">{%freqNota%}</p>
 </div>
 <div class="ctrl c-fecha">
-<label class="ctrl-l" for="primer-cobro">Premier versement</label>
+<label class="ctrl-l" for="primer-cobro">Primer cobro</label>
 <input id="primer-cobro" type="date" value="{%inicio%}" min="{%hoyIso%}" aria-describedby="fecha-msg" aria-invalid="{%fechaMal%}" onChange="{%cambiaFecha%}">
 <p id="fecha-msg" class="msg" aria-live="polite">{%fechaMsg%}</p>
 </div>
 <div class="ctrl ctrl-fila c-com">
-<span class="ctrl-l" id="lbl-com">Commission de l’organisateur<span class="ctrl-n">Sur chaque versement, de 0 % à 10 %</span></span>
+<span class="ctrl-l" id="lbl-com">Comisión de quien organiza<span class="ctrl-n">De cada entrega, de 0 % a 10 %</span></span>
 <div class="paso" role="group" aria-labelledby="lbl-com">
-<button type="button" class="tap" onClick="{%comMenos%}" disabled="{%comMenosOff%}" aria-label="Réduire la commission"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"/></svg></button>
-<output aria-live="polite">{%comision%} %</output>
-<button type="button" class="tap mas" onClick="{%comMas%}" disabled="{%comMasOff%}" aria-label="Augmenter la commission"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"/></svg></button>
+<button type="button" class="tap" onClick="{%comMenos%}" disabled="{%comMenosOff%}" aria-label="Menos comisión"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"/></svg></button>
+<output aria-live="polite">{%comision%} %</output>
+<button type="button" class="tap mas" onClick="{%comMas%}" disabled="{%comMasOff%}" aria-label="Más comisión"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"/></svg></button>
 </div>
 </div>
 <div class="notas">
@@ -91,14 +92,14 @@
 <!-- b) Metas -->
 <section id="metas" class="oscuro metas">
 <div class="w">
-<h2 class="t2">À quoi servira votre san ?</h2>
-<div class="metas-chips" role="group" aria-label="Choisissez votre objectif">
+<h2 class="t2">¿Para qué es tu san?</h2>
+<div class="metas-chips" role="group" aria-label="Escoge tu meta">
 <sc-for list="{%metas%}" as="g">
 <button type="button" class="meta tap" onClick="{%g.pick%}" aria-pressed="{%g.pressed%}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{%g.icon%}"/></svg>{%g.label%}</button>
 </sc-for>
 </div>
-<p class="meta-frase" aria-live="polite">{%fraseMetaA%} <span class="con-misan">Avec MiSan.</span></p>
-<a href="#como-funciona" class="enlace">Voyez comment ça marche<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v12M4 10l5 5 5-5"/></svg></a>
+<p class="meta-frase" aria-live="polite">{%fraseMetaA%} <span class="con-misan">Con MiSan.</span></p>
+<a href="#como-funciona" class="enlace">Mira cómo funciona<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v12M4 10l5 5 5-5"/></svg></a>
 </div>
 </section>
 
@@ -117,16 +118,16 @@
 <!-- g) Planes -->
 <section id="planes" class="planes">
 <div class="w">
-<h2 class="t2">Aujourd’hui, MiSan est gratuit.</h2>
+<h2 class="t2">Hoy MiSan es gratis.</h2>
 <div class="planes-filas">
 <div class="plan plan-ya">
-<h3>Maintenant : gratuit, sans carte.</h3>
-<p>Préparez votre san, invitez et tenez les comptes.</p>
-<a href="{%urlNuevo%}" class="boton tap" data-cta>Préparez un san gratuit<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
+<h3>Ahora: gratis, sin tarjeta.</h3>
+<p>Arma tu san, invita y lleva las cuentas.</p>
+<a href="{%urlNuevo%}" class="boton tap" data-cta>Arma tu san gratis<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
 </div>
 <div class="plan">
-<h3>Plus tard</h3>
-<p>Il y aura des formules pour qui gère plusieurs sans ou en vit. Votre premier san restera gratuit.</p>
+<h3>Más adelante</h3>
+<p>Habrá planes para quien lleva varios sanes o vive de llevarlos. Tu primer san seguirá siendo gratis.</p>
 </div>
 </div>
 <ul class="promesas" data-fijo="promesas"></ul>
@@ -136,8 +137,8 @@
 <!-- h) Preguntas -->
 <section id="preguntas" class="preguntas">
 <div class="w">
-<h2 class="t2">Vos questions</h2>
-<div class="temas" role="group" aria-label="Thèmes des questions">
+<h2 class="t2">Preguntas</h2>
+<div class="temas" role="group" aria-label="Temas de las preguntas">
 <sc-for list="{%grupos%}" as="g">
 <button type="button" class="tema tap" onClick="{%g.pick%}" aria-pressed="{%g.pressed%}">{%g.label%}</button>
 </sc-for>
@@ -167,18 +168,18 @@
 <section id="cierre" class="oscuro cierre">
 <div class="w">
 <p class="cierre-t">{%cierreTxt%}</p>
-<a href="{%urlNuevo%}" class="boton boton-claro tap" data-cta>Préparez un san gratuit<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
-<p class="micro">Connexion par e-⁠mail · sans mot de passe · sans carte</p>
-<p class="ya">Vous avez déjà un compte ? <a href="https://app.misan.do/">Se connecter</a></p>
+<a href="{%urlNuevo%}" class="boton boton-claro tap" data-cta>Arma tu san gratis<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
+<p class="micro">Entras con tu correo · sin contraseña · sin tarjeta</p>
+<p class="ya">¿Ya tienes cuenta? <a href="https://app.misan.do/">Entrar</a></p>
 <p class="lema" data-fijo="lema"></p>
 </div>
 </section>
 
 </main>
 <footer class="oscuro pie" data-fijo="pie"></footer>
-<div class="barra" role="region" aria-label="Votre san">
-<p class="barra-t" aria-hidden="true"><span class="barra-1">{%barra1%}</span><span class="barra-2">À vous : {%teLlegan%}</span></p>
-<a href="{%urlNuevo%}" class="boton tap" data-ctx="barra">Préparez votre san</a>
+<div class="barra" role="region" aria-label="Tu san">
+<p class="barra-t" aria-hidden="true"><span class="barra-1">{%barra1%}</span><span class="barra-2">Te llegan {%teLlegan%}</span></p>
+<a href="{%urlNuevo%}" class="boton tap" data-ctx="barra">Arma tu san gratis</a>
 </div>
 </div>
 `;
@@ -191,9 +192,9 @@
   function setState(p) { for (var k in p) { state[k] = p[k]; } render(); }
 
   var NOMBRES = ['Elena M.', 'Ramón T.', 'Yudelka P.', 'Carlos D.', 'Marisol R.', 'Luis F.', 'Ana G.', 'Pedro S.', 'Rosa V.', 'Miguel A.', 'Carmen L.', 'José B.', 'Patricia N.', 'Rafael C.', 'Juana E.', 'Manuel H.', 'Altagracia K.', 'Francisco O.', 'Daniela J.', 'Wilson Q.'];
-  var MESES = [tr('janvier'), tr('février'), tr('mars'), tr('avril'), tr('mai'), tr('juin'), tr('juillet'), tr('août'), tr('septembre'), tr('octobre'), tr('novembre'), tr('décembre')];
-  var MESES_C = [tr('janv.'), tr('févr.'), tr('mars'), tr('avr.'), tr('mai'), tr('juin'), tr('juil.'), tr('août'), tr('sept.'), tr('oct.'), tr('nov.'), tr('déc.')];
-  var DIAS = [tr('dimanche'), tr('lundi'), tr('mardi'), tr('mercredi'), tr('jeudi'), tr('vendredi'), tr('samedi')];
+  var MESES = [tr('enero'), tr('febrero'), tr('marzo'), tr('abril'), tr('mayo'), tr('junio'), tr('julio'), tr('agosto'), tr('septiembre'), tr('octubre'), tr('noviembre'), tr('diciembre')];
+  var MESES_C = [tr('ene'), tr('feb'), tr('mar'), tr('abr'), tr('may'), tr('jun'), tr('jul'), tr('ago'), tr('sep'), tr('oct'), tr('nov'), tr('dic')];
+  var DIAS = [tr('domingo'), tr('lunes'), tr('martes'), tr('miércoles'), tr('jueves'), tr('viernes'), tr('sábado')];
   var APP = 'https://app.misan.do/';
   function miles(n) { return n.toLocaleString('en-US'); }
   function rd(n) { return 'RD$' + miles(n); }
@@ -203,7 +204,7 @@
   /* el día en una fecha: solo el francés cambia el 1 («1er»); el inglés lleva ordinal cuando va suelto («the 15th») */
   function dia(n) { return L === 'fr' && n === 1 ? '1er' : String(n); }
   function ord(n) { return L !== 'en' ? dia(n) : n + (n > 10 && n < 14 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th'); }
-  function largo(d) { return tr('{d} {m} {a}', { d: dia(d.getDate()), m: MESES[d.getMonth()], a: d.getFullYear() }); }
+  function largo(d) { return tr('{d} de {m} de {a}', { d: dia(d.getDate()), m: MESES[d.getMonth()], a: d.getFullYear() }); }
   function corta(d) { return tr('{d} {m}', { d: dia(d.getDate()), m: MESES_C[d.getMonth()] }); }
 
   /* Las MISMAS reglas de fechas que la app (lib/calculadora.dart, calendarioDeCalculadora, y lib/datos.dart,
@@ -275,72 +276,72 @@
       });
     }
     var antesN = NOMBRES.slice(0, k - 1);
-    var antesTxt = antesN.length === 0 ? tr('Vous passez en premier : vous recevez à la première date.')
-      : tr('Avant vous : {q}.', { q: antesN.length === 1 ? antesN[0]
-        : (antesN.length <= 3 ? tr('{a} et {b}', { a: antesN.slice(0, -1).join(', '), b: antesN[antesN.length - 1] })
-          : tr('{a} et {n} autres', { a: antesN.slice(0, 2).join(', '), n: antesN.length - 2 })) });
+    var antesTxt = antesN.length === 0 ? tr('Vas de primero: cobras en la primera fecha.')
+      : tr('Antes que tú cobran {q}.', { q: antesN.length === 1 ? antesN[0]
+        : (antesN.length <= 3 ? tr('{a} y {b}', { a: antesN.slice(0, -1).join(', '), b: antesN[antesN.length - 1] })
+          : tr('{a} y {n} más', { a: antesN.slice(0, 2).join(', '), n: antesN.length - 2 })) });
 
-    var FREQ = { semanal: tr('Par semaine'), quincenal: tr('2 fois par mois'), mensual: tr('Par mois') };
-    var CADA = { semanal: tr('chaque semaine'), quincenal: tr('deux fois par mois'), mensual: tr('chaque mois') };
+    var FREQ = { semanal: tr('Semanal'), quincenal: tr('Quincenal'), mensual: tr('Mensual') };
+    var CADA = { semanal: tr('cada semana'), quincenal: tr('cada quincena'), mensual: tr('cada mes') };
     var freqNota = '';
     if (okF) {
       var dd = diasDe(s.freq, primero);
-      freqNota = s.freq === 'semanal' ? tr('Un versement chaque {d}.', { d: DIAS[primero.getDay()] })
-        : (s.freq === 'mensual' ? tr('Un versement par mois, le {d}.', { d: ord(dd[0]) })
-          : tr('Deux versements par mois, le {d} et le {e}.', { d: ord(dd[0]), e: ord(dd[1]) }));
+      freqNota = s.freq === 'semanal' ? tr('Se cobra cada {d}.', { d: DIAS[primero.getDay()] })
+        : (s.freq === 'mensual' ? tr('Se cobra cada mes, el día {d}.', { d: ord(dd[0]) })
+          : tr('Se cobra cada quincena, el {d} y el {e}.', { d: ord(dd[0]), e: ord(dd[1]) }));
     }
 
     var notaCobro = !ok ? '' : (pct > 0
-      ? tr('Votre tour vaut {t}. Ce jour-là, vous ne payez pas votre cotisation de {c} et la commission de {m} est déduite.', { t: rd(turno), c: rd(c), m: rd(comFecha) })
-      : tr('Votre tour vaut {t}. Ce jour-là, vous ne payez pas votre cotisation de {c}.', { t: rd(turno), c: rd(c) }));
+      ? tr('Tu turno es de {t}. Ese día no pagas tu cuota de {c} y se descuenta la comisión de {m}.', { t: rd(turno), c: rd(c), m: rd(comFecha) })
+      : tr('Tu turno es de {t}. Ese día no pagas tu cuota de {c}.', { t: rd(turno), c: rd(c) }));
     var notaComision = pct === 0
-      ? tr('Sans commission, vous recevez autant que vous versez : seule change la date de votre tour. Si l’organisateur prend une commission, tout le monde la voit avant d’entrer.')
-      : (okC ? tr('Avec {p} % de commission, {m} sont déduits de chaque tour, sauf celui de l’organisateur : {m} × {n} = {t} sur tout le san. Tout le monde la voit avant d’entrer.',
+      ? tr('Sin comisión, recibes lo mismo que pones: lo que cambia es cuándo te toca. Si quien organiza cobra comisión, todos la ven antes de entrar.')
+      : (okC ? tr('Con {p} % de comisión, a cada turno se le descuentan {m}, menos al de quien organiza: {m} × {n} = {t} en todo el san. Todos la ven antes de entrar.',
         { p: pct, m: rd(comFecha), n: n - 1, t: rd(comFecha * (n - 1)) }) : '');
-    var notaTotal = !ok ? '' : tr('Sur tout le san, vous versez {t}, en {n} cotisations. Le dernier versement est le {f}.', { t: rd(c * n), n: n, f: largo(fechas[n - 1]) });
+    var notaTotal = !ok ? '' : tr('En todo el san pones {t}, en {n} cuotas. El último cobro es el {f}.', { t: rd(c * n), n: n, f: largo(fechas[n - 1]) });
 
     /* «Arma tu san gratis» abre la app con estos datos (la app rellena «Nuevo san»; si no los entiende, lo abre vacío) */
     var urlNuevo = APP + '#/nuevo' + (ok ? '?cuota=' + c + '&numeros=' + n + '&frecuencia=' + s.freq + '&primero=' + iso(primero) : '');
 
     var METAS = [
-      [tr('Le mariage'), tr('Votre san pour le mariage : versement le {f}.'), tr('Mettez de côté pour votre mariage sans emprunter.'), 'M4 14.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M10 14.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M7.2 7.5 9 5l1.8 2.5'],
-      [tr('Les études'), tr('Votre san pour les études : versement le {f}.'), tr('Mettez de côté pour les études sans emprunter.'), 'M2 9.5 12 4.5l10 5-10 5z M6 11.5v4.5c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.5 M21.5 9.7v5.3'],
-      [tr('Les vacances'), tr('Votre san pour les vacances : versement le {f}.'), tr('Mettez de côté pour vos vacances sans emprunter.'), 'M2.5 14.5h19l-2.6 5H5.1z M5.5 14.5v-4h13v4 M8 10.5v-3h5v3 M9.5 7.5V4.5h2v3 M8 12.5h.01 M12 12.5h.01 M16 12.5h.01'],
-      [tr('L’apport pour la voiture'), tr('Votre san pour la voiture : versement le {f}.'), tr('Réunissez l’apport de votre voiture sans emprunter.'), 'M5 17.5H3.5v-4.5l2-5h13l2 5v4.5H19 M9 17.5h6 M3.5 13h17 M5 17.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M15 17.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
-      [tr('La maison'), tr('Votre san pour la maison : versement le {f}.'), tr('Mettez de côté pour votre maison sans emprunter.'), 'M3 11.5 12 4l9 7.5 M5.5 9.5V20h13V9.5 M10 20v-5.5h4V20'],
-      [tr('Décembre'), tr('Votre san de décembre : versement le {f}.'), tr('Arrivez en décembre avec votre argent de côté.'), 'M3.5 8.5h17v4h-17z M5 12.5V20h14v-7.5 M12 8.5V20 M12 8.5C10.5 5 7 4.5 7 6.6 7 8.2 9.5 8.5 12 8.5c2.5 0 5-.3 5-1.9 0-2.1-3.5-1.6-5 1.9'],
-      [tr('Le commerce'), tr('Votre san pour le commerce : versement le {f}.'), tr('Mettez de côté pour votre commerce sans emprunter.'), 'M4 9.5 5.5 4.5h13L20 9.5 M4 9.5a2.67 2.67 0 0 0 5.33 0 2.67 2.67 0 0 0 5.34 0 2.67 2.67 0 0 0 5.33 0 M5.5 12v8h13v-8 M10 20v-5h4v5']
+      [tr('La boda'), tr('Tu san de la boda: cobras el {f}.'), tr('Junta para tu boda sin coger un préstamo.'), 'M4 14.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M10 14.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M7.2 7.5 9 5l1.8 2.5'],
+      [tr('Los estudios'), tr('Tu san de los estudios: cobras el {f}.'), tr('Junta para los estudios sin coger un préstamo.'), 'M2 9.5 12 4.5l10 5-10 5z M6 11.5v4.5c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.5 M21.5 9.7v5.3'],
+      [tr('Las vacaciones'), tr('Tu san de las vacaciones: cobras el {f}.'), tr('Junta para tus vacaciones sin coger un préstamo.'), 'M2.5 14.5h19l-2.6 5H5.1z M5.5 14.5v-4h13v4 M8 10.5v-3h5v3 M9.5 7.5V4.5h2v3 M8 12.5h.01 M12 12.5h.01 M16 12.5h.01'],
+      [tr('El inicial del carro'), tr('Tu san del inicial del carro: cobras el {f}.'), tr('Junta el inicial de tu carro sin coger un préstamo.'), 'M5 17.5H3.5v-4.5l2-5h13l2 5v4.5H19 M9 17.5h6 M3.5 13h17 M5 17.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M15 17.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
+      [tr('La casa'), tr('Tu san de la casa: cobras el {f}.'), tr('Junta para tu casa sin coger un préstamo.'), 'M3 11.5 12 4l9 7.5 M5.5 9.5V20h13V9.5 M10 20v-5.5h4V20'],
+      [tr('Diciembre'), tr('Tu san de diciembre: cobras el {f}.'), tr('Llega a diciembre con tu dinero junto.'), 'M3.5 8.5h17v4h-17z M5 12.5V20h14v-7.5 M12 8.5V20 M12 8.5C10.5 5 7 4.5 7 6.6 7 8.2 9.5 8.5 12 8.5c2.5 0 5-.3 5-1.9 0-2.1-3.5-1.6-5 1.9'],
+      [tr('El negocio'), tr('Tu san del negocio: cobras el {f}.'), tr('Junta para tu negocio sin coger un préstamo.'), 'M4 9.5 5.5 4.5h13L20 9.5 M4 9.5a2.67 2.67 0 0 0 5.33 0 2.67 2.67 0 0 0 5.34 0 2.67 2.67 0 0 0 5.33 0 M5.5 12v8h13v-8 M10 20v-5h4v5']
     ];
     var meta = METAS[s.meta];
 
     var GRUPOS = [
-      [tr('L’argent'), [
-        [tr('MiSan garde-t-il ou déplace-t-il l’argent ?'), tr('Non. Chaque paiement va directement d’une personne à une autre, comme toujours. MiSan ne fait que noter.')],
-        [tr('MiSan est-il une banque, une coopérative ou un organisme de crédit ?'), tr('Non. MiSan tient seulement les notes du san. Il ne prête pas, ne garde pas d’argent et ne garantit aucun paiement.')],
-        [tr('Alors, comment paie-t-on ?'), tr('Comme vous le faites déjà : virement, espèces ou ce que vous décidez. La personne qui paie le marque et, si elle a un justificatif, peut ajouter la photo ; celle qui reçoit confirme.')],
-        [tr('Et la commission de l’organisateur ?'), tr('Si l’organisateur prend une commission (de 1 % à 10 % de chaque versement), tout le monde la voit avant d’entrer. Elle est fixée avant l’arrivée des participants et ne peut plus changer ensuite. L’organisateur ne la prend pas sur son propre tour, et MiSan ne garde rien.')],
-        [tr('Et si quelqu’un ne paie pas ?'), tr('Tout le monde voit qui est à jour et qui ne l’est pas. MiSan ne réclame rien à personne et ne garantit aucun paiement : n’entrez que dans des sans de gens que vous connaissez.')],
-        [tr('Et si quelqu’un reçoit son versement puis arrête de payer ?'), tr('Son retard est visible par tous, et l’organisateur peut lui envoyer un rappel par WhatsApp. La suite, c’est le groupe qui la décide : MiSan ne recouvre pas de dettes.')],
-        [tr('Le justificatif prouve-t-il que l’argent est arrivé ?'), tr('Non. C’est une photo, elle peut être erronée. La personne qui reçoit doit vérifier sa banque avant de confirmer.')]
+      [tr('El dinero'), [
+        [tr('¿MiSan guarda o mueve el dinero?'), tr('No. Cada pago va directo de una persona a otra, como siempre. MiSan solo anota.')],
+        [tr('¿MiSan es un banco, una cooperativa o una financiera?'), tr('No. MiSan solo lleva las anotaciones del san. No presta, no guarda dinero y no garantiza pagos.')],
+        [tr('¿Cómo se paga entonces?'), tr('Como ya lo hacen: transferencia, efectivo o lo que acuerden. Quien paga lo marca y, si tiene comprobante, puede subir la foto; quien cobra lo confirma.')],
+        [tr('¿Y la comisión de quien organiza?'), tr('Si quien organiza cobra comisión (de 1 % a 10 % de cada entrega), todos la ven antes de entrar. Se fija antes de que entre la gente y después no se puede cambiar. Quien organiza no se la cobra en su propio turno, y MiSan no se queda con nada.')],
+        [tr('¿Y si alguien no paga?'), tr('Todos ven quién está al día y quién no. MiSan no le reclama a nadie ni garantiza pagos: entra solo a sanes de gente que conoces.')],
+        [tr('¿Qué pasa si alguien cobra y después deja de pagar?'), tr('Queda atrasado a la vista de todos, y quien organiza le puede mandar un recordatorio por WhatsApp. Lo que se haga después lo decide el grupo: MiSan no cobra deudas.')],
+        [tr('¿El comprobante prueba que el dinero llegó?'), tr('No. Es una foto y puede estar equivocada. Quien cobra debe revisar su banco antes de confirmar.')]
       ]],
-      [tr('Le san'), [
-        [tr('Qu’est-ce qu’un san ?'), tr('Un groupe verse une cotisation fixe à intervalles réguliers et, à tour de rôle, chaque personne reçoit le total. C’est une tontine, appelée aussi sol en Haïti.')],
-        [tr('Qui peut préparer un san ?'), tr('Toute personne qui a un compte. Elle fixe la cotisation, les dates et les numéros, et invite les autres.')],
-        [tr('Puis-je avoir plusieurs numéros ?'), tr('Oui. Vous payez et recevez pour chacun de vos numéros.')],
-        [tr('Comment décide-t-on qui passe en premier ?'), tr('Le groupe se met d’accord. L’organisateur attribue les tours ou les tire au sort.')],
-        [tr('Puis-je reprendre mon san depuis Excel ou un cahier ?'), tr('Oui, même s’il a déjà commencé. Vous pouvez importer votre liste Excel ou la saisir en préparant le san.')],
-        [tr('Les dates doivent-elles être fixes ?'), tr('Non. Chaque semaine, deux fois par mois, chaque mois ou aux dates choisies par le groupe.')]
+      [tr('El san'), [
+        [tr('¿Qué es un san?'), tr('Un grupo aporta una cuota fija cada cierto tiempo y, por turnos, cada persona recibe el total.')],
+        [tr('¿Quién puede armar un san?'), tr('Cualquier persona con cuenta. Quien lo arma pone la cuota, las fechas y los números, e invita a los demás.')],
+        [tr('¿Puedo tener más de un número?'), tr('Sí. Pagas y cobras por cada número que tengas.')],
+        [tr('¿Cómo se decide a quién le toca primero?'), tr('Lo acuerda el grupo. Quien organiza asigna los turnos o los sortea.')],
+        [tr('¿Puedo pasar mi san de Excel o de la libreta?'), tr('Sí, aunque ya haya empezado. Puedes subir tu lista de Excel o escribirla al armar el san.')],
+        [tr('¿Las fechas tienen que ser fijas?'), tr('No. Pueden ser semanales, quincenales, mensuales o las que el grupo acuerde.')]
       ]],
-      [tr('Votre compte'), [
-        [tr('Comment me connecter ?'), tr('Avec votre e-⁠mail. Vous recevez un code à 6 chiffres ; aucun mot de passe à retenir.')],
-        [tr('Mes proches doivent-ils télécharger quelque chose ou créer un compte ?'), tr('Rien à télécharger : ils entrent avec le lien que vous leur envoyez, depuis le navigateur du téléphone. La première fois, ils saisissent leur e-⁠mail et le code reçu.')],
-        [tr('Qui voit mes données ?'), tr('Les personnes de votre san voient votre nom, votre tour et si vos paiements sont envoyés ou confirmés. Votre compte de versement est visible par qui doit vous payer. Votre e-⁠mail n’est pas affiché.')],
-        [tr('Vendez-vous mes données ?'), tr('Non. Elles servent seulement à faire fonctionner le san, et une copie chiffrée est enregistrée chaque nuit.')],
-        [tr('Puis-je effacer mon compte ?'), tr('Oui, depuis votre profil, si vous n’avez ni san en cours ni paiement à clore.')],
-        [tr('Fonctionne-t-il sans Internet ?'), tr('Il faut Internet pour enregistrer les paiements.')],
-        [tr('Que faire si quelque chose ne colle pas ?'), tr('Dans l’appli, il y a « Signaler un problème ». Vous pouvez aussi écrire à soporte@misan.do.')],
-        [tr('Comment vous contacter ?'), tr('Pour une question ou une proposition commerciale, écrivez à info@misan.do.')],
-        [tr('Faut-il être majeur ?'), tr('Oui, 18 ans ou plus.')]
+      [tr('Tu cuenta'), [
+        [tr('¿Cómo entro?'), tr('Con tu correo. Te llega un código de 6 cifras; no hay contraseñas que recordar.')],
+        [tr('¿Mi gente tiene que bajar algo o crear cuenta?'), tr('No tienen que bajar nada: entran con el enlace que les mandas, desde el navegador del teléfono. La primera vez ponen su correo y el código que les llega.')],
+        [tr('¿Quién ve mis datos?'), tr('Las personas de tu mismo san ven tu nombre, tu turno y si tus pagos están enviados o confirmados. Tu cuenta de cobro la ve quien tiene que pagarte. Tu correo no se muestra.')],
+        [tr('¿Venden mis datos?'), tr('No. Se usan solo para que el san funcione, y cada noche se guarda una copia cifrada.')],
+        [tr('¿Puedo borrar mi cuenta?'), tr('Sí, desde tu perfil, cuando no tengas sanes en marcha ni pagos sin cerrar.')],
+        [tr('¿Funciona sin internet?'), tr('Necesita internet para guardar los pagos.')],
+        [tr('¿Qué hago si algo no cuadra?'), tr('Dentro de la app está «Reportar un problema». También puedes escribir a soporte@misan.do.')],
+        [tr('¿Cómo los contacto?'), tr('Para preguntas o propuestas de negocio, escribe a info@misan.do.')],
+        [tr('¿Hay que ser mayor de edad?'), tr('Sí, 18 años o más.')]
       ]]
     ];
     var grupos = GRUPOS.map(function (g, i) {
@@ -353,18 +354,18 @@
     var mitad = Math.ceil(faq.length / 2);
 
     return {
-      resumen: tr('Exemple : {n} numéros à {c}, {cada}', { n: n, c: okC ? rd(c) : 'RD$—', cada: CADA[s.freq] }),
+      resumen: tr('Ejemplo: {n} números de {c}, {cada}', { n: n, c: okC ? rd(c) : 'RD$—', cada: CADA[s.freq] }),
       colsCel: n <= 5 ? n : (n <= 10 ? Math.ceil(n / 2) : 5),
       colsPc: n <= 10 ? n : Math.ceil(n / 2),
       turnos: turnos,
       antesTxt: antesTxt,
-      resL: tr('Vous êtes au tour {k} sur {n}. Versement le', { k: k, n: n }),
+      resL: tr('Tu turno es el {k} de {n}. Cobras el', { k: k, n: n }),
       fechaCobro: ok ? largo(fechas[k - 1]) : '—',
       teLleganN: ok ? miles(llegan) : '—',
       teLlegan: ok ? rd(llegan) : '—',
       notaCobro: notaCobro,
       urlNuevo: urlNuevo,
-      barra1: tr('Tour {n}', { n: dos(k) }) + (ok ? ' · ' + tr('{f} {a}', { f: corta(fechas[k - 1]), a: fechas[k - 1].getFullYear() }) : ''),
+      barra1: tr('Turno {n}', { n: dos(k) }) + (ok ? ' · ' + tr('{f} {a}', { f: corta(fechas[k - 1]), a: fechas[k - 1].getFullYear() }) : ''),
       /* datos */
       numeros: n,
       menosOff: n <= 4,
@@ -377,7 +378,7 @@
       otroTxt: otroN !== null ? miles(otroN) : String(s.otro || ''),
       otroEstado: !enOtro ? 'vacio' : (okC ? 'ok' : 'mal'),
       otroMal: String(enOtro && !okC),
-      otroMsg: enOtro && !okC ? tr('Indiquez la cotisation par numéro, en pesos (de 1 à 9,999,999).') : '',
+      otroMsg: enOtro && !okC ? tr('Pon la cuota por número, en pesos (de 1 a 9,999,999).') : '',
       cambiaOtro: function (ev) { setState({ otro: ev && ev.target ? ev.target.value : '', modo: 'otro' }); },
       freqs: ['semanal', 'quincenal', 'mensual'].map(function (f) {
         return { label: FREQ[f], pressed: String(s.freq === f), pick: function () { setState({ freq: f }); } };
@@ -386,7 +387,7 @@
       inicio: PRE ? '' : iso(primero),
       hoyIso: PRE ? null : iso(hoy),
       fechaMal: String(pasada && !PRE),
-      fechaMsg: pasada && !PRE ? tr('Cette date est passée. Choisissez aujourd’hui ou plus tard pour le premier versement.') : '',
+      fechaMsg: pasada && !PRE ? tr('Esa fecha ya pasó. Pon el primer cobro de hoy en adelante.') : '',
       cambiaFecha: function (ev) { setState({ inicio: ev && ev.target ? ev.target.value : '' }); },
       comision: pct,
       comMenosOff: pct <= 0,
@@ -400,7 +401,7 @@
         return { label: mm[0], icon: mm[3], pressed: String(s.meta === i), pick: function () { setState({ meta: i }); } };
       }),
       fraseMetaA: meta[2],
-      cierreTxt: ok ? meta[1].replace('{f}', largo(fechas[k - 1])) : tr('Les comptes, sous les yeux de tous.'),
+      cierreTxt: ok ? meta[1].replace('{f}', largo(fechas[k - 1])) : tr('Las cuentas, a la vista de todos.'),
       /* preguntas */
       grupos: grupos,
       faqA: faq.slice(0, mitad),
@@ -551,8 +552,8 @@
     items.forEach(function (x) { x.setAttribute('aria-pressed', x === it ? 'true' : 'false'); });
     v.classList.toggle('vd-h', !!h);
     if (v.getAttribute('src') !== src) { v.pause(); aviso(false); v.setAttribute('poster', caratula); v.setAttribute('src', src); v.load(); b.hidden = false; }
-    v.setAttribute('aria-label', tr('Vidéo en espagnol : {t}', { t: t }));
-    b.setAttribute('aria-label', tr('Lire : {t}', { t: t }));
+    v.setAttribute('aria-label', tr('Vídeo: {t}', { t: t }));
+    b.setAttribute('aria-label', tr('Reproducir: {t}', { t: t }));
     if (reproducir) {
       if (!pc.matches && escena.scrollIntoView) escena.scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' });
       tocar();
@@ -561,7 +562,7 @@
   /* el peso del vídeo completo, según el que se va a ver aquí */
   items.forEach(function (it) {
     var peso = it.querySelector('.vd-peso');
-    if (peso && it.getAttribute('data-mb-h') && pc.matches) peso.textContent = tr('{n} Mo', { n: it.getAttribute('data-mb-h') });
+    if (peso && it.getAttribute('data-mb-h') && pc.matches) peso.textContent = tr('{n} MB', { n: it.getAttribute('data-mb-h') });
     it.addEventListener('click', function () { pon(it, true); });
   });
   b.addEventListener('click', tocar);
