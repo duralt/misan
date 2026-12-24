@@ -216,7 +216,11 @@ poner_env_si_falta "$ENVF" RATE_LIMIT_OTP "150"                     # pedir cód
 poner_env_si_falta "$ENVF" RATE_LIMIT_TOKEN_REFRESH "1500"          # refrescar sesión: cada 5 min por IP
 poner_env_si_falta "$ENVF" RATE_LIMIT_EMAIL_SENT "120"              # correos por hora (26 personas entrando juntas)
 poner_env_si_falta "$ENVF" LIMITE_IP_MINUTO "$([[ "$ENTORNO" == "pruebas" ]] && echo 12000 || echo 3000)"  # Kong: peticiones por minuto por visitante en toda la API (los robots de «pruebas» llegan todos desde una dirección)
-poner_env_si_falta "$ENVF" ASUNTO_CODIGO "Tu código de MiSan: {{ .Token }}"
+# Asunto del correo del código en el idioma de la cuenta (es, en, fr; sin metadato o con otra cosa: español). Es una plantilla de Go,
+# como el cuerpo (stack/plantillas/). Va entre comillas simples aquí y en el .env: compose lo entrega tal cual, con sus «$» y comillas.
+# En francés, antes de «:» va un espacio de no separación (U+00A0).
+ASUNTO_CODIGO_NUEVO='{{ $i := "" }}{{ with .Data }}{{ $i = printf "%v" .idioma }}{{ end }}{{ if eq $i "en" }}Your MiSan code{{ else if eq $i "fr" }}Votre code MiSan {{ else }}Tu código de MiSan{{ end }}: {{ .Token }}'
+poner_env_si_falta "$ENVF" ASUNTO_CODIGO "$ASUNTO_CODIGO_NUEVO"
 poner_env_si_falta "$ENVF" PGRST_DB_SCHEMAS "public,graphql_public" # [api] schemas
 poner_env_si_falta "$ENVF" PGRST_DB_EXTRA_SEARCH_PATH "public,extensions"
 poner_env_si_falta "$ENVF" PGRST_DB_MAX_ROWS "1000"                 # [api] max_rows
@@ -246,6 +250,10 @@ cambio() { # CLAVE valor-nuevo
     dec "  ajuste cambiado: $1"
   fi
 }
+# El asunto de antes (solo español) pasa al de tres idiomas; cualquier otro valor lo puso alguien a mano y se respeta.
+if [[ "$(leer_env "$ENVF" ASUNTO_CODIGO)" == 'Tu código de MiSan: {{ .Token }}' ]]; then
+  cambio ASUNTO_CODIGO "$ASUNTO_CODIGO_NUEVO"
+fi
 [[ "$(leer_env "$ENVF" API_HOST)" == "$API_HOST_ARG" ]] || {
   cambio API_HOST "$API_HOST_ARG"
   cambio SUPABASE_PUBLIC_URL "https://${API_HOST_ARG}"

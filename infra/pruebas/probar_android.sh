@@ -194,10 +194,42 @@ chequear "pagina: ultima.json y el .apk quedan idénticos" "$UL0|$APK0" "$(sha25
 chequear "pagina: la página es de la versión publicada, con el texto nuevo, la fecha nueva y el botón al .apk de siempre" "1|1|1|1" "$(grep -c '<title>MiSan para Android · 1.0.4</title>' "$PAG")|$(grep -c '<li><span>Texto nuevo de la página.</span></li>' "$PAG")|$(grep -c 'Versión 1.0.4 · 20 dic 2026 · 0 MB' "$PAG")|$(grep -c "href=\"https://$HOST/android/MiSan-1.0.4-9.apk\"[^>]*>Descargar MiSan 1.0.4</a>" "$PAG")"
 chequear "pagina: devuelve las fuentes a su sitio (3, 644)" "3|644" "$(ls "$ANDROID/fuentes" | wc -l)|$(stat -c %a "$ANDROID"/fuentes/*.woff2 "$PAG" | sort -u)"
 chequear "pagina: no quedan restos (.html.*, .fuentes.*) ni más APK" "MiSan-1.0.3-8.apk MiSan-1.0.4-9.apk index.html ultima.json" "$(find "$ANDROID" -maxdepth 1 -type f ! -name '.candado' -printf '%f\n' | sort | tr '\n' ' ' | sed 's/ $//')"
-chequear "pagina: ni carpetas temporales" "fuentes" "$(find "$ANDROID" -mindepth 1 -maxdepth 1 -type d -printf '%f\n')"
+chequear "pagina: ni carpetas temporales" "en fr fuentes" "$(find "$ANDROID" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tr '\n' ' ' | sed 's/ $//')"
 mkdir -p "$MISAN_RAIZ/$E-vacio"; printf "API_HOST='api.ejemplo.test'\nPORTADA_HOST='v.ejemplo.test'\n" > "$MISAN_RAIZ/$E-vacio/.env"; : > "$MISAN_RAIZ/$E-vacio/compose.yml"
 chequear_rc "pagina: sin APK publicado falla" 1 bash "$PUB" "$E-vacio" --pagina "$TMP/pag_ok.json"
 [[ ! -e "$MISAN_RAIZ/web/$E-vacio/android/index.html" && ! -e "$MISAN_RAIZ/web/$E-vacio/android/fuentes" ]] && echo "PRUEBA bien: pagina: sin APK publicado no se tocó nada" || { echo "PRUEBA MAL: pagina: sin APK publicado dejó archivos"; mal=1; }
+
+# ---------- Inglés y francés ----------
+nov idi '{"version":"1.0.4","fecha":"2026-12-19","nuevo":["Línea traducida.","Línea sin traducir."],"arreglado":["Otra & <b>."]}'
+printf '%s' '{"en":{"Línea traducida.":"Translated line <i> & \"co\".","Otra & <b>.":""},"fr":{"Línea traducida.":"Ligne traduite\u00a0: oui.","Otra & <b>.":"Autre chose."}}' > "$TMP/trad.json"
+chequear_rc "idiomas: publica con novedades y traducciones" 0 bash "$PUB" "$E" "$TMP/b.apk" 1.0.4 9 "$TMP/idi.json" "$TMP/trad.json"
+PES="$ANDROID/index.html"; PEN="$ANDROID/en/index.html"; PFR="$ANDROID/fr/index.html"
+chequear "idiomas: las tres páginas existen, 644, en carpetas 755" "644 644 644|755 755" "$(stat -c %a "$PES" "$PEN" "$PFR" | tr '\n' ' ' | sed 's/ $//')|$(stat -c %a "$ANDROID/en" "$ANDROID/fr" | tr '\n' ' ' | sed 's/ $//')"
+for par in "es:$PES" "en:$PEN" "fr:$PFR"; do
+  l="${par%%:*}"; f="${par#*:}"
+  chequear "idiomas ($l): lang de la página" "1" "$(grep -c "^<html lang=\"$l\">\$" "$f")"
+  chequear "idiomas ($l): selector con los 3 enlaces y el actual marcado" "3|1" "$(grep -cE '^<a href="/android/(en/|fr/)?" lang="(es|en|fr)" hreflang="(es|en|fr)"' "$f")|$(grep -c "lang=\"$l\" hreflang=\"$l\" aria-current=\"page\">" "$f")"
+  chequear "idiomas ($l): hreflang es, en, fr y x-default en la cabecera" "4" "$(grep -cE "^<link rel=\"alternate\" hreflang=\"(es|en|fr|x-default)\" href=\"https://$HOST/android/(en/|fr/)?\">\$" "$f")"
+  chequear "idiomas ($l): sin scripts ni marcadores sin sustituir ni recursos ajenos" "0|0|0" "$(grep -ci '<script' "$f")|$(grep -c '__[A-Z0-9_]*__' "$f")|$(grep -oE '(src|href)="https?://[^"]*"' "$f" | grep -vc "^\(src\|href\)=\"https://${HOST}/")"
+  p="/"; [[ "$l" == es ]] || p="/$l/"
+  chequear "idiomas ($l): marca, términos y privacidad van a $p" "1|1|1" "$(grep -c "class=\"marca\" href=\"$p\"" "$f")|$(grep -c "href=\"${p}terminos/\"" "$f")|$(grep -c "href=\"${p}privacidad/\"" "$f")"
+done
+chequear "idiomas: título y fecha de cada una" "1 1|1 1|1 1" "$(grep -c '<h1>MiSan para Android</h1>' "$PES") $(grep -c 'Versión 1.0.4 · 19 dic 2026 · 0 MB' "$PES")|$(grep -c '<h1>MiSan for Android</h1>' "$PEN") $(grep -c 'Version 1.0.4 · Dec 19, 2026 · 0 MB' "$PEN")|$(grep -c '<h1>MiSan pour Android</h1>' "$PFR") $(grep -c 'Version 1.0.4 · 19 déc. 2026 · 0 Mo' "$PFR")"
+chequear "idiomas: en inglés, la traducida sale escapada y las que no, en español" "1|1|1" "$(grep -c '<li><span>Translated line &lt;i&gt; &amp; &quot;co&quot;.</span></li>' "$PEN")|$(grep -c '<li><span>Línea sin traducir.</span></li>' "$PEN")|$(grep -c '<li><span>Otra &amp; &lt;b&gt;.</span></li>' "$PEN")"
+chequear "idiomas: en francés salen las traducidas" "1|1|1" "$(grep -c "<li><span>Ligne traduite$(printf '\xc2\xa0'): oui.</span></li>" "$PFR")|$(grep -c '<li><span>Autre chose.</span></li>' "$PFR")|$(grep -c '<h2>Corrections</h2>' "$PFR")"
+chequear "idiomas: la española no lleva traducciones" "1|0" "$(grep -c '<li><span>Línea traducida.</span></li>' "$PES")|$(grep -c 'Translated\|traduite' "$PES")"
+chequear "idiomas: ultima.json sigue en español" "Línea traducida." "$(jq -r '.novedades.nuevo[0]' "$ANDROID/ultima.json")"
+ANTES=$(instantanea)
+printf 'no es json' > "$TMP/trad_mala.json"; printf '{"en":["a"]}' > "$TMP/trad_lista.json"
+for t in trad_mala trad_lista no_hay_trad; do
+  chequear_rc "idiomas: traducciones inválidas ($t): no publica" 1 bash "$PUB" "$E" "$TMP/b.apk" 1.0.4 9 "$TMP/idi.json" "$TMP/$t.json"
+  chequear_rc "idiomas: traducciones inválidas ($t): --pagina falla" 1 bash "$PUB" "$E" --pagina "$TMP/idi.json" "$TMP/$t.json"
+done
+chequear "idiomas: los rechazos no tocaron nada" "$ANTES" "$(instantanea)"
+chequear_rc "idiomas: --pagina sin traducciones" 0 bash "$PUB" "$E" --pagina "$TMP/idi.json"
+chequear "idiomas: sin archivo, la página inglesa trae la línea en español y sus textos en inglés" "1|1" "$(grep -c '<li><span>Línea traducida.</span></li>' "$PEN")|$(grep -c '<h2>What’s new</h2>' "$PEN")"
+chequear_rc "idiomas: --pagina con traducciones" 0 bash "$PUB" "$E" --pagina "$TMP/idi.json" "$TMP/trad.json"
+chequear "idiomas: --pagina las vuelve a traducir" "1" "$(grep -c 'Translated line' "$PEN")"
 
 # ---------- Caddy real ----------
 CADDY="${CADDY_BIN:-$(command -v caddy || true)}"
@@ -261,6 +293,17 @@ chequear "caddy: archivo oculto del candado 404" 404 "$(codigo "$B/android/.cand
 chequear "caddy: ultima.json con otra extensión 404" 404 "$(codigo "$B/android/ultima.json.bak")"
 echo hola > "$ANDROID/otro.txt"
 chequear "caddy: un archivo suelto que no es del contrato 404" 404 "$(codigo "$B/android/otro.txt")"
+for l in en fr; do
+  curl -s -o "$TMP/i.html" -D "$TMP/i.h" "$B/android/$l/"
+  chequear "caddy: /android/$l/ 200, html, no-cache y el archivo publicado" "200|text/html|no-cache|ok" "$(head -n1 "$TMP/i.h" | awk '{print $2}')|$(cab Content-Type "$TMP/i.h" | sed 's/;.*//')|$(cab Cache-Control "$TMP/i.h")|$(cmp -s "$TMP/i.html" "$ANDROID/$l/index.html" && echo ok || echo mal)"
+  chequear "caddy: /android/$l/ con la misma CSP que /android/, y una sola" "1|default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" "$(grep -ci '^content-security-policy:' "$TMP/i.h")|$(cab Content-Security-Policy "$TMP/i.h")"
+  curl -s -o /dev/null -D "$TMP/i.h" "$B/android/$l"
+  chequear "caddy: /android/$l sin barra redirige a /android/$l/" "308|/android/$l/" "$(head -n1 "$TMP/i.h" | awk '{print $2}')|$(cab Location "$TMP/i.h")"
+  chequear "caddy: /android/$l/index.html 404" 404 "$(codigo "$B/android/$l/index.html")"
+  chequear "caddy: /android/$l/otra 404" 404 "$(codigo "$B/android/$l/otra")"
+done
+chequear "caddy: /android/de/ 404" 404 "$(codigo "$B/android/de/")"
+chequear "caddy: /android/de 404" 404 "$(codigo "$B/android/de")"
 # subir un nivel: Caddy normaliza la ruta (cae en la portada, no en /android) y nunca entrega un archivo de otra carpeta
 [[ "$(codigo --path-as-is "$B/android/../android/../firma/android/misan.p12")" != 200 ]] && echo "PRUEBA bien: caddy: «..» no saca archivos de la carpeta" || { echo "PRUEBA MAL: caddy: «..» sirvió un archivo"; mal=1; }
 # Con portada publicada: la portada sirve y /android sigue igual

@@ -1,14 +1,15 @@
+{{ $i := "" }}{{ with .Data }}{{ $i = printf "%v" .idioma }}{{ end -}}
 <!doctype html>
-<html lang="es">
+<html lang="{{ if eq $i "en" }}en{{ else if eq $i "fr" }}fr{{ else }}es{{ end }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
-<title>Tu código para entrar a MiSan</title>
+<title>{{ if eq $i "en" }}Your code to sign in to MiSan{{ else if eq $i "fr" }}Votre code pour vous connecter à MiSan{{ else }}Tu código para entrar a MiSan{{ end }}</title>
 </head>
 <body style="margin:0; padding:0; background-color:#F7F2EE;">
-<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F7F2EE;">Escríbelo en la app. Vence en una hora y solo sirve una vez.</div>
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F7F2EE;">{{ if eq $i "en" }}Type it in the app. It expires in one hour and works only once.{{ else if eq $i "fr" }}Saisissez-le dans l’application. Il expire dans une heure et ne sert qu’une fois.{{ else }}Escríbelo en la app. Vence en una hora y solo sirve una vez.{{ end }}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F7F2EE;">
   <tr>
     <td align="center" style="padding:28px 14px;">
@@ -18,8 +19,8 @@
         </tr>
         <tr>
           <td style="padding:28px 26px 8px 26px;">
-            <h1 style="margin:0 0 10px 0; font-family:'Fraunces',Georgia,'Times New Roman',serif; font-size:23px; line-height:29px; font-weight:600; color:#241612;">Tu código para entrar a MiSan</h1>
-            <p style="margin:0; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif; font-size:16px; line-height:24px; color:#6E5148;">Escribe este código en la app:</p>
+            <h1 style="margin:0 0 10px 0; font-family:'Fraunces',Georgia,'Times New Roman',serif; font-size:23px; line-height:29px; font-weight:600; color:#241612;">{{ if eq $i "en" }}Your code to sign in to MiSan{{ else if eq $i "fr" }}Votre code pour vous connecter à MiSan{{ else }}Tu código para entrar a MiSan{{ end }}</h1>
+            <p style="margin:0; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif; font-size:16px; line-height:24px; color:#6E5148;">{{ if eq $i "en" }}Type this code in the app:{{ else if eq $i "fr" }}Saisissez ce code dans l’application&nbsp;:{{ else }}Escribe este código en la app:{{ end }}</p>
           </td>
         </tr>
         <tr>
@@ -33,13 +34,13 @@
         </tr>
         <tr>
           <td style="padding:14px 26px 26px 26px; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif;">
-            <p style="margin:0 0 8px 0; font-size:15px; line-height:22px; color:#241612;">Vence en una hora y solo sirve una vez.</p>
-            <p style="margin:0 0 8px 0; font-size:15px; line-height:22px; color:#241612;">Cada vez que pides entrar te llega un código nuevo, y el anterior deja de servir.</p>
-            <p style="margin:0; font-size:15px; line-height:22px; color:#6E5148;">Si no lo pediste tú, ignora este correo: nadie entra a tu cuenta sin este código.</p>
+            <p style="margin:0 0 8px 0; font-size:15px; line-height:22px; color:#241612;">{{ if eq $i "en" }}It expires in one hour and works only once.{{ else if eq $i "fr" }}Il expire dans une heure et ne sert qu’une fois.{{ else }}Vence en una hora y solo sirve una vez.{{ end }}</p>
+            <p style="margin:0 0 8px 0; font-size:15px; line-height:22px; color:#241612;">{{ if eq $i "en" }}Each time you ask to sign in, you get a new code and the previous one stops working.{{ else if eq $i "fr" }}À chaque demande de connexion, vous recevez un nouveau code et le précédent ne fonctionne plus.{{ else }}Cada vez que pides entrar te llega un código nuevo, y el anterior deja de servir.{{ end }}</p>
+            <p style="margin:0; font-size:15px; line-height:22px; color:#6E5148;">{{ if eq $i "en" }}If you didn’t ask for it, ignore this email: no one can get into your account without this code.{{ else if eq $i "fr" }}Si vous n’avez rien demandé, ignorez cet e-mail&nbsp;: personne n’accède à votre compte sans ce code.{{ else }}Si no lo pediste tú, ignora este correo: nadie entra a tu cuenta sin este código.{{ end }}</p>
           </td>
         </tr>
         <tr>
-          <td style="border-top:1px solid #EAD9CF; padding:14px 26px 18px 26px; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#8E7A70;">Este correo se envía solo. ¿Necesitas ayuda? Escribe a <a href="mailto:soporte@misan.do" style="color:#8E7A70;">soporte@misan.do</a>.</td>
+          <td style="border-top:1px solid #EAD9CF; padding:14px 26px 18px 26px; font-family:'IBM Plex Sans',Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#8E7A70;">{{ if eq $i "en" }}This email is sent automatically. Need help? Write to {{ else if eq $i "fr" }}Cet e-mail est envoyé automatiquement. Besoin d’aide&nbsp;? Écrivez à {{ else }}Este correo se envía solo. ¿Necesitas ayuda? Escribe a {{ end }}<a href="mailto:soporte@misan.do" style="color:#8E7A70;">soporte@misan.do</a>.</td>
         </tr>
       </table>
     </td>

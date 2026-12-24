@@ -191,14 +191,117 @@ fase_levantar() {
 
 # =====================================================================
 # Sirve para pedir un código: devuelve 0 si GoTrue contestó 200. Deja el cuerpo en $CUERPO_OTP.
-pedir_otp() { # correo
+pedir_otp() { # correo [data en JSON: el metadato de una cuenta nueva]
   local codigo
-  printf '{"email":"%s","create_user":true}' "$1" > "$TMP/otp.json"
+  printf '{"email":"%s","create_user":true%s}' "$1" "${2:+,\"data\":$2}" > "$TMP/otp.json"
   codigo=$(cab_llave "$ANON" | curl --config - -sS -o "$TMP/otp.out" -w '%{http_code}' --max-time 20 \
     -H 'Content-Type: application/json' --data-binary @"$TMP/otp.json" "$BASE/auth/v1/otp" 2>/dev/null || true)
   CUERPO_OTP=$(head -c 300 "$TMP/otp.out" 2>/dev/null || true)
   CODIGO_OTP="${codigo:-000}"
   [[ "$CODIGO_OTP" == "200" ]]
+}
+
+# Espera el correo número N (1 = el primero) para esa dirección y lo deja en $TMP/msg.json.
+esperar_correo() { # correo N
+  local ids
+  for _ in $(seq 1 30); do
+    ids=$(curl -sf "$MAILPIT_API/api/v1/messages?limit=200" 2>/dev/null \
+      | jq -r --arg e "$1" '[.messages[]? | select(any(.To[]?; .Address == $e)) | .ID] | reverse | .[]' 2>/dev/null || true)
+    if [[ "$(grep -c . <<< "$ids")" -ge "$2" ]]; then
+      curl -sf "$MAILPIT_API/api/v1/message/$(sed -n "${2}p" <<< "$ids")" > "$TMP/msg.json" 2>/dev/null
+      return
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+# Comprueba asunto y cuerpo del correo de $TMP/msg.json en un idioma. Deja el código en $CODIGO_CORREO.
+revisar_correo() { # es|en|fr etiqueta
+  local asunto html texto pre titulo frase otras o
+  CODIGO_CORREO=""
+  asunto=$(jq -r '.Subject // ""' "$TMP/msg.json")
+  html=$(jq -r '.HTML // ""' "$TMP/msg.json")
+  texto=$(jq -r '.Text // ""' "$TMP/msg.json")
+  case "$1" in
+    en) pre="Your MiSan code: "; titulo="Your code to sign in to MiSan"; frase="Each time you ask to sign in"
+        otras=("Tu código" "Votre code" "Escríbelo") ;;
+    fr) pre=$'Votre code MiSan\u00a0: '; titulo="Votre code pour vous connecter à MiSan"; frase="À chaque demande de connexion"
+        otras=("Tu código" "Your code" "Escríbelo") ;;
+    *)  pre="Tu código de MiSan: "; titulo="Tu código para entrar a MiSan"; frase="Cada vez que pides entrar"
+        otras=("Your code" "Votre code") ;;
+  esac
+  if [[ "${asunto:0:${#pre}}" == "$pre" && "${asunto:${#pre}}" =~ ^[0-9]{6}$ ]]; then
+    CODIGO_CORREO="${asunto:${#pre}}"
+    bien "correo $2: asunto en «$1» con código de 6 dígitos"
+  else
+    mal "correo $2: el asunto no es el de «$1» («$asunto»)"
+  fi
+  local fallos=""
+  [[ "$html" == *"<html lang=\"$1\">"* ]] || fallos+=" html-lang"
+  [[ "$html" == *"<title>$titulo</title>"* ]] || fallos+=" title"
+  [[ "$html" == *"$frase"* ]] || fallos+=" cuerpo"
+  [[ -n "$CODIGO_CORREO" && "$html" == *">$CODIGO_CORREO</td>"* ]] || fallos+=" código"
+  for o in "${otras[@]}"; do [[ "$html$texto" != *"$o"* ]] || fallos+=" mezcla:«$o»"; done
+  [[ "$html" != *"{{"* ]] || fallos+=" plantilla-sin-pintar"
+  if [[ -z "$fallos" ]]; then bien "correo $2: cuerpo completo en «$1»"
+  else mal "correo $2: el cuerpo en «$1» falla en:$fallos"; fi
+}
+
+verificar_codigo() { # correo etiqueta
+  local c
+  printf '{"type":"email","email":"%s","token":"%s"}' "$1" "$CODIGO_CORREO" > "$TMP/verify.json"
+  c=$(cab_llave "$ANON" | curl --config - -sS -o "$TMP/verify.out" -w '%{http_code}' --max-time 20 \
+    -H 'Content-Type: application/json' --data-binary @"$TMP/verify.json" "$BASE/auth/v1/verify" 2>/dev/null || true)
+  if [[ "$c" == "200" ]]; then bien "verify $2: el código vale"; else mal "verify $2: dio $c"; fi
+}
+
+# Cuenta nueva sin metadato, con «en», «fr» y con basura (correo de confirmación); luego, ya confirmadas, otra vez sin
+# mandar nada (correo de entrada, magic_link): cada una en el idioma que quedó guardado en la cuenta.
+probar_idiomas_correo() { # dominio
+  local caso nombre datos idioma dir casos=(
+    'sin metadato||es' 'data.idioma=en|{"idioma":"en"}|en' 'data.idioma=fr|{"idioma":"fr"}|fr'
+    'data.idioma basura|{"idioma":"zz-nada"}|es' 'data.idioma que no es texto|{"idioma":{"a":[1]}}|es')
+  local n=0 dirs=()
+  for caso in "${casos[@]}"; do
+    n=$((n + 1))
+    IFS='|' read -r nombre datos idioma <<< "$caso"
+    dir="idioma-$n-${RANDOM}@$1"; dirs+=("$dir")
+    if ! pedir_otp "$dir" "$datos"; then mal "correo ($nombre): pedir el código dio $CODIGO_OTP: $CUERPO_OTP"; continue; fi
+    if ! esperar_correo "$dir" 1; then mal "correo ($nombre): no llegó"; volcar_logs auth; continue; fi
+    revisar_correo "$idioma" "de alta ($nombre)"
+    verificar_codigo "$dir" "de alta ($nombre)"
+  done
+  sleep 33   # SMTP_MAX_FREQUENCY=30s por persona
+  n=0
+  for caso in "${casos[@]}"; do
+    IFS='|' read -r nombre datos idioma <<< "$caso"
+    dir="${dirs[$n]}"; n=$((n + 1))
+    if ! pedir_otp "$dir"; then mal "correo de entrada ($nombre): pedir el código dio $CODIGO_OTP: $CUERPO_OTP"; continue; fi
+    if ! esperar_correo "$dir" 2; then mal "correo de entrada ($nombre): no llegó el segundo"; volcar_logs auth; continue; fi
+    revisar_correo "$idioma" "de entrada ($nombre)"
+  done
+}
+
+# Un entorno que ya existe: el asunto viejo exacto pasa al nuevo; uno puesto a mano se queda. En seco, en una raíz aparte.
+probar_asunto_viejo() {
+  local raiz="$TMP/asunto" envf nuevo
+  envf="$raiz/seco/.env"
+  seco() { MISAN_RAIZ="$raiz" MISAN_SIN_DOCKER=1 APP_HOST= APP_ALIAS= bash "$AQUI/crear_entorno.sh" seco seco.localhost --de-prueba >/dev/null 2>&1; }
+  seco || { mal "asunto: crear_entorno.sh en seco falló"; return; }
+  nuevo=$(leer_env "$envf" ASUNTO_CODIGO)
+  poner_env "$envf" ASUNTO_CODIGO 'Tu código de MiSan: {{ .Token }}'
+  seco
+  if [[ "$(leer_env "$envf" ASUNTO_CODIGO)" == "$nuevo" && "$nuevo" == *'"fr"'* ]]; then bien "asunto: un entorno con el valor viejo exacto pasa al de tres idiomas"
+  else mal "asunto: el valor viejo no se actualizó"; fi
+  poner_env "$envf" ASUNTO_CODIGO 'Mi asunto: {{ .Token }}'
+  seco
+  if [[ "$(leer_env "$envf" ASUNTO_CODIGO)" == 'Mi asunto: {{ .Token }}' ]]; then bien "asunto: un valor puesto a mano se respeta"
+  else mal "asunto: se pisó un valor puesto a mano"; fi
+  if [[ "$(compose exec -T auth printenv GOTRUE_MAILER_SUBJECTS_MAGIC_LINK 2>/dev/null)" == "$(leer_env "$ENVF" ASUNTO_CODIGO)" \
+     && "$(compose exec -T auth printenv GOTRUE_MAILER_SUBJECTS_CONFIRMATION 2>/dev/null)" == "$(leer_env "$ENVF" ASUNTO_CODIGO)" ]]; then
+    bien "asunto: llega entero al contenedor de auth (mismas comillas y «\$»)"
+  else mal "asunto: el contenedor de auth no tiene el valor del .env"; fi
 }
 
 cabecera_de() { # NOMBRE archivo-de-cabeceras -> valor (sin CR)
@@ -471,6 +574,10 @@ PY
       fi
     fi
   fi
+
+  # ---- b2) El correo sale en el idioma de la cuenta (plantillas y asunto con ramas, GoTrue de verdad) ----
+  if (( email_ok == 1 )); then probar_idiomas_correo "${correo##*@}"; fi
+  probar_asunto_viejo
 
   # ---- c) Variables de frecuencia / límite de correos de GoTrue ----
   local avisos

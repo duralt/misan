@@ -2,9 +2,13 @@
 # Publica la APK de Android del piloto en el dominio de la portada: https://<PORTADA_HOST>/android/
 # (la app lee «ultima.json» para avisar de versiones nuevas; el Caddy del frente lo sirve, haya o no portada publicada).
 #
-#   publicar_apk.sh <entorno> <archivo.apk> <version> <compilacion> [<novedades.json>]
+#   publicar_apk.sh <entorno> <archivo.apk> <version> <compilacion> [<novedades.json> [<traducciones.json>]]
 #   publicar_apk.sh <entorno> --estado
-#   publicar_apk.sh <entorno> --pagina <novedades.json>   (rehace solo la página /android/ de la versión ya publicada)
+#   publicar_apk.sh <entorno> --pagina <novedades.json> [<traducciones.json>]   (rehace solo las páginas de la versión publicada)
+#
+# Páginas: /android/ (español), /android/en/ y /android/fr/ (textos fijos en lib/android_textos.json). Las novedades llegan
+# en español; <traducciones.json> = {"en":{"<línea en español>":"…"},"fr":{…}} (los catálogos assets/idiomas/{en,fr}.json
+# juntos). Sin ese archivo, o sin esa línea en él, la línea sale en español. ultima.json no cambia.
 #
 # Valida: entorno con PORTADA_HOST, que el archivo exista, sea un ZIP con AndroidManifest.xml y pese entre 1 byte y
 # 150 MB; «version» = N.N.N; «compilacion» = entero positivo que NO sea menor que la ya publicada.
@@ -34,37 +38,64 @@ AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/comun.sh
 source "$AQUI/lib/comun.sh"
 
-# Imprime la página de novedades (HTML) a partir de la plantilla. Todo texto que viene del JSON pasa por @html de jq
-# (& < > " \'); lo demás (versión, fecha, peso, nombres de host) ya está validado con listas de caracteres cerradas.
-# Uso: generar_pagina_android <plantilla> <novedades.json> <version> <AAAA-MM-DD> <peso_mb> <url_apk> <app_host|vacío>
+# Imprime la página de novedades (HTML) en un idioma a partir de la plantilla y de android_textos.json (a su lado). Todo
+# texto que viene de las novedades o de sus traducciones pasa por @html de jq (& < > " \'); lo demás (versión, fecha, peso,
+# nombres de host, textos fijos) es nuestro o ya está validado con listas de caracteres cerradas.
+# Uso: generar_pagina_android <plantilla> <novedades.json> <version> <AAAA-MM-DD> <peso_mb> <url_apk> <app_host|vacío> [es|en|fr] [<traducciones.json>]
 generar_pagina_android() {
-  local plantilla="$1" json="$2" version="$3" fecha="$4" peso="$5" apk="$6" app="$7"
-  local anio="${fecha%%-*}" mes dia meses=(ene feb mar abr may jun jul ago sep oct nov dic) linea
-  mes="${fecha:5:2}"; dia="${fecha:8:2}"
-  local fecha_es="$((10#$dia)) ${meses[$((10#$mes - 1))]} ${anio}"
-  local entrar="" entrar_pie="" compartir=""
+  local plantilla="$1" json="$2" version="$3" fecha="$4" peso="$5" apk="$6" app="$7" idioma="${8:-es}" trad="${9:-}"
+  local textos anio="${fecha%%-*}" mes dia meses linea fecha_texto k v
+  textos="$(dirname "$plantilla")/android_textos.json"
+  local -A T=()
+  while IFS=$'\t' read -r k v; do T["$k"]="$v"; done < <(jq -r --arg l "$idioma" '.[$l] | to_entries[] | .key + "\t" + .value' "$textos")
+  mes=$((10#${fecha:5:2} - 1)); dia=$((10#${fecha:8:2}))
+  case "$idioma" in
+    en) meses=(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec); fecha_texto="${meses[$mes]} ${dia}, ${anio}" ;;
+    fr) meses=(janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.); fecha_texto="${dia} ${meses[$mes]} ${anio}" ;;
+    *) meses=(ene feb mar abr may jun jul ago sep oct nov dic); fecha_texto="${dia} ${meses[$mes]} ${anio}" ;;
+  esac
+  local base="${apk%/android/*}/android/" entrar="" entrar_pie="" compartir="" alternas="" selector="" ruta nombre l actual
+  local propia="$base"; [[ "$idioma" == es ]] || propia="${base}${idioma}/"
+  alternas="<link rel=\"canonical\" href=\"${propia}\">"
+  for l in es en fr; do
+    ruta="/android/"; nombre="Español"
+    case "$l" in en) ruta="/android/en/"; nombre="English" ;; fr) ruta="/android/fr/"; nombre="Français" ;; esac
+    alternas+=$'\n'"<link rel=\"alternate\" hreflang=\"$l\" href=\"${base%/android/}${ruta}\">"
+    actual=""; [[ "$l" != "$idioma" ]] || actual=' aria-current="page"'
+    selector+="${selector:+$'\n'}<a href=\"$ruta\" lang=\"$l\" hreflang=\"$l\"$actual>$nombre</a>"
+  done
+  alternas+=$'\n'"<link rel=\"alternate\" hreflang=\"x-default\" href=\"${base}\">"
   if [[ "$app" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
-    entrar="<a class=\"entrar\" href=\"https://${app}/\">Entrar</a>"
-    entrar_pie="<a href=\"https://${app}/\">Entrar</a>"
+    entrar="<a class=\"entrar\" href=\"https://${app}/\">${T[ENTRAR]}</a>"
+    entrar_pie="<a href=\"https://${app}/\">${T[ENTRAR]}</a>"
     # La vista previa de WhatsApp y de otras apps: el ícono de la app (lo sirve la app, no esta página).
     compartir="<meta property=\"og:image\" content=\"https://${app}/icons/Icon-512.png\">
 <meta property=\"og:image:type\" content=\"image/png\">
 <meta property=\"og:image:width\" content=\"512\">
 <meta property=\"og:image:height\" content=\"512\">
-<meta property=\"og:image:alt\" content=\"Ícono de MiSan\">"
+<meta property=\"og:image:alt\" content=\"${T[ICONO]}\">"
   fi
   while IFS= read -r linea || [[ -n "$linea" ]]; do
     case "$linea" in
       __SECCIONES__)
-        jq -r '
-          def seccion($titulo; $clase; $l): if ($l | length) == 0 then empty else
-            "<h2>" + $titulo + "</h2>", "<ul class=\"lista " + $clase + "\">", ($l[] | "<li><span>" + @html + "</span></li>"), "</ul>" end;
-          seccion("Lo nuevo"; "nuevo"; .nuevo), seccion("Arreglado"; "arreglado"; .arreglado)' "$json" ;;
+        # Sin traducción (o con una vacía, con saltos o que no es texto) la línea sale en español.
+        jq -r --arg l "$idioma" --arg n "${T[NUEVO]}" --arg a "${T[ARREGLADO]}" --slurpfile t <(if [[ -n "$trad" ]]; then cat -- "$trad"; else echo '{}'; fi) '
+          def traducida: . as $es | ($t[0][$l][$es]? // null) as $x
+            | if ($x | type) == "string" and ($x | test("\\S")) and ($x | test("[[:cntrl:]]") | not) then $x else $es end;
+          def seccion($titulo; $clase; $lista): if ($lista | length) == 0 then empty else
+            "<h2>" + $titulo + "</h2>", "<ul class=\"lista " + $clase + "\">", ($lista[] | "<li><span>" + (traducida | @html) + "</span></li>"), "</ul>" end;
+          seccion($n; "nuevo"; .nuevo), seccion($a; "arreglado"; .arreglado)' "$json" ;;
       __ENTRAR__) [[ -z "$entrar" ]] || printf '%s\n' "$entrar" ;;
       __COMPARTIR__) [[ -z "$compartir" ]] || printf '%s\n' "$compartir" ;;
       __ENTRAR_PIE__) [[ -z "$entrar_pie" ]] || printf '%s\n' "$entrar_pie" ;;
+      __ALTERNAS__) printf '%s\n' "$alternas" ;;
+      __SELECTOR__) printf '%s\n' "$selector" ;;
       *)
-        linea="${linea//__VERSION__/$version}"; linea="${linea//__FECHA__/$fecha_es}"; linea="${linea//__PESO__/$peso}"
+        # (el reemplazo va entre comillas: en bash 5.2 un «&» suelto repetiría el marcador)
+        while [[ "$linea" =~ __T_([A-Z0-9_]+)__ ]]; do
+          k="${BASH_REMATCH[1]}"; v="${T[$k]}"; linea="${linea//"__T_${k}__"/"$v"}"
+        done
+        linea="${linea//__VERSION__/$version}"; linea="${linea//__FECHA__/$fecha_texto}"; linea="${linea//__PESO__/$peso}"
         linea="${linea//__ANIO__/$anio}"; linea="${linea//__APK__/$apk}"
         printf '%s\n' "$linea" ;;
     esac
@@ -88,11 +119,40 @@ validar_novedades() {
     || fallar "las novedades no son válidas: se espera {\"version\":\"$version\",\"fecha\":\"AAAA-MM-DD\",\"nuevo\":[0 a 6 textos de 1 a 120 caracteres],\"arreglado\":[…]} con al menos 1 texto en total; no se publica nada"
   FECHA=$(jq -r '.fecha' "$json")
   [[ "$(date -u -d "$FECHA" +%F 2>/dev/null)" == "$FECHA" ]] || fallar "la fecha de las novedades no existe: «${FECHA:0:20}»; no se publica nada"
-  [[ -f "$AQUI/lib/android_pagina.html" ]] || fallar "falta la plantilla lib/android_pagina.html"
+  [[ -f "$AQUI/lib/android_pagina.html" && -f "$AQUI/lib/android_textos.json" ]] || fallar "falta la plantilla lib/android_pagina.html o lib/android_textos.json"
   for f in fraunces-600-v1 plexsans-400-v1 plexsans-600-v1; do [[ -f "$AQUI/fuentes/$f.woff2" ]] || fallar "falta la letra fuentes/$f.woff2"; done
 }
 
-USO="uso: publicar_apk.sh <entorno> <archivo.apk> <version> <compilacion> [<novedades.json>] | publicar_apk.sh <entorno> --estado | publicar_apk.sh <entorno> --pagina <novedades.json>"
+# Traducciones de las novedades (opcional): {"en":{"<línea en español>":"…"},"fr":{…}}. Uso: validar_traducciones <archivo>
+validar_traducciones() {
+  [[ -n "$1" && -f "$1" && -r "$1" ]] || fallar "no encuentro el archivo de traducciones: «${1:0:80}»; no se publica nada"
+  jq -s -e 'length == 1 and (.[0] | type == "object" and ([.en, .fr] | all(. == null or type == "object")))' "$1" >/dev/null 2>&1 \
+    || fallar "las traducciones no son válidas: se espera {\"en\":{\"español\":\"inglés\"},\"fr\":{…}}; no se publica nada"
+}
+
+# Escribe las tres páginas en una carpeta temporal (index.html, en/index.html, fr/index.html).
+# Uso: armar_paginas <carpeta> <novedades> <traducciones|vacío> <version> <fecha> <peso_mb> <url_apk>
+armar_paginas() {
+  local d="$1" json="$2" trad="$3" app l sub
+  app=$(leer_env "$DIR/.env" APP_HOST || true)
+  for l in es en fr; do
+    sub="$d"; [[ "$l" == es ]] || sub="$d/$l"
+    mkdir -p "$sub"
+    generar_pagina_android "$AQUI/lib/android_pagina.html" "$json" "$4" "$5" "$6" "$7" "$app" "$l" "$trad" > "$sub/index.html"
+    chmod 644 "$sub/index.html"
+  done
+}
+# Las pone en su sitio, cada una de golpe; la española al final.
+poner_paginas() { # <carpeta temporal>
+  local l
+  for l in en fr; do
+    mkdir -p "$ANDROID/$l"; chmod 755 "$ANDROID/$l"
+    mv -f -- "$1/$l/index.html" "$ANDROID/$l/index.html"
+  done
+  mv -f -- "$1/index.html" "$ANDROID/index.html"
+}
+
+USO="uso: publicar_apk.sh <entorno> <archivo.apk> <version> <compilacion> [<novedades.json> [<traducciones.json>]] | publicar_apk.sh <entorno> --estado | publicar_apk.sh <entorno> --pagina <novedades.json> [<traducciones.json>]"
 ENTORNO="${1:-}"
 [[ -n "$ENTORNO" ]] || fallar "$USO"
 carpeta_entorno "$ENTORNO"
@@ -114,8 +174,8 @@ fi
 # Lee versión, compilación, peso y .apk de la ultima.json publicada; las novedades deben ser de ESA versión. No toca el .apk
 # ni ultima.json. Sin APK publicado falla sin tocar nada.
 if [[ "${2:-}" == "--pagina" ]]; then
-  [[ $# -eq 3 ]] || fallar "$USO"
-  NOVEDADES="$3"
+  [[ $# -eq 3 || $# -eq 4 ]] || fallar "$USO"
+  NOVEDADES="$3"; TRADUCCIONES="${4:-}"
   HOST=$(leer_env "$DIR/.env" PORTADA_HOST || true)
   [[ "$HOST" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || fallar "este entorno no tiene un PORTADA_HOST válido (el APK se publica en el dominio de la portada)"
   command -v jq >/dev/null 2>&1 || fallar "falta jq"
@@ -129,25 +189,24 @@ if [[ "${2:-}" == "--pagina" ]]; then
   [[ -f "$ANDROID/MiSan-${VERSION}-${COMPILACION}.apk" ]] || fallar "falta MiSan-${VERSION}-${COMPILACION}.apk en la carpeta; no se toca nada"
   FECHA=""
   validar_novedades "$NOVEDADES" "$VERSION"
+  [[ $# -eq 3 ]] || validar_traducciones "$TRADUCCIONES"
   exec 9> "$ANDROID/.candado"
   flock -w 30 9 || fallar "ya hay otra publicación de APK en marcha"
-  TMP_HTML=$(mktemp "$ANDROID/.html.XXXXXX")
+  TMP_HTML=$(mktemp -d "$ANDROID/.html.XXXXXX")
   TMP_FUENTES=$(mktemp -d "$ANDROID/.fuentes.XXXXXX")
-  trap 'rm -f -- "$TMP_HTML"; rm -rf -- "$TMP_FUENTES"' EXIT
-  generar_pagina_android "$AQUI/lib/android_pagina.html" "$NOVEDADES" "$VERSION" "$FECHA" "$PESO_MB" "$URL" \
-    "$(leer_env "$DIR/.env" APP_HOST || true)" > "$TMP_HTML"
-  chmod 644 "$TMP_HTML"
+  trap 'rm -rf -- "$TMP_HTML" "$TMP_FUENTES"' EXIT
+  armar_paginas "$TMP_HTML" "$NOVEDADES" "$TRADUCCIONES" "$VERSION" "$FECHA" "$PESO_MB" "$URL"
   cp -- "$AQUI"/fuentes/*.woff2 "$TMP_FUENTES/"; chmod 755 "$TMP_FUENTES"; chmod 644 "$TMP_FUENTES"/*.woff2
   mkdir -p "$ANDROID/fuentes"; chmod 755 "$ANDROID/fuentes"
   for f in "$TMP_FUENTES"/*.woff2; do mv -f -- "$f" "$ANDROID/fuentes/$(basename "$f")"; done   # primero las letras…
-  mv -f -- "$TMP_HTML" "$ANDROID/index.html"                                                    # …y luego la página
-  trap - EXIT; rm -rf -- "$TMP_FUENTES"
+  poner_paginas "$TMP_HTML"                                                                     # …y luego las páginas
+  trap - EXIT; rm -rf -- "$TMP_HTML" "$TMP_FUENTES"
   echo "Página /android/ rehecha para ${VERSION}+${COMPILACION} (${PESO_MB} MB); el .apk y ultima.json quedan como estaban"
   exit 0
 fi
 
-[[ $# -eq 4 || $# -eq 5 ]] || fallar "$USO"
-ARCHIVO="$2"; VERSION="$3"; COMPILACION="$4"; NOVEDADES="${5:-}"
+[[ $# -ge 4 && $# -le 6 ]] || fallar "$USO"
+ARCHIVO="$2"; VERSION="$3"; COMPILACION="$4"; NOVEDADES="${5:-}"; TRADUCCIONES="${6:-}"
 
 HOST=$(leer_env "$DIR/.env" PORTADA_HOST || true)
 [[ -n "$HOST" ]] || fallar "este entorno no tiene PORTADA_HOST (el APK se publica en el dominio de la portada): corre crear_entorno.sh con PORTADA_HOST=<nombre>"
@@ -157,9 +216,10 @@ HOST=$(leer_env "$DIR/.env" PORTADA_HOST || true)
 [[ "$COMPILACION" =~ ^[1-9][0-9]{0,8}$ ]] || fallar "la compilación debe ser un entero positivo (por ejemplo 42): «${COMPILACION:0:30}»"
 
 FECHA=""
-if [[ $# -eq 5 ]]; then
+if [[ $# -ge 5 ]]; then
   validar_novedades "$NOVEDADES" "$VERSION"
 fi
+[[ $# -lt 6 ]] || validar_traducciones "$TRADUCCIONES"
 
 [[ -f "$ARCHIVO" && -r "$ARCHIVO" ]] || fallar "no encuentro el archivo APK: «${ARCHIVO}»"
 PESO=$(stat -c %s "$ARCHIVO")
@@ -196,16 +256,14 @@ TMP_APK=$(mktemp "$ANDROID/.subiendo.XXXXXX")
 TMP_JSON=$(mktemp "$ANDROID/.json.XXXXXX")
 TMP_HTML=""
 TMP_FUENTES=""
-limpiar() { rm -f -- "$TMP_APK" "$TMP_JSON" ${TMP_HTML:+"$TMP_HTML"}; [[ -z "$TMP_FUENTES" ]] || rm -rf -- "$TMP_FUENTES"; }
+limpiar() { rm -f -- "$TMP_APK" "$TMP_JSON"; [[ -z "$TMP_HTML" ]] || rm -rf -- "$TMP_HTML"; [[ -z "$TMP_FUENTES" ]] || rm -rf -- "$TMP_FUENTES"; }
 trap limpiar EXIT
 
 cp -- "$ARCHIVO" "$TMP_APK"
 chmod 644 "$TMP_APK"
 if [[ -n "$NOVEDADES" ]]; then
-  TMP_HTML=$(mktemp "$ANDROID/.html.XXXXXX")
-  generar_pagina_android "$AQUI/lib/android_pagina.html" "$NOVEDADES" "$VERSION" "$FECHA" "$PESO_MB" "$URL" \
-    "$(leer_env "$DIR/.env" APP_HOST || true)" > "$TMP_HTML"
-  chmod 644 "$TMP_HTML"
+  TMP_HTML=$(mktemp -d "$ANDROID/.html.XXXXXX")
+  armar_paginas "$TMP_HTML" "$NOVEDADES" "$TRADUCCIONES" "$VERSION" "$FECHA" "$PESO_MB" "$URL"
   # La letra de la marca (woff2 recortados a latín) junto a la página, antes que ella; los nombres llevan versión (caché de un año).
   TMP_FUENTES=$(mktemp -d "$ANDROID/.fuentes.XXXXXX")
   for f in "$AQUI"/fuentes/*.woff2; do cp -- "$f" "$TMP_FUENTES/$(basename "$f")"; done
@@ -224,7 +282,7 @@ if [[ -n "$TMP_FUENTES" ]]; then   # …las fuentes (nombres con versión: nunca
   for f in "$TMP_FUENTES"/*.woff2; do mv -f -- "$f" "$ANDROID/fuentes/$(basename "$f")"; done
   rm -rf -- "$TMP_FUENTES"; TMP_FUENTES=""
 fi
-[[ -z "$TMP_HTML" ]] || { mv -f -- "$TMP_HTML" "$ANDROID/index.html"; TMP_HTML=""; }   # …luego la página…
+[[ -z "$TMP_HTML" ]] || { poner_paginas "$TMP_HTML"; rm -rf -- "$TMP_HTML"; TMP_HTML=""; }   # …luego las páginas…
 mv -f -- "$TMP_JSON" "$ANDROID/ultima.json"                             # …y al final el aviso que los apunta
 trap - EXIT
 
