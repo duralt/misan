@@ -60,7 +60,8 @@ jobs:
         run: |
           if [ -z "$SMTP_PASS" ] || [ -z "$ALERTA_PARA" ]; then echo "::warning::SERVIDOR alarma: falta el secreto ALERTA_CORREO (o el del correo); no se avisó."; exit 0; fi
           anterior="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow servidor-salud.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion' 2>/dev/null || true)"
-          if [ "$anterior" = "failure" ]; then echo "La corrida anterior ya había fallado: no se repite el correo."; exit 0; fi
+          # Si ya venía fallando no se repite cada media hora, pero sí se recuerda cada 6 horas (y así un envío que no salió se reintenta).
+          if [ "$anterior" = "failure" ] && ! { [ $(( 10#$(date -u +%H) % 6 )) -eq 0 ] && [ "$(date -u +%M)" -lt 30 ]; }; then echo "La corrida anterior ya había fallado: no se repite el correo."; exit 0; fi
           python3 .github/scripts/alarma_correo.py
       - name: Probar la restauración de una copia
         if: ${{ steps.hay.outputs.si == '1' && inputs.probar_restauracion }}

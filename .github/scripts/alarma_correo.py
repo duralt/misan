@@ -19,7 +19,7 @@ m.set_content(
     "La revisión automática del servidor de MiSan acaba de fallar.\n\n"
     "Puede ser la app, la base de datos, el disco o las copias.\n"
     f"Detalle: https://github.com/{repo}/actions/runs/{corrida}\n\n"
-    "Este aviso llega una sola vez por problema: cuando la revisión vuelva a pasar y falle de nuevo, llegará otro.\n"
+    "Mientras siga fallando, este aviso se repite cada 6 horas.\n"
 )
 with smtplib.SMTP("smtp.zeptomail.com", 587, timeout=30) as s:
     s.starttls(context=ssl.create_default_context())
