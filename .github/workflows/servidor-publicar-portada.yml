@@ -96,6 +96,8 @@ jobs:
           cp -R _sitio/portada/. "$pkg/"
           rm -f "$pkg/comprobar.py" "$pkg/LEEME.md"
           rm -f "$pkg/generar_encuesta_imagen.py" "$pkg/encuesta/probar.py"
+          rm -f "$pkg/traducir.py" "$pkg/probar_idiomas.py"; rm -rf "$pkg/idiomas"
+          if find "$pkg" -name '*.py' -o -name '*.md' | grep -q .; then echo "::error::Sobra en el paquete: $(find "$pkg" -name '*.py' -o -name '*.md' | tr '\n' ' ')"; exit 1; fi
           printf '{"version":"portada-%s","sha":"%s"}\n' "$fecha" "$sha" > "$pkg/ahora.json"
           paquete="$RUNNER_TEMP/portada.tar.gz"
           tar -czf "$paquete" -C "$pkg" .
@@ -126,6 +128,13 @@ jobs:
             grep -q "todos llegan" <<< "$pagina" || { echo "::error::https://$PORTADA_HOST/ no muestra la portada"; exit 1; }
           fi
           echo "::notice::PORTADA de «$ENTORNO» en línea en https://$PORTADA_HOST · $cuerpo"
+          if [ -d _sitio/portada/en ]; then
+            for i in en fr; do for r in "" encuesta/ terminos/ privacidad/; do
+              h="$(curl -fsS --max-time 20 "https://$PORTADA_HOST/$i/$r?t=$RANDOM" || true)"
+              grep -q "<html lang=\"$i\"" <<< "$h" || { echo "::error::https://$PORTADA_HOST/$i/$r no sale en su idioma"; exit 1; }
+            done; done
+            echo "::notice::PORTADA en inglés y francés en línea: /en/ y /fr/ con encuesta, términos y privacidad"
+          fi
           # Encuesta: la página abre y su paso hacia la base responde (llamada inválida a propósito: no guarda nada).
           if [ -f _sitio/portada/encuesta/index.html ]; then
             enc="$(curl -fsS --max-time 20 "https://$PORTADA_HOST/encuesta/?t=$RANDOM" || true)"
