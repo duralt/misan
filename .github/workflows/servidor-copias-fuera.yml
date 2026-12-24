@@ -69,5 +69,8 @@ jobs:
             ssh servidor "bash ~/infra/copias_fuera.sh quitar $ENTORNO"
             echo "::notice::COPIAS «$ENTORNO»: destino quitado"
           fi
-          ssh servidor "bash ~/infra/copias_fuera.sh estado $ENTORNO" | tee /tmp/estado.txt
-          grep -E '^(AVISO|OK|ERROR)' /tmp/estado.txt | head -5 | while read -r l; do echo "::notice::COPIAS «$ENTORNO»: $l"; done
+          ssh servidor "bash ~/infra/copias_fuera.sh estado $ENTORNO" | tee /tmp/estado.txt || true
+          head -6 /tmp/estado.txt | while read -r l; do [ -n "$l" ] && echo "::notice::COPIAS «$ENTORNO»: $l"; done || true
+          # ¿Cuántas llaves pueden abrir las copias? Con una sola (la del servidor), las copias de fuera no servirían si el servidor se pierde.
+          n="$(ssh servidor "grep -c '^age1' /opt/misan/$ENTORNO/age_publica.txt 2>/dev/null || true")"
+          echo "::notice::COPIAS «$ENTORNO»: llaves que abren las copias: ${n:-0} (hace falta al menos 2: la del servidor y una guardada fuera)"
