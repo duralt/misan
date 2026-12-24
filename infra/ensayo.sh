@@ -841,6 +841,11 @@ fase_copia() {
   rm -rf "$tmpk"
 
   # 2b) Copias fuera del servidor: la marca y lo que dice salud.sh (con un rclone de mentira)
+  # «comprobar» acaba reiniciando auth: Docker lo da por «starting» hasta su siguiente comprobación
+  for _ in $(seq 1 60); do
+    [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q auth)" 2>/dev/null)" == "healthy" ]] && break
+    sleep 2
+  done
   salud_copias() { sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$ENTORNO" 2>&1); rc=$?; }
   salud_copias
   if (( rc == 0 )) && grep -q '^AVISO  copias: solo en este servidor (falta el destino de fuera)$' <<< "$sal"; then bien "salud: sin destino de fuera avisa y no falla"
