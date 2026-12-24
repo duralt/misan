@@ -2874,7 +2874,7 @@ def r19():
 
 # ------------------------------------------------------------------ R21: back office (página /admin/ con segundo paso TOTP)
 ADMIN_URL = (os.environ.get("ADMIN_URL") or (u.URL + "/admin/")).rstrip("/") + "/"
-TITULOS_ADMIN = ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "¿Quién entra?"]
+TITULOS_ADMIN = ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Errores de la app", "Visitas", "Bitácora y versiones", "¿Quién entra?"]
 
 
 def _hotp(clave, contador, digitos=6):
@@ -3019,7 +3019,7 @@ def ok_paso(n, que):
 
 
 def r21():
-    """Back office: dueño (A) entra con correo, código y TOTP, ve las seis secciones (y «Más» aparte en el teléfono), da acceso «vista» a B y lo quita; B ve menos; la API rechaza lo que debe."""
+    """Back office: dueño (A) entra con correo, código y TOTP, ve las ocho secciones (y «Más» aparte en el teléfono), da acceso «vista» a B y lo quita; B ve menos; la API rechaza lo que debe."""
     entorno_admin()
     sufijo = u.CORRIDA.capitalize()
     contextos, a_id, b_id, reporte = [], None, None, None
@@ -3053,16 +3053,16 @@ def r21():
         exige(etiqueta_ == "QA", "paso 2: la etiqueta de entorno debe decir «QA»", None, f"dice «{etiqueta_[:10]}»")
         clave_a = entrar_admin(pa, A, "paso 2 (A)")
         confirmar_alta(pa, clave_a, "paso 2 (A)")
-        with _ui(pa, "paso 2: las seis secciones"):
-            # Las seis secciones llevan data-sec; «Más» (.menu-mas) es aparte: en la computadora (≥1024 px, como esta ventana) va oculto
+        with _ui(pa, "paso 2: las ocho secciones"):
+            # Las ocho secciones llevan data-sec; «Más» (.menu-mas) es aparte: en la computadora (≥1024 px, como esta ventana) va oculto
             # y las secciones de «Más» (Bitácora, Quién entra) quedan en la barra; solo en el teléfono se ve «Más».
             pa.wait_for_selector("#menu button[data-sec]", state="visible", timeout=15000)
             titulos = [t.strip() for t in pa.locator("#menu button[data-sec]").all_inner_texts()]
             mas_a = pa.locator("#menu .menu-mas")
             mas_a_existe, mas_a_visible = mas_a.count(), mas_a.count() > 0 and mas_a.first.is_visible()
-        exige(titulos == TITULOS_ADMIN, "paso 2: el dueño debe ver las seis secciones", None, f"{len(titulos)} secciones: {' | '.join(titulos)[:140]}")
+        exige(titulos == TITULOS_ADMIN, "paso 2: el dueño debe ver las ocho secciones", None, f"{len(titulos)} secciones: {' | '.join(titulos)[:140]}")
         exige(mas_a_existe == 1 and not mas_a_visible, "paso 2: «Más» debe existir pero ir oculto en una ventana de computadora", None, f"botones «Más»: {mas_a_existe}, visible: {mas_a_visible}")
-        ok_paso(2, "entró con correo, código y TOTP; seis secciones")
+        ok_paso(2, "entró con correo, código y TOTP; ocho secciones")
 
         # ---- 3. Personas → B; Accesos → «vista»; Bitácora
         with _ui(pa, "paso 3: Personas, buscar a B"):
@@ -3111,7 +3111,7 @@ def r21():
         with _ui(pb, "paso 5: menú de B"):
             pb.wait_for_selector("#menu button[data-sec]", state="visible", timeout=15000)
             titulos_b = [t.strip() for t in pb.locator("#menu button[data-sec]").all_inner_texts()]
-        exige("¿Quién entra?" not in titulos_b and titulos_b == TITULOS_ADMIN[:5] and pb.locator("#menu button[data-sec=accesos]").count() == 0, "paso 5: B (solo vista) no debe ver «Quién entra» y sí las otras cinco", None, f"{len(titulos_b)} secciones: {' | '.join(titulos_b)[:140]}")
+        exige("¿Quién entra?" not in titulos_b and titulos_b == TITULOS_ADMIN[:-1] and pb.locator("#menu button[data-sec=accesos]").count() == 0, "paso 5: B (solo vista) no debe ver «Quién entra» y sí las otras cinco", None, f"{len(titulos_b)} secciones: {' | '.join(titulos_b)[:140]}")
         with _ui(pb, "paso 5: Reportes de B sin controles de cambio"):
             pb.click("#menu button[data-sec=reportes]")
             # Reportes oculta las cuentas de prueba salvo que se active el interruptor: las del robot son de prueba
@@ -3133,7 +3133,7 @@ def r21():
         exige(estado_solo.strip() == "Abierto", "paso 5: B debe ver el estado del reporte como texto fijo («Abierto»)", pb, f"dice «{estado_solo[:20]}»")
         exige(hash_rep == f"#reportes/{reporte}", "paso 5: al elegir un reporte la dirección debe ser #reportes/<id>", pb, f"dirección: {hash_rep[:60]}")
         exige(titulo_panel != "¿Quién entra?" and alta_visible == 0, "paso 5: B no debe poder abrir Accesos ni por la dirección #accesos", pb, f"título: {titulo_panel[:30]}")
-        ok_paso(5, "B ve cinco secciones y Reportes sin controles")
+        ok_paso(5, "B ve siete secciones y Reportes sin controles")
 
         # ---- 6. API
         st, r = rpc_con(None, "admin_resumen", llave=u.ANON)
