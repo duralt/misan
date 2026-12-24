@@ -23,7 +23,6 @@ import '../sin_terminar.dart';
 import '../tema.dart';
 import '../widgets/selector_moneda.dart';
 import '../widgets/ayuda.dart';
-import '../widgets/barra.dart';
 import '../widgets/cerrar_hoja.dart';
 import '../widgets/grupo.dart';
 import '../widgets/muestra_de_lista.dart';
@@ -33,6 +32,7 @@ import '../widgets/seleccion.dart';
 import '../widgets/titulo_se_guarda.dart';
 import 'nuevo/duraciones_y_textos.dart';
 import 'nuevo/etiqueta_nuevo.dart';
+import 'nuevo/piezas_nuevo.dart';
 
 export 'nuevo/duraciones_y_textos.dart';
 export 'nuevo/etiqueta_nuevo.dart';
@@ -1180,68 +1180,20 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     });
   }
 
-  Widget _dropdownDia(String etiqueta, int valor, ValueChanged<int> alCambiar) {
-    return DropdownButtonFormField<int>(
-      initialValue: valor,
-      isExpanded: true,
-      decoration: campo(etiqueta),
-      items: <DropdownMenuItem<int>>[
-        for (int d = 1; d <= 31; d++) DropdownMenuItem<int>(value: d, child: Text('$d')),
-      ],
-      onChanged: (int? v) {
-        if (v != null) alCambiar(v);
-      },
-    );
-  }
-
   Widget _filaExtra(int i) {
     final _ExtraEditable e = _extras[i];
-    return Padding(
+    return FilaDiaExtra(
       key: e.llave,
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              SizedBox(
-                width: 96,
-                child: _dropdownDia(tr('Día'), e.dia, (int v) => _cambiarCalendario(() => e.dia = v)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: e.nombre,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: campo(tr('Nombre (opcional)')),
-                  onChanged: (String _) => setState(() {}),
-                ),
-              ),
-              if (_extras.length > 1)
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  tooltip: tr('Quitar este día extra'),
-                  onPressed: () => _cambiarCalendario(() {
-                    _extras.removeAt(i).nombre.dispose();
-                  }),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              for (final String sugerencia in <String>[tr('Regalía'), tr('Bono'), tr('Doble sueldo')])
-                ActionChip(
-                  label: Text(sugerencia),
-                  onPressed: () => setState(() => e.nombre.text = sugerencia),
-                ),
-            ],
-          ),
-        ],
-      ),
+      dia: e.dia,
+      nombre: e.nombre,
+      alCambiarDia: (int v) => _cambiarCalendario(() => e.dia = v),
+      alEscribir: () => setState(() {}),
+      alSugerir: (String sugerencia) => setState(() => e.nombre.text = sugerencia),
+      alQuitar: _extras.length > 1
+          ? () => _cambiarCalendario(() {
+                _extras.removeAt(i).nombre.dispose();
+              })
+          : null,
     );
   }
 
@@ -1503,136 +1455,8 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
 
   Widget _grupoOpciones(List<Widget> filas) => Grupo(margen: EdgeInsets.zero, hijos: filas);
 
-  /// Campo grande de la pregunta de escribir.
-  Widget _campoGrande({
-    required TextEditingController controlador,
-    required String etiqueta,
-    Key? llave,
-    bool numero = false,
-    String? prefijo,
-    String? error,
-    String? ayuda,
-    required VoidCallback alEnviar,
-    ValueChanged<String>? alCambiar,
-  }) {
-    final ThemeData t = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        TextField(
-          key: llave,
-          controller: controlador,
-          autofocus: true,
-          style: t.textTheme.titleLarge,
-          keyboardType: numero ? TextInputType.number : TextInputType.text,
-          textCapitalization: numero ? TextCapitalization.none : TextCapitalization.sentences,
-          inputFormatters: numero
-              ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
-              : <TextInputFormatter>[LengthLimitingTextInputFormatter(60)], // límite del servidor
-          decoration: campo(etiqueta, errorText: error).copyWith(prefixText: prefijo),
-          textInputAction: TextInputAction.done,
-          onSubmitted: (String _) => alEnviar(),
-          onChanged: (String v) {
-            alCambiar?.call(v);
-            setState(() {});
-          },
-        ),
-        if (ayuda != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(ayuda, style: t.textTheme.bodySmall!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          ),
-      ],
-    );
-  }
-
-  /// El botón principal de abajo con la razón de por qué está apagado. Con [atras] lleva «Atrás» a la izquierda
-  /// (0.41.1); sin [conSeguir] lleva solo «Atrás».
-  Widget _barraSeguir(ThemeData t,
-      {required String texto,
-      required bool puede,
-      required VoidCallback alTocar,
-      String? razon,
-      bool ocupado = false,
-      bool atras = false,
-      bool conSeguir = true}) {
-    final Widget seguir = FilledButton(
-      onPressed: puede && !ocupado ? alTocar : null,
-      child: ocupado
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: 12),
-                Text(texto),
-              ],
-            )
-          : Text(texto),
-    );
-    return BarraInferior(
-      hijos: <Widget>[
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (razon != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(razon,
-                      textAlign: TextAlign.center,
-                      style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                ),
-              if (!atras)
-                seguir
-              else
-                Row(
-                  children: <Widget>[
-                    SizedBox(
-                      width: 116,
-                      child: OutlinedButton.icon(
-                        onPressed: _atras,
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        label: Text(tr('Atrás')),
-                      ),
-                    ),
-                    if (conSeguir) ...<Widget>[
-                      const SizedBox(width: 12),
-                      Expanded(child: seguir),
-                    ],
-                  ],
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Rótulo y chips de sugerencias bajo un campo (0.41.1). Tocar uno llena el campo; no avanza solo.
-  Widget _sugeridos(ThemeData t, String rotulo, List<String> opciones, void Function(String) alTocar) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(rotulo,
-              style: t.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500, color: t.colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              for (final String o in opciones) ActionChip(label: Text(o), onPressed: () => alTocar(o)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   /// «Lo que llevas»: las respuestas ya dadas antes de la pregunta de ahora (no se tocan; el resumen sigue igual).
-  Widget _loQueLlevas(ThemeData t) {
+  List<(String, String)> _filasDeLoQueLlevas() {
     final List<(String, String)> filas = <(String, String)>[];
     final List<_Q> l = _lista();
     final int aqui = l.indexOf(_q);
@@ -1655,49 +1479,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     if (antes(_Q.cuantas)) {
       filas.add((_porNumeros ? tr('Números') : tr('Personas'), '${_porNumeros ? _numeros : _participantes}'));
     }
-    if (filas.isEmpty) return const SizedBox.shrink();
-    final ColorScheme c = t.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: 20),
-      child: Semantics(
-        container: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: c.outlineVariant),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(tr('Lo que llevas'), style: t.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                for (int i = 0; i < filas.length; i++) ...<Widget>[
-                  if (i > 0) Divider(height: 1, thickness: 1, color: c.outlineVariant),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(filas[i].$1, style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Text(filas[i].$2,
-                              textAlign: TextAlign.end,
-                              style: t.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    return filas;
   }
 
   // ---------- Cada pregunta ----------
@@ -1781,30 +1563,6 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           _ponerDuracion(fechas);
         });
 
-    Widget boton(IconData icono, String nombre, Key llave, int? a) => IconButton.filled(
-          key: llave,
-          tooltip: nombre,
-          icon: Icon(icono),
-          iconSize: 28,
-          style: IconButton.styleFrom(
-            fixedSize: const Size(56, 56),
-            backgroundColor: k.tinta,
-            foregroundColor: k.tarjeta,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-          onPressed: a == null ? null : () => elegir(a),
-        );
-
-    Widget caja(Color fondo, Widget hijo) => Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: fondo,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: k.borde),
-          ),
-          child: hijo,
-        );
-
     final List<(String, String)> filas = <(String, String)>[
       (tr('En cada fecha se reúnen'), _moneda.escribe(_reparteValor)),
       (tr('Cobran en cada fecha'), contar(_porFecha, tr('número'), tr('números'))),
@@ -1812,63 +1570,20 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
       if (ultimo != null) (tr('Termina'), tr('{diaDelMesLargo} de {year}', {'diaDelMesLargo': diaDelMesLargo(ultimo), 'year': ultimo.year})),
     ];
     return <Widget>[
-      caja(
-        k.tarjeta,
-        Row(
-          children: <Widget>[
-            boton(Icons.remove_rounded, tr('Una fecha menos'), const Key('menos-fechas'), i > 0 ? v[i - 1] : null),
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: MergeSemantics(
-                  child: Column(
-                    children: <Widget>[
-                      Text('$d',
-                          key: const Key('fechas-del-san'), style: estiloTitulo(48, altura: 1.1, color: k.tinta)),
-                      Text(tr('fechas'), style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            boton(Icons.add_rounded, tr('Una fecha más'), const Key('mas-fechas'),
-                i >= 0 && i + 1 < v.length ? v[i + 1] : null),
-          ],
-        ),
+      ContadorDeFechas(
+        fechas: d,
+        menos: i > 0 ? v[i - 1] : null,
+        mas: i >= 0 && i + 1 < v.length ? v[i + 1] : null,
+        alElegir: elegir,
       ),
       if (error != null) ...<Widget>[
         const SizedBox(height: 12),
         ErrorConIcono(error),
       ] else if (cu.cuadra) ...<Widget>[
         const SizedBox(height: 12),
-        caja(
-          Color.alphaBlend(k.primarioClaro.withValues(alpha: 0.5), k.tarjeta),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(tr('Tu san de {contar} de {dinero}', {'contar': contar(_numeros, tr('número'), tr('números')), 'dinero': _moneda.escribe(_valorNumero)}),
-                  style: t.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              for (int f = 0; f < filas.length; f++) ...<Widget>[
-                if (f > 0) Divider(height: 1, thickness: 1, color: k.borde),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  // Etiqueta a la izquierda y valor a la derecha; con letra grande, si no caben, el valor baja.
-                  child: MergeSemantics(
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 12,
-                      runSpacing: 4,
-                      children: <Widget>[
-                        Text(filas[f].$1, style: t.textTheme.bodyLarge!.copyWith(color: k.tintaSuave)),
-                        Text(filas[f].$2, style: t.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+        CuentasDeDuracion(
+          titulo: tr('Tu san de {contar} de {dinero}', {'contar': contar(_numeros, tr('número'), tr('números')), 'dinero': _moneda.escribe(_valorNumero)}),
+          filas: filas,
         ),
       ],
       const SizedBox(height: 12),
@@ -2052,14 +1767,18 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ayuda: tr('Así lo verá la gente que invites.'),
           seguir: true,
           cuerpo: <Widget>[
-            _campoGrande(
-                controlador: _nombre, etiqueta: tr('Nombre del san'), alEnviar: () => _enviar(_Q.nombre)),
-            _sugeridos(t, tr('Nombres sugeridos'), <String>[
+            CampoGrande(
+              controlador: _nombre,
+              etiqueta: tr('Nombre del san'),
+              alEnviar: () => _enviar(_Q.nombre),
+              alCambiar: (String _) => setState(() {}),
+            ),
+            Sugeridos(rotulo: tr('Nombres sugeridos'), opciones: <String>[
               tr('San de la oficina'),
               tr('San de la familia'),
               tr('San del barrio'),
               tr('San de {tr}', {'tr': tr(_meses[cajaNegra.ahora().month - 1])}),
-            ], (String s) {
+            ], alTocar: (String s) {
               _nombre.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
               setState(() {});
             }),
@@ -2098,7 +1817,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                     style: t.textTheme.bodyMedium!.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ),
             const SizedBox(height: 16),
-            _campoGrande(
+            CampoGrande(
               llave: _porNumeros ? const Key('cuota-numero') : null,
               controlador: _porNumeros ? _valor : _cuota,
               etiqueta: _porNumeros ? tr('Cada número paga ({simbolo})', {'simbolo': _moneda.simbolo}) : tr('Cuota en {simbolo}', {'simbolo': _moneda.simbolo}),
@@ -2107,9 +1826,10 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
               alEnviar: () => _enviar(_Q.cuota),
               alCambiar: (String _) {
                 if (_porNumeros) _sincronizar();
+                setState(() {});
               },
             ),
-            _sugeridos(t, tr('Montos sugeridos'), <String>[for (final int n in montosSugeridos(_moneda)) _moneda.escribe(n)], (String s) {
+            Sugeridos(rotulo: tr('Montos sugeridos'), opciones: <String>[for (final int n in montosSugeridos(_moneda)) _moneda.escribe(n)], alTocar: (String s) {
               final String monto = s.replaceAll(RegExp(r'\D'), '');
               final TextEditingController ctl = _porNumeros ? _valor : _cuota;
               ctl.value = TextEditingValue(text: monto, selection: TextSelection.collapsed(offset: monto.length));
@@ -2178,7 +1898,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           ayuda: _porNumeros ? tr('De {minNumeros} a {numerosMaximos}.', {'minNumeros': _minNumeros, 'numerosMaximos': numerosMaximos}) : tr('Contándote a ti. De {minNumeros} a {numerosMaximos}.', {'minNumeros': _minNumeros, 'numerosMaximos': numerosMaximos}),
           seguir: true,
           cuerpo: <Widget>[
-            _campoGrande(
+            CampoGrande(
               controlador: _porNumeros ? _numCtl : _cuantasCtl,
               etiqueta: _porNumeros ? tr('Números') : tr('Personas'),
               numero: true,
@@ -2192,6 +1912,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
                 } else {
                   _participantes = n;
                 }
+                setState(() {});
               },
             ),
           ],
@@ -2546,9 +2267,9 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             const SizedBox(height: 16),
             Row(
               children: <Widget>[
-                Expanded(child: _dropdownDia(tr('Primer día'), _otroA, (int v) => _cambiarCalendario(() => _otroA = v))),
+                Expanded(child: DropdownDia(etiqueta: tr('Primer día'), valor: _otroA, alCambiar: (int v) => _cambiarCalendario(() => _otroA = v))),
                 const SizedBox(width: 12),
-                Expanded(child: _dropdownDia(tr('Segundo día'), _otroB, (int v) => _cambiarCalendario(() => _otroB = v))),
+                Expanded(child: DropdownDia(etiqueta: tr('Segundo día'), valor: _otroB, alCambiar: (int v) => _cambiarCalendario(() => _otroB = v))),
               ],
             ),
             if (!_diasOk) ErrorConIcono(tr('Los dos días deben ser distintos.')),
@@ -2565,7 +2286,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ],
           )
         else ...<Widget>[
-          _dropdownDia(tr('Día del mes'), _diaMes, (int v) => _cambiarCalendario(() => _diaMes = v)),
+          DropdownDia(etiqueta: tr('Día del mes'), valor: _diaMes, alCambiar: (int v) => _cambiarCalendario(() => _diaMes = v)),
           const SizedBox(height: 8),
           Text(tr('Si el mes no tiene ese día, se paga el último día del mes.'), style: suave),
         ],
@@ -3159,14 +2880,14 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
     final bool totalFijo = _vistas.contains(_Q.modalidad.name);
     final Widget? barra;
     if (_q == _Q.resumen && _modoEditar) {
-      barra = _barraSeguir(t,
+      barra = BarraSeguir(
           texto: _creando ? tr('Guardando…') : tr('Guardar cambios'),
           puede: hayCambios && _razonDeGuardar == null,
           ocupado: _creando,
           alTocar: _guardarCambios,
           razon: _creando || !hayCambios ? null : _razonDeGuardar);
     } else if (_q == _Q.resumen) {
-      barra = _barraSeguir(t,
+      barra = BarraSeguir(
           texto: _creando ? tr('Creando tu san…') : tr('Crear san'),
           puede: _puedeCrear,
           ocupado: _creando,
@@ -3174,15 +2895,15 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
           razon: _creando ? null : _razonDeCrear,
           );
     } else if (k.seguir) {
-      barra = _barraSeguir(t,
+      barra = BarraSeguir(
           texto: cambiando ? tr('Guardar y volver') : tr('Seguir'),
           puede: _okDe(_q),
           alTocar: () => _enviar(_q),
           // El error de un campo ya se ve bajo el campo: no se repite junto al botón.
           razon: _errorDe(_q) != null ? null : _razonDe(_q),
-          atras: conAtras);
+          alVolver: conAtras ? _atras : null);
     } else if (conAtras) {
-      barra = _barraSeguir(t, texto: tr('Seguir'), puede: false, alTocar: () {}, atras: true, conSeguir: false);
+      barra = BarraSeguir(texto: tr('Seguir'), puede: false, alTocar: () {}, alVolver: _atras, conSeguir: false);
     } else {
       barra = null;
     }
@@ -3228,7 +2949,7 @@ class _EstadoPantallaNuevoSan extends State<PantallaNuevoSan> {
             ),
             ...k.cuerpo,
             if (_errorReal != null && _q != _Q.resumen) ErrorConIcono(_errorReal!),
-            if (conAtras) _loQueLlevas(t),
+            if (conAtras) LoQueLlevas(filas: _filasDeLoQueLlevas()),
           ],
         ),
         bottomNavigationBar: barra,
