@@ -1,0 +1,73 @@
+# Manda las copias nocturnas (ya cifradas) a un bucket de AWS S3, o dice cómo están.
+# Las llaves de AWS viven solo como secretos (COPIAS_AWS_ID y COPIAS_AWS_SECRETA) y viajan por la entrada estándar:
+# no se imprimen ni quedan en argumentos. La llave solo debe poder escribir y listar en ese bucket.
+name: Servidor · copias fuera
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'estado (solo mira) · poner (configura y sube una copia) · probar (sube una copia ahora) · quitar'
+        type: choice
+        options: [estado, poner, probar, quitar]
+        default: estado
+      entorno:
+        type: choice
+        options: [piloto, pruebas]
+        default: piloto
+      bucket:
+        description: 'Nombre del bucket (solo para «poner»)'
+        type: string
+        default: ''
+      region:
+        description: 'Región del bucket (solo para «poner»)'
+        type: string
+        default: us-east-1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor-copias-fuera
+  cancel-in-progress: false
+
+jobs:
+  copias:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Copias fuera
+        env:
+          ACCION: ${{ inputs.accion }}
+          ENTORNO: ${{ inputs.entorno }}
+          BUCKET: ${{ inputs.bucket }}
+          REGION: ${{ inputs.region }}
+          ID: ${{ secrets.COPIAS_AWS_ID }}
+          SECRETA: ${{ secrets.COPIAS_AWS_SECRETA }}
+        run: |
+          set -euo pipefail
+          case "$ENTORNO" in piloto|pruebas) ;; *) echo "entorno no válido"; exit 2;; esac
+          ssh servidor 'test -f ~/infra/copias_fuera.sh' || { echo "::error::COPIAS: falta copias_fuera.sh en el servidor (corre «Servidor · instalar» primero)"; exit 1; }
+          if [ "$ACCION" = poner ]; then
+            if [ -z "$ID" ] || [ -z "$SECRETA" ]; then echo "::error::COPIAS: faltan los secretos COPIAS_AWS_ID y COPIAS_AWS_SECRETA"; exit 1; fi
+            [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]] || { echo "::error::COPIAS: nombre de bucket no válido"; exit 2; }
+            [[ "$REGION" =~ ^[a-z]{2}-[a-z]+-[0-9]$ ]] || { echo "::error::COPIAS: región no válida"; exit 2; }
+            printf '%s\n%s\n%s %s\n' "$ID" "$SECRETA" "$BUCKET" "$REGION" | ssh servidor "bash ~/infra/copias_fuera.sh poner $ENTORNO"
+            ssh servidor "bash ~/infra/copias_fuera.sh probar $ENTORNO"
+            echo "::notice::COPIAS «$ENTORNO»: destino puesto y una copia ya está fuera del servidor"
+          elif [ "$ACCION" = probar ]; then
+            ssh servidor "bash ~/infra/copias_fuera.sh probar $ENTORNO"
+            echo "::notice::COPIAS «$ENTORNO»: copia subida y comprobada"
+          elif [ "$ACCION" = quitar ]; then
+            ssh servidor "bash ~/infra/copias_fuera.sh quitar $ENTORNO"
+            echo "::notice::COPIAS «$ENTORNO»: destino quitado"
+          fi
+          ssh servidor "bash ~/infra/copias_fuera.sh estado $ENTORNO" | tee /tmp/estado.txt
+          grep -E '^(AVISO|OK|ERROR)' /tmp/estado.txt | head -5 | while read -r l; do echo "::notice::COPIAS «$ENTORNO»: $l"; done
