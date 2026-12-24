@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: servidor-salud
@@ -48,6 +49,19 @@ jobs:
             if ssh servidor "bash ~/infra/salud.sh $e"; then echo "::notice::SERVIDOR salud «$e»: bien"; else echo "::error::SERVIDOR salud «$e»: FALLA"; mal=1; fi
           done
           exit "$mal"
+      # Alarma: si la salud falla, llega un correo. Para no repetirlo cada media hora, solo se manda
+      # cuando la corrida anterior de este mismo flujo había ido bien (o sea, cuando empieza el problema).
+      - name: Avisar por correo si algo falla
+        if: ${{ failure() && steps.hay.outputs.si == '1' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SMTP_PASS: ${{ secrets.ZEPTO_SMTP_PASS }}
+          ALERTA_PARA: ${{ secrets.ALERTA_CORREO }}
+        run: |
+          if [ -z "$SMTP_PASS" ] || [ -z "$ALERTA_PARA" ]; then echo "::warning::SERVIDOR alarma: falta el secreto ALERTA_CORREO (o el del correo); no se avisó."; exit 0; fi
+          anterior="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow servidor-salud.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion' 2>/dev/null || true)"
+          if [ "$anterior" = "failure" ]; then echo "La corrida anterior ya había fallado: no se repite el correo."; exit 0; fi
+          python3 .github/scripts/alarma_correo.py
       - name: Probar la restauración de una copia
         if: ${{ steps.hay.outputs.si == '1' && inputs.probar_restauracion }}
         run: |

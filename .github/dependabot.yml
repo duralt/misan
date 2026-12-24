@@ -1,0 +1,19 @@
+# Revisa una vez por semana si hay versiones nuevas (sobre todo arreglos de seguridad) y propone el cambio.
+version: 2
+updates:
+  - package-ecosystem: pub
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 3
+    groups:
+      flutter: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 3
+    groups:
+      acciones: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /servicios/avisos
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 2
