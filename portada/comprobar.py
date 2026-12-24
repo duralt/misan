@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Comprueba portada/index.html. Sale con error si algo falla."""
-import hashlib, os, re, subprocess, sys
+"""Comprueba las páginas de portada/ (español y, con traducir.py, inglés y francés). Sale con error si algo falla."""
+import hashlib, importlib.util, os, re, sys
 
 RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 h = open(RUTA, encoding="utf-8").read()
@@ -120,6 +120,12 @@ def comprueba_imagen(pag, etiqueta, prefijo):
 usadas = comprueba_imagen(h, "portada", "misan")
 if he:
     usadas += comprueba_imagen(he, "encuesta", "encuesta")
+for idioma in ("en", "fr"):
+    for rel, prefijo in (("index.html", "misan"), ("encuesta/index.html", "encuesta")):
+        r = os.path.join(os.path.dirname(RUTA), idioma, *rel.split("/"))
+        if os.path.isfile(r):  # si falta, lo dice traducir.py
+            with open(r, encoding="utf-8") as f:
+                comprueba_imagen(f.read(), idioma + "/" + rel, prefijo)
 for sobra in sorted(set(os.listdir(COMP)) - set(usadas)) if os.path.isdir(COMP) else []:
     fallos.append("sobra en portada/compartir: %s (la página no lo usa)" % sobra)
 
@@ -148,7 +154,7 @@ else:
     for t in ("¿Cómo es tu san?", "Gracias por tu tiempo.", "¡Chin a chin, todos llegan!", "Enviar sin correo", "/privacidad/"):
         exige(t in he, "encuesta: falta: " + t)
     # Toda pregunta (texto entre «¿» y «?») abre con ¿ y cierra con ?.
-    for frase in re.findall(r"t:'([^']*\?)'", he):
+    for frase in re.findall(r"t:tr\('([^']*\?)'", he):
         exige(frase.startswith("¿") and frase.count("¿") == frase.count("?"), "encuesta: pregunta sin ¿ o sin ?: " + frase)
     # Archivos de la carpeta: solo la página y el probador (que el workflow quita del paquete).
     carp = set(os.listdir(os.path.dirname(ENC)))
@@ -171,10 +177,13 @@ for nombre in ("privacidad", "terminos"):
     exige("{{" not in pagina, "%s: queda un hueco {{" % nombre)
     exige("<script" not in pagina, "%s: no debe llevar JavaScript" % nombre)
     exige('href="/terminos/"' in h and 'href="/privacidad/"' in h, "la portada debe enlazar a /terminos/ y /privacidad/")
-gen = os.path.join(RAIZ, "tools", "generar_legales.py")
-if os.path.isfile(gen):
-    r = subprocess.run([sys.executable, "-I", gen, "--comprobar"], capture_output=True, text=True)
-    exige(r.returncode == 0, "generar_legales.py --comprobar falla: " + (r.stdout + r.stderr).strip())
+# Idiomas: las legales en español son las de tools/generar_legales.py más los bloques de idioma, y en/ y fr/ están al día.
+if os.path.isfile(os.path.join(RAIZ, "tools", "generar_legales.py")):
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("traducir", os.path.join(os.path.dirname(RUTA), "traducir.py"))
+    traducir = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(traducir)
+    fallos += traducir.comprobar()
 else:
     fallos.append("falta tools/generar_legales.py")
 
@@ -183,4 +192,4 @@ if fallos:
     for f in fallos:
         print(" -", f)
     sys.exit(1)
-print("Todo bien: %d KB" % (len(h.encode("utf-8")) // 1024))
+print("Todo bien: %d KB · español, inglés y francés al día" % (len(h.encode("utf-8")) // 1024))

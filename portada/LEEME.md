@@ -1,6 +1,6 @@
 # Portada de misan.do
 
-Página estática de presentación: `index.html` (un solo archivo, con CSS y JS en línea).
+Página estática de presentación: `index.html` (un solo archivo, con CSS y JS en línea). En inglés y francés: ver «Idiomas», al final.
 No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fuentes se sirven desde `portada/fuentes/`.
 
 - Un solo DOM para celular y computadora. **Menos de 1024 px**: el diseño de celular (columna de
@@ -86,3 +86,24 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
 - **Pruebas**: `python3 portada/encuesta/probar.py [--capturas]` (Playwright; sirve `portada/` en 127.0.0.1 y simula la API).
 - `generar_encuesta_imagen.py` y `encuesta/probar.py` **no son parte del sitio**: el workflow de publicar debe quitarlos del paquete
   (junto a `comprobar.py` y `LEEME.md`): `rm -f "$pkg/generar_encuesta_imagen.py" "$pkg/encuesta/probar.py"`.
+
+## Idiomas (`/en/` y `/fr/`)
+
+- **La fuente es el HTML en español.** `portada/en/` y `portada/fr/` los genera `traducir.py` y se guardan en el repositorio: no se
+  editan a mano. Catálogos: `idiomas/en.json` y `idiomas/fr.json` («español → traducción», según `tools/idiomas/GLOSARIO.md`).
+- **Si cambias un texto en español:** `python3 -I portada/traducir.py --faltan en` dice qué claves faltan; ponlas en los dos
+  catálogos, corre `python3 -I portada/traducir.py` y luego `comprobar.py`, que falla si algo está viejo, falta, sobra, no
+  coinciden los huecos o las etiquetas, o queda español suelto (excepciones: `IGUALES` y `FIJOS`, en `traducir.py`).
+- **En el JS**, todo texto que ve la persona va como `tr('…', { x: valor })`: en español devuelve lo mismo; en los generados se cambia
+  el literal. Nunca se traducen los códigos (`semanal`, `nunca_si`…). `data-ctx="algo"` en un elemento da a ese texto otra
+  traducción (clave `texto|algo`), p. ej. en la barra de celular o en los globos de la película.
+- **Bloques `<!--idiomas:cabeza|arriba|pie|aviso-->…<!--/idiomas-->`** (canonical, hreflang, selector ES · EN · FR y el aviso «Read this
+  page in English»): los escribe `traducir.py` también en las páginas en español. El aviso sale solo en español (portada y encuesta),
+  si el navegador prefiere inglés o francés; no redirige, no usa cookies y recuerda si se cerró (`misan_idioma_cerrado`).
+- **Legales:** el español sale de `tools/generar_legales.py`; después hay que correr `traducir.py`, que le suma los bloques de idioma
+  (por eso `generar_legales.py --comprobar` suelto las da por desincronizadas: la comprobación buena es `portada/comprobar.py`).
+  En en/fr llevan arriba que la versión en español es la que vale, y usan las fuentes propias.
+- Los vídeos y las imágenes para compartir siguen en español. Enlaces a Android: `/android/en/` y `/android/fr/`.
+- **Encuesta:** guarda los mismos códigos en los tres idiomas y pide el código de correo con `data: {idioma}`.
+- **Pruebas:** `python3 portada/probar_idiomas.py [--capturas CARPETA]` (12 páginas a 320, 390 y 1280 px, `#app` = `#tpl`, calculadora, aviso).
+- **No se publican:** `traducir.py`, `idiomas/` y `probar_idiomas.py` (además de los de arriba).
