@@ -1717,7 +1717,7 @@ def visitas_totales_grafica_tabla_rutas_y_origenes(nav, base):
     c.seccion("Visitas")
     d = sim.visitas_base()
     for sitio in ("portada", "app"):
-        total = sum(x["visitas"] for x in d["dias"] if x["sitio"] == sitio)
+        total = sum(x["visitas"] for x in d["por_dia"] if x["sitio"] == sitio)
         expect(p.locator(".cifra[data-sitio=%s] .cifra-valor" % sitio)).to_have_text(f"{total:,}")
     expect(p.locator("#panel .nota-fija")).to_have_text(NOTA_VISITAS)
     assert api.llamadas_a("admin_visitas") == [{"p_dias": 30}]
