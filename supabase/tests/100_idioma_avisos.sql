@@ -150,7 +150,7 @@ select is(pg_temp.pide(1) ->> 'responder',
   'Connect this WhatsApp to the MiSan account of Yokasta Pérez (y•••@misan.test)? Tap the button to share your number and connect. If you don’t see the button, reply YES. If you didn’t get this code in the app, reply NO.',
   'La pregunta en inglés dice YES');
 select is(pg_temp.dice(1, 'yes') ->> 'responder', 'Done, Yokasta. From now on, MiSan will notify you here. To stop getting notifications, send STOP.', 'YES conecta');
-select is(pg_temp.pide(2) ->> 'responder', 'Connecter ce WhatsApp au compte MiSan de Darío Gómez (d•••@misan.test) ? Touchez le bouton pour partager votre numéro et vous connecter. Si vous ne voyez pas le bouton, répondez OUI. Si ce n’est pas vous qui avez demandé ce code dans l’appli, répondez NON.', 'La pregunta en francés dice OUI');
+select is(pg_temp.pide(2) ->> 'responder', 'Connecter ce WhatsApp au compte MiSan de Darío Santos (d•••@misan.test) ? Touchez le bouton pour partager votre numéro et vous connecter. Si vous ne voyez pas le bouton, répondez OUI. Si ce n’est pas vous qui avez demandé ce code dans l’appli, répondez NON.', 'La pregunta en francés dice OUI');
 select is(pg_temp.dice(2, 'Oui !') ->> 'responder', 'C’est fait, Darío. Désormais, MiSan vous prévient ici. Pour ne plus recevoir de notifications, écrivez ARRET.', 'OUI conecta');
 select pg_temp.dice(2, 'STOP'), pg_temp.pide(2);
 select is(pg_temp.dice(2, 'non') ->> 'responder', 'Compris. Rien n’a été connecté.', 'NON cancela');
