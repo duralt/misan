@@ -46,7 +46,7 @@ jobs:
           ref: ${{ inputs.commit || github.sha }}
       - name: Decir qué commit se usa
         run: echo "::notice::SUBIR BASE usa el commit $(git rev-parse HEAD)"
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
       - name: Revisar que estén los secretos

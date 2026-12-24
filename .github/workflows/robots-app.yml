@@ -58,7 +58,7 @@ jobs:
           exit $falla
       - name: Guardar las capturas
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: robots-capturas
           path: robots/salida/

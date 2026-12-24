@@ -44,7 +44,7 @@ jobs:
           ref: ${{ inputs.commit || github.sha }}
       - name: Decir qué commit se usa
         run: echo "::notice::SUBIR BASE PILOTO usa el commit $(git rev-parse HEAD) con $(ls supabase/migrations/*.sql | wc -l) migraciones"
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
       - name: Revisar que esté el secreto

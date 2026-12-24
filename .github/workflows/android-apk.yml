@@ -99,7 +99,7 @@ jobs:
           echo "::add-mask::$(tr -d '\r\n' < "$RUNNER_TEMP/firma/clave")"
           echo "huella=$huella" >> "$GITHUB_OUTPUT"
           echo "::notice::FIRMA fija lista (certificado ${huella:0:16}…)"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'

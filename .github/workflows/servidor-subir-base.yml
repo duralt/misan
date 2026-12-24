@@ -46,7 +46,7 @@ jobs:
           path: _base
       - name: Decir qué commit se usa
         run: echo "::notice::SERVIDOR SUBIR BASE usa el commit $(git -C _base rev-parse HEAD) con $(ls _base/supabase/migrations/*.sql | wc -l) migraciones"
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
       - name: Conectar con el servidor
