@@ -1,0 +1,24 @@
+name: AWS · ver (solo lectura)
+# Dice si hay llaves de AWS guardadas como secretos y si sirven para S3. No crea ni cambia nada y no imprime llaves ni la cuenta.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      ROL: ${{ secrets.AWS_ROLE_ARN }}
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - name: Mirar
+        run: |
+          si() { [ -n "$1" ] && echo "puesto" || echo "falta"; }
+          echo "::notice::AWS secretos: AWS_ACCESS_KEY_ID $(si "$AWS_ACCESS_KEY_ID") · AWS_SECRET_ACCESS_KEY $(si "$AWS_SECRET_ACCESS_KEY") · AWS_ROLE_ARN $(si "$ROL")"
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then exit 0; fi
+          if aws sts get-caller-identity >/dev/null 2>&1; then echo "::notice::AWS llave: entra"; else echo "::warning::AWS llave: no entra (vencida o mal copiada)"; exit 0; fi
+          if aws s3api list-buckets --query 'length(Buckets)' --output text >/tmp/n 2>/dev/null; then echo "::notice::AWS S3: puede listar ($(cat /tmp/n) buckets)"; else echo "::notice::AWS S3: no puede listar buckets"; fi
+          if aws iam get-user >/dev/null 2>&1 || aws iam list-users --max-items 1 >/dev/null 2>&1; then echo "::notice::AWS IAM: puede leer usuarios"; else echo "::notice::AWS IAM: sin permiso de lectura"; fi
