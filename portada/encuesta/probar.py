@@ -166,7 +166,7 @@ def valida_cuerpos(api, donde):
 
 def nuevo(pw, ancho, alto, **kw):
     b = pw.chromium.launch()
-    ctx = b.new_context(viewport={"width": ancho, "height": alto}, device_scale_factor=2 if ancho == 390 else 1, **kw)
+    ctx = b.new_context(viewport={"width": ancho, "height": alto}, device_scale_factor=2 if ancho == 390 else 1, **dict({"locale": "es-DO"}, **kw))
     pg = ctx.new_page()
     errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
@@ -198,7 +198,7 @@ def t_completo(pw, w, h):
     exige("Escribe tu correo" in pg.locator("#err").inner_text(), "sin correo debe avisar")
     pg.fill("#correo", "prueba@ejemplo.com"); pg.locator(".chk").click(); exige(pg.is_checked("#permiso"), "la casilla debe marcarse al tocar su texto")
     pg.locator("#enviar").click(); espera_h1(pg, "código de 6 cifras")
-    exige(api.otp == [{"email": "prueba@ejemplo.com", "create_user": True}], "cuerpo del otp: %s" % api.otp)
+    exige(api.otp == [{"email": "prueba@ejemplo.com", "create_user": True, "data": {"idioma": "es"}}], "cuerpo del otp: %s" % api.otp)
     sin_desborde(pg, "código"); un_h1(pg, "código")
     exige(pg.locator("#otro").is_disabled(), "«Mandar otro código» debe esperar 60 s")
     exige("prueba@ejemplo.com" in pg.locator("#aviso").inner_text() and "una hora" in pg.locator("#aviso").inner_text(), "aviso del código")
@@ -528,6 +528,79 @@ def t_prueba(pw, w, h):
     nunca_no(pg)
     exige(api.guardar[-1]["p_id"] != id1 and api.guardar[-1]["p_origen"] == "prueba", "id nuevo y origen prueba")
     b.close()
+
+
+def camino(pw, idioma, w, h):
+    """Contesta la encuesta por posición (primera, última, varias…), sin mirar los textos, y devuelve lo que se mandó."""
+    b, pg, errs = nuevo(pw, w, h, locale={"es": "es-DO", "en": "en-US", "fr": "fr-FR"}[idioma])
+    api = Api(); api.instala(pg)
+    pg.goto(PAG.replace("/encuesta/", ("" if idioma == "es" else "/" + idioma) + "/encuesta/") + "?o=idiomas")
+    dichos = []
+
+    def lee():
+        dichos.extend(pg.evaluate("""()=>{const c=document.querySelector('.col').cloneNode(true);c.querySelectorAll('.idi').forEach(e=>e.remove());
+          const o=[],w=document.createTreeWalker(c,5);let n;while(n=w.nextNode()){if(n.nodeType===3)o.push(n.nodeValue);
+          else for(const a of ['aria-label','placeholder','aria-valuetext'])if(n.hasAttribute(a))o.push(n.getAttribute(a))}return o}"""))
+        sin_desborde(pg, idioma)
+    lee()
+    exige(pg.locator(".idi a").nth(1).get_attribute("href") == "/en/encuesta/?o=idiomas", "el origen sigue al cambiar de idioma")
+    pg.locator("[data-empezar]").click(); pg.wait_for_timeout(400)
+    for paso in range(12):
+        lee()
+        ops = pg.locator(".op")
+        if pg.locator("[data-seguir]").count():
+            ops.nth(0).click(); ops.nth(2).click(); pg.locator("[data-seguir]").click()
+        else:
+            ops.nth((paso * 2 + 1) % ops.count()).click()
+        pg.wait_for_timeout(650)
+    lee()
+    pg.fill("#nota", "Nota."); pg.locator("#enviar").click(); lee()
+    pg.fill("#correo", "prueba@gmial.com"); lee()
+    pg.fill("#correo", "prueba@ejemplo.com"); pg.locator("#enviar").click(); pg.locator("#aviso").wait_for(); lee()
+    pg.locator(".cd").first.click(); pg.keyboard.type("111111"); pg.locator("#err:not(:empty)").wait_for(); lee()
+    pg.locator(".cd").first.click(); pg.keyboard.type("123456"); pg.locator("#comp").wait_for(); lee()
+    exige(not errs, "errores en %s: %s" % (idioma, errs))
+    b.close()
+    # Quien nunca ha estado en un san: el filtro y sus preguntas adaptadas (y «No» termina).
+    b, pg, errs = nuevo(pw, w, h, locale={"es": "es-DO", "en": "en-US", "fr": "fr-FR"}[idioma])
+    api2 = Api(); api2.instala(pg)
+    pg.goto(PAG.replace("/encuesta/", ("" if idioma == "es" else "/" + idioma) + "/encuesta/"))
+    pg.locator("[data-empezar]").click(); pg.wait_for_timeout(400)
+    pg.locator(".op").nth(3).click(); pg.wait_for_timeout(650); lee()
+    pg.locator(".op").nth(1).click(); pg.wait_for_timeout(650)
+    for _ in range(4):
+        lee(); pg.locator(".op").nth(2).click(); pg.wait_for_timeout(650)
+    lee()
+    for _ in range(5):
+        pg.locator("button.atras").click(); pg.wait_for_timeout(400)
+    pg.locator(".op").nth(2).click(); pg.locator("#comp").wait_for(); lee()
+    exige(not errs, "errores en %s: %s" % (idioma, errs))
+    b.close()
+    for x in api.guardar + api2.guardar:
+        x.pop("p_id"), x.pop("p_precio")  # al azar en cada visita
+    valida = {k for x in api.guardar + api2.guardar for k in x["p_respuestas"]}
+    exige(valida <= CLAVES, "claves: %s" % valida)
+    return api, api2, dichos
+
+
+@prueba("inglés y francés: mismas respuestas guardadas, idioma en el código y nada en español")
+def t_idiomas(pw, w, h):
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(RAIZ))
+    import traducir
+    base = None
+    for i in ("es", "en", "fr"):
+        api, api2, dichos = camino(pw, i, w, h)
+        exige(api.otp == [{"email": "prueba@ejemplo.com", "create_user": True, "data": {"idioma": i}}], "otp en %s: %s" % (i, api.otp))
+        cuerpos = (api.guardar, api2.guardar, api.verify, [c[1]["p_permiso"] for c in api.correo])
+        exige(len(api.guardar) >= 13 and len(api.guardar[-1]["p_respuestas"]) == 12, "%s: faltan envíos" % i)
+        exige(api2.guardar[-1]["p_respuestas"] == {"p1": "nunca_no"} or api2.guardar[-1]["p_respuestas"]["p1"] == "nunca_no", "%s: nunca→No" % i)
+        if base is None:
+            base = cuerpos
+            continue
+        exige(cuerpos == base, "lo que se guarda en %s no es igual que en español" % i)
+        malos = [(traducir.queda_espanol(t, i), t.strip()) for t in dichos if traducir.queda_espanol(t, i)]
+        exige(not malos, "español suelto en %s: %s" % (i, malos[:4]))
 
 
 def main():

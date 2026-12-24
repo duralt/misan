@@ -21,7 +21,6 @@
 <meta name="twitter:title" content="¿Cómo es tu san? Encuesta de 2 minutos · MiSan">
 <meta name="twitter:description" content="MiSan es una app dominicana para llevar sanes. Ayúdanos: 12 preguntas, 2 minutos.">
 <meta name="twitter:image" content="https://misan.do/compartir/encuesta.e52d7bd2.jpg">
-<link rel="canonical" href="https://misan.do/encuesta/">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9IiNBODM0MUYiLz48cmVjdCB4PSIyNy41IiB5PSI4LjUiIHdpZHRoPSI5IiBoZWlnaHQ9IjkiIHJ4PSIyIiBmaWxsPSIjRjdGMkVFIi8+PHJlY3QgeD0iNDAuOTQiIHk9IjE0LjA2IiB3aWR0aD0iOSIgaGVpZ2h0PSI5IiByeD0iMiIgZmlsbD0iI0Y3RjJFRSIvPjxyZWN0IHg9IjQ3LjQiIHk9IjI4LjQiIHdpZHRoPSI3LjIiIGhlaWdodD0iNy4yIiByeD0iMS42IiBmaWxsPSJub25lIiBzdHJva2U9IiNGN0YyRUUiIHN0cm9rZS13aWR0aD0iMS44Ii8+PHJlY3QgeD0iNDEuODQiIHk9IjQxLjg0IiB3aWR0aD0iNy4yIiBoZWlnaHQ9IjcuMiIgcng9IjEuNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRjdGMkVFIiBzdHJva2Utd2lkdGg9IjEuOCIvPjxyZWN0IHg9IjI4LjQiIHk9IjQ3LjQiIHdpZHRoPSI3LjIiIGhlaWdodD0iNy4yIiByeD0iMS42IiBmaWxsPSJub25lIiBzdHJva2U9IiNGN0YyRUUiIHN0cm9rZS13aWR0aD0iMS44Ii8+PHJlY3QgeD0iMTQuOTYiIHk9IjQxLjg0IiB3aWR0aD0iNy4yIiBoZWlnaHQ9IjcuMiIgcng9IjEuNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRjdGMkVFIiBzdHJva2Utd2lkdGg9IjEuOCIvPjxyZWN0IHg9IjkuNCIgeT0iMjguNCIgd2lkdGg9IjcuMiIgaGVpZ2h0PSI3LjIiIHJ4PSIxLjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0Y3RjJFRSIgc3Ryb2tlLXdpZHRoPSIxLjgiLz48cmVjdCB4PSIxNC45NiIgeT0iMTQuOTYiIHdpZHRoPSI3LjIiIGhlaWdodD0iNy4yIiByeD0iMS42IiBmaWxsPSJub25lIiBzdHJva2U9IiNGN0YyRUUiIHN0cm9rZS13aWR0aD0iMS44Ii8+PHJlY3QgeD0iNDYuNSIgeT0iMjcuNSIgd2lkdGg9IjkiIGhlaWdodD0iOSIgcng9IjIiIGZpbGw9IiNGMkIzM0QiLz48L3N2Zz4=">
 <style>
 @font-face{font-family:Fraunces;src:url(../fuentes/fraunces.2da1b1e4.woff2) format('woff2');font-weight:500 800;font-style:normal;font-display:swap}
@@ -138,11 +137,53 @@ textarea:focus-visible,input[type=email]:focus-visible{outline:2px solid #A8341F
 .antes{margin:14px 0 0;font-size:16.5px;line-height:1.45;color:var(--tinta)}
 h1.tras{margin-top:10px}
 </style>
+<!--idiomas:cabeza--><link rel="canonical" href="https://misan.do/encuesta/">
+<link rel="alternate" hreflang="es" href="https://misan.do/encuesta/">
+<link rel="alternate" hreflang="en" href="https://misan.do/en/encuesta/">
+<link rel="alternate" hreflang="fr" href="https://misan.do/fr/encuesta/">
+<link rel="alternate" hreflang="x-default" href="https://misan.do/encuesta/">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<style>
+.idi{display:flex;align-items:center;font-size:13px;font-weight:600;line-height:1}
+.idi a{min-width:44px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
+.idi a[aria-current]{text-decoration:none;font-weight:700}
+.oscuro .idi a[aria-current],.hero .idi a[aria-current]{color:#F2B33D}
+.idi i{font-style:normal;opacity:.6;margin:0 -8px}
+.idi-n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.idi-pie{margin-left:-13px}
+.cab-sitio,.cab{flex-wrap:wrap;row-gap:0}
+.cab-sitio .idi,.cab .idi{order:-1;flex:0 0 calc(100% + 13px);justify-content:flex-end;margin:-10px -13px -4px 0}
+.hero>.idi{grid-column:1/-1;justify-self:end;margin:-14px -13px -16px 0}
+.col>.idi{justify-content:center;margin:-6px 0 6px;color:var(--suave)}
+.hero[hidden]~.idi{display:none}
+@media (max-width:359.98px){.cab-sitio nav a:not(.entrar){display:none}.hero.ini .anillo{width:104px}}
+@media (min-width:640px){.cab .entrar{margin-left:auto}.cab .idi{order:0;flex:0 0 auto;margin:0 -13px 0 0}}
+@media (min-width:1024px){.cab-sitio nav{margin-left:auto}.cab-sitio .idi{order:0;flex:0 0 auto;margin:0 -13px 0 4px}.pie .w>.idi{grid-column:1;grid-row:3}}
+.chips-3 .chip:not(:lang(es)){white-space:normal;line-height:1.15}
+.en-tu{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;background:#FCEBC2;color:#241612;font-size:14px;line-height:1.3}
+.en-tu[hidden],.en-tu a[hidden]{display:none}
+.en-tu a{min-height:44px;display:inline-flex;align-items:center;padding:0 8px;color:#7A2416;font-weight:600}
+.en-tu button{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.nota-idi{padding:14px 16px;border-radius:14px;background:#FCEBC2}
+</style><!--/idiomas-->
 </head>
 <body>
+<!--idiomas:aviso--><div class="en-tu" id="en-tu" hidden><a href="/en/encuesta/" lang="en" hreflang="en" hidden>Read this page in English</a><a href="/fr/encuesta/" lang="fr" hreflang="fr" hidden>Lire cette page en français</a><button type="button">×</button></div>
+<script>
+(function(){
+  var c='misan_idioma_cerrado',l=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']),i,k='';
+  for(i=0;i<l.length&&!k;i++){var x=String(l[i]).slice(0,2).toLowerCase();if(x==='es'||x==='en'||x==='fr')k=x}
+  if(k!=='en'&&k!=='fr')return;
+  try{if(localStorage.getItem(c))return}catch(e){}
+  var d=document.getElementById('en-tu'),a=d.querySelector('a[lang='+k+']'),b=d.querySelector('button');
+  a.hidden=false;a.href+=location.search;b.lang=k;b.setAttribute('aria-label',k==='en'?'Close':'Fermer');d.hidden=false;
+  b.onclick=function(){d.hidden=true;try{localStorage.setItem(c,'1')}catch(e){}};
+})();
+</script><!--/idiomas-->
 <div class="col">
 <div class="cinta" id="cinta" hidden>Modo prueba · estas respuestas no cuentan</div>
-<header class="hero" id="hero"><div><span class="marca">MiSan <small class="lema">la app para llevar tu san</small></span><p class="titular" id="titular">¿Cómo es tu san?</p><p class="sub" id="sub">2 minutos. Solo es tocar.</p><span class="sr" id="srp"></span></div><svg class="anillo" id="anillo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"></svg></header>
+<header class="hero" id="hero"><!--idiomas:arriba--><div class="idi" role="navigation" aria-label="Idioma"><a href="/encuesta/" lang="es" hreflang="es" aria-current="true"><span aria-hidden="true">ES</span><span class="idi-n">Español</span></a><i aria-hidden="true">·</i><a href="/en/encuesta/" lang="en" hreflang="en"><span aria-hidden="true">EN</span><span class="idi-n">English</span></a><i aria-hidden="true">·</i><a href="/fr/encuesta/" lang="fr" hreflang="fr"><span aria-hidden="true">FR</span><span class="idi-n">Français</span></a></div><!--/idiomas--><div><span class="marca">MiSan <small class="lema">la app para llevar tu san</small></span><p class="titular" id="titular">¿Cómo es tu san?</p><p class="sub" id="sub">2 minutos. Solo es tocar.</p><span class="sr" id="srp"></span></div><svg class="anillo" id="anillo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"></svg></header>
 <header class="cab" id="cab" hidden><span class="marca">MiSan</span><span class="frase" id="frase"></span></header>
 <div class="ronda" id="ronda" hidden role="progressbar" aria-label="Avance de la encuesta" aria-valuemin="0" aria-valuemax="12"></div>
 <main id="app" tabindex="-1">
@@ -151,10 +192,14 @@ h1.tras{margin-top:10px}
 <noscript><p class="err" style="display:block">Para responder la encuesta hace falta activar JavaScript en tu navegador.</p></noscript>
 </div>
 </main>
+<!--idiomas:pie--><div class="idi idi-pie" role="navigation" aria-label="Idioma · 2"><a href="/encuesta/" lang="es" hreflang="es" aria-current="true"><span aria-hidden="true">ES</span><span class="idi-n">Español</span></a><i aria-hidden="true">·</i><a href="/en/encuesta/" lang="en" hreflang="en"><span aria-hidden="true">EN</span><span class="idi-n">English</span></a><i aria-hidden="true">·</i><a href="/fr/encuesta/" lang="fr" hreflang="fr"><span aria-hidden="true">FR</span><span class="idi-n">Français</span></a></div><!--/idiomas-->
 </div>
 <script>
 (function(){
 'use strict';
+/* tr(): en español devuelve lo mismo; en portada/en y portada/fr, traducir.py cambia el literal por su traducción. */
+function tr(s,v){return v?s.replace(/\{(\w+)\}/g,function(_,k){return v[k]}):s}
+var IDIOMA=document.documentElement.lang.slice(0,2);
 var URL_GUARDAR='/encuesta/api/rest/v1/rpc/encuesta_guardar',
     URL_OTP='/encuesta/api/auth/v1/otp',
     URL_VERIFY='/encuesta/api/auth/v1/verify',
@@ -162,27 +207,27 @@ var URL_GUARDAR='/encuesta/api/rest/v1/rpc/encuesta_guardar',
     URL_ENC='https://misan.do/encuesta/', URL_MISAN='https://misan.do/';
 var CLAVE='misan_encuesta_v1', HECHA='misan_encuesta_hecha_v1', PRECIOS=[125,150,199];
 var Q=[
-{k:'p1',t:'¿Organizas sanes, participas, o las dos?',o:[['organizo','Organizo'],['participo','Participo'],['ambos','Las dos'],['nunca','Nunca he estado en uno']]},
-{k:'p2',t:'¿Cuántas personas tiene tu san normalmente?',o:[['1-5','Hasta 5'],['6-10','De 6 a 10'],['11-15','De 11 a 15'],['16-20','De 16 a 20'],['21+','Más de 20']]},
-{k:'p3',t:'¿Cada cuánto se paga?',o:[['semanal','Cada semana'],['quincenal','Cada quincena'],['mensual','Cada mes'],['otra','De otra forma']]},
-{k:'p4',t:'¿De cuánto es la cuota de cada persona?',o:[['-1000','Menos de RD$1,000'],['1000-2999','De RD$1,000 a RD$2,999'],['3000-5999','De RD$3,000 a RD$5,999'],['6000-9999','De RD$6,000 a RD$9,999'],['10000+','RD$10,000 o más']]},
-{k:'p5',t:'¿En qué moneda lo hacen?',o:[['pesos','En pesos'],['dolares','En dólares'],['ambas','A veces en una, a veces en otra']]},
-{k:'p6',t:'¿Cuánto dura el san?',o:[['-3m','Menos de 3 meses'],['3-6m','De 3 a 6 meses'],['7-12m','De 7 a 12 meses'],['12m+','Más de un año']]},
-{k:'p7',t:'¿Cuántos sanes haces al año?',o:[['1','Uno'],['2','Dos'],['3+','Tres o más'],['seguido','Termina uno y empieza otro']]},
-{k:'p8',t:'¿Cómo llevan las cuentas hoy?',multi:1,o:[['libreta','En una libreta'],['excel','En Excel'],['whatsapp','Por WhatsApp'],['memoria','De memoria'],['app','Con una app'],['otro','De otra forma']]},
-{k:'p9',t:'¿Qué te da más dolor de cabeza?',multi:1,o:[['atrasos','Cobrarle a quien se atrasa'],['fechas','Recordar las fechas'],['cuadre','Que las cuentas cuadren'],['confianza','Que la gente confíe'],['nada','Nada, va bien']]},
-{k:'p10',t:'¿La persona que organiza cobra comisión?',o:[['si','Sí'],['no','No'],['a_veces','A veces'],['no_se','No sé']]},
-{k:'p11',t:'',o:[['si','Sí'],['tal_vez','Tal vez'],['no','No']]},
-{k:'p12',t:'¿Qué teléfono usas?',o:[['iphone','iPhone'],['android','Android'],['otro','Otro']]}
+{k:'p1',t:tr('¿Organizas sanes, participas, o las dos?'),o:[['organizo',tr('Organizo')],['participo',tr('Participo')],['ambos',tr('Las dos')],['nunca',tr('Nunca he estado en uno')]]},
+{k:'p2',t:tr('¿Cuántas personas tiene tu san normalmente?'),o:[['1-5',tr('Hasta 5')],['6-10',tr('De 6 a 10')],['11-15',tr('De 11 a 15')],['16-20',tr('De 16 a 20')],['21+',tr('Más de 20')]]},
+{k:'p3',t:tr('¿Cada cuánto se paga?'),o:[['semanal',tr('Cada semana')],['quincenal',tr('Cada quincena')],['mensual',tr('Cada mes')],['otra',tr('De otra forma')]]},
+{k:'p4',t:tr('¿De cuánto es la cuota de cada persona?'),o:[['-1000',tr('Menos de RD$1,000')],['1000-2999',tr('De RD$1,000 a RD$2,999')],['3000-5999',tr('De RD$3,000 a RD$5,999')],['6000-9999',tr('De RD$6,000 a RD$9,999')],['10000+',tr('RD$10,000 o más')]]},
+{k:'p5',t:tr('¿En qué moneda lo hacen?'),o:[['pesos',tr('En pesos')],['dolares',tr('En dólares')],['ambas',tr('A veces en una, a veces en otra')]]},
+{k:'p6',t:tr('¿Cuánto dura el san?'),o:[['-3m',tr('Menos de 3 meses')],['3-6m',tr('De 3 a 6 meses')],['7-12m',tr('De 7 a 12 meses')],['12m+',tr('Más de un año')]]},
+{k:'p7',t:tr('¿Cuántos sanes haces al año?'),o:[['1',tr('Uno')],['2',tr('Dos')],['3+',tr('Tres o más')],['seguido',tr('Termina uno y empieza otro')]]},
+{k:'p8',t:tr('¿Cómo llevan las cuentas hoy?'),multi:1,o:[['libreta',tr('En una libreta')],['excel',tr('En Excel')],['whatsapp',tr('Por WhatsApp')],['memoria',tr('De memoria')],['app',tr('Con una app')],['otro',tr('De otra forma')]]},
+{k:'p9',t:tr('¿Qué te da más dolor de cabeza?'),multi:1,o:[['atrasos',tr('Cobrarle a quien se atrasa')],['fechas',tr('Recordar las fechas')],['cuadre',tr('Que las cuentas cuadren')],['confianza',tr('Que la gente confíe')],['nada',tr('Nada, va bien')]]},
+{k:'p10',t:tr('¿La persona que organiza cobra comisión?'),o:[['si',tr('Sí')],['no',tr('No')],['a_veces',tr('A veces')],['no_se',tr('No sé')]]},
+{k:'p11',t:'',o:[['si',tr('Sí')],['tal_vez',tr('Tal vez')],['no',tr('No')]]},
+{k:'p12',t:tr('¿Qué teléfono usas?'),o:[['iphone',tr('iPhone')],['android',tr('Android')],['otro',tr('Otro')]]}
 ];
-var FILTRO={k:'f1',t:'¿Te gustaría organizar un san o entrar en uno?',o:[['si','Sí'],['tal_vez','Tal vez'],['no','No']]};
+var FILTRO={k:'f1',t:tr('¿Te gustaría organizar un san o entrar en uno?'),o:[['si',tr('Sí')],['tal_vez',tr('Tal vez')],['no',tr('No')]]};
 /* Quien nunca ha estado en un san y dice «Sí» o «Tal vez»: mismas claves, preguntas en condicional. */
 var NUEVO={
- p2:{t:'¿Con cuántas personas harías tu san?'},
- p3:{t:'¿Cada cuánto te gustaría pagar?'},
- p4:{t:'¿De cuánto podría ser tu cuota?'},
- p5:{t:'¿En qué moneda lo harías?',o:{ambas:'En cualquiera de las dos'}},
- p9:{t:'¿Qué te preocuparía más de un san?',o:{atrasos:'Que alguien no pague a tiempo',fechas:'Olvidar las fechas',cuadre:'Que las cuentas no cuadren',confianza:'No conocer bien a la gente',nada:'Nada en especial'}}
+ p2:{t:tr('¿Con cuántas personas harías tu san?')},
+ p3:{t:tr('¿Cada cuánto te gustaría pagar?')},
+ p4:{t:tr('¿De cuánto podría ser tu cuota?')},
+ p5:{t:tr('¿En qué moneda lo harías?'),o:{ambas:tr('En cualquiera de las dos')}},
+ p9:{t:tr('¿Qué te preocuparía más de un san?'),o:{atrasos:tr('Que alguien no pague a tiempo'),fechas:tr('Olvidar las fechas'),cuadre:tr('Que las cuentas no cuadren'),confianza:tr('No conocer bien a la gente'),nada:tr('Nada en especial')}}
 };
 var RUTA_NUEVO=['f1','p2','p3','p4','p5','p9','p11','p12'];
 var PASOS=['inicio','f1','final','gracias','adios'].concat(Q.map(function(q){return q.k}));
@@ -249,8 +294,8 @@ function post(url,body,cab){
 function msgServidor(res){
   var m=res&&res.json?(res.json.message||res.json.msg||res.json.error_description||res.json.error||''):'';
   m=typeof m==='string'?m:'';
-  if(m.indexOf('ENCUESTA_DEMASIADAS')>=0)return 'Han llegado muchas respuestas desde tu conexión. Intenta de nuevo en un rato.';
-  if(m.indexOf('ENCUESTA_LLENA')>=0)return 'La encuesta ya recibió todas las respuestas que necesitaba. Gracias por querer participar.';
+  if(m.indexOf('ENCUESTA_DEMASIADAS')>=0)return tr('Han llegado muchas respuestas desde tu conexión. Intenta de nuevo en un rato.');
+  if(m.indexOf('ENCUESTA_LLENA')>=0)return tr('La encuesta ya recibió todas las respuestas que necesitaba. Gracias por querer participar.');
   return '';
 }
 var cola=Promise.resolve();
@@ -282,9 +327,9 @@ function anterior(k){
   return'p'+(num(k)-1);
 }
 function frase(n){
-  if(n<=6)return'Vas bien · '+n+' de 12';
-  if(n<=10)return'Ya casi · '+n+' de 12';
-  return n===11?'Faltan 2':'Falta 1';
+  if(n<=6)return tr('Vas bien · {n} de 12',{n:n});
+  if(n<=10)return tr('Ya casi · {n} de 12',{n:n});
+  return n===11?tr('Faltan 2'):tr('Falta 1');
 }
 function pintarRonda(llenos,act){
   if(!$ronda.firstChild){
@@ -317,7 +362,7 @@ function modoHero(m,frase){ // m: 'entrada' | 'cierre' | null (cabecera clara)
   armaAnillo();
   $hero.className='hero'+(m==='cierre'?' cierre'+(frase?'':' sin-titular'):' ini');
   if(m==='entrada')$titular.setAttribute('aria-hidden','true');else $titular.removeAttribute('aria-hidden');
-  $titular.textContent=m==='cierre'?(frase||''):'¿Cómo es tu san?';
+  $titular.textContent=m==='cierre'?(frase||''):tr('¿Cómo es tu san?');
   var c=$anillo.cloneNode(true);$anillo.parentNode.replaceChild(c,$anillo);$anillo=c; // reinicia la animación
 }
 function cabecera(k){
@@ -333,7 +378,7 @@ function cabecera(k){
     $ronda.setAttribute('aria-valuenow',n);
     $ronda.setAttribute('aria-valuetext',frase(n));
   }else if(k==='final'){
-    modoHero('cierre','¡Llegaste!');$ronda.hidden=true;
+    modoHero('cierre',tr('¡Llegaste!'));$ronda.hidden=true;
   }else{modoHero('cierre','');$ronda.hidden=true}
 }
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -359,20 +404,20 @@ function pintar(k){
   var q=Q.filter(function(x){return x.k===k})[0];
   pantallaPregunta(q);
 }
-function atras(k){return'<button type="button" class="atras" data-atras>Atrás</button>'}
+function atras(k){return'<button type="button" class="atras" data-atras>'+tr('Atrás')+'</button>'}
 function pantallaInicio(){
-  montar('<h1 class="sr">¿Cómo es tu san?</h1>'+
-  '<div class="premio"><span class="pill">Encuesta · 12 preguntas</span><h2>Queremos saber cómo se hacen los sanes de verdad.</h2><p>MiSan es una app dominicana para llevar las cuentas del san. Con tus respuestas la hacemos a la medida de quienes los organizan.</p></div>'+
-  '<div class="acc ini"><button type="button" class="btn" data-empezar>Empezar la encuesta</button></div>'+
-  '<div class="pie ini"><p class="l"><span>Al empezar aceptas que guardemos tus respuestas, sin tu nombre. Tu correo es opcional, al final.</span> <a href="/privacidad/">Privacidad</a></p></div>');
+  montar('<h1 class="sr">'+tr('¿Cómo es tu san?')+'</h1>'+
+  '<div class="premio"><span class="pill">'+tr('Encuesta · 12 preguntas')+'</span><h2>'+tr('Queremos saber cómo se hacen los sanes de verdad.')+'</h2><p>'+tr('MiSan es una app dominicana para llevar las cuentas del san. Con tus respuestas la hacemos a la medida de quienes los organizan.')+'</p></div>'+
+  '<div class="acc ini"><button type="button" class="btn" data-empezar>'+tr('Empezar la encuesta')+'</button></div>'+
+  '<div class="pie ini"><p class="l"><span>'+tr('Al empezar aceptas que guardemos tus respuestas, sin tu nombre. Tu correo es opcional, al final.')+'</span> <a href="/privacidad/">'+tr('Privacidad')+'</a></p></div>');
   $app.firstChild.classList.add('ini');
   $app.querySelector('[data-empezar]').onclick=function(){if(bloqueo)return;ir('p1')};
 }
 function pieFinal(){
-  return'<div class="pie"><p class="l">Guardamos tus respuestas sin tu nombre. Tu correo, solo si lo dejas. <a href="/privacidad/">Privacidad</a></p></div>';
+  return'<div class="pie"><p class="l">'+tr('Guardamos tus respuestas sin tu nombre. Tu correo, solo si lo dejas.')+' <a href="/privacidad/">'+tr('Privacidad')+'</a></p></div>';
 }
 function etq(k,o){var a=esNunca()&&NUEVO[k]&&NUEVO[k].o;return a&&a[o[0]]?a[o[0]]:o[1]}
-function titulo(q){if(esNunca()&&NUEVO[q.k])return NUEVO[q.k].t;return q.k==='p11'?'¿Pagarías RD$'+S.precio+' al mes por eso?':q.t}
+function titulo(q){if(esNunca()&&NUEVO[q.k])return NUEVO[q.k].t;return q.k==='p11'?tr('¿Pagarías RD${p} al mes por eso?',{p:S.precio}):q.t}
 function pantallaPregunta(q){
   var multi=!!q.multi,k=q.k;
   var sel=multi?(S.r[k]||[]):(k==='f1'?[esNunca()?String(S.r.p1).replace(/^nunca_?/,''):'']:[S.r[k]]);
@@ -380,10 +425,10 @@ function pantallaPregunta(q){
     var on=sel.indexOf(o[0])>=0||(k==='p1'&&o[0]==='nunca'&&esNunca());
     return'<button type="button" class="op" aria-pressed="'+on+'" data-c="'+esc(o[0])+'"><span>'+esc(etq(k,o))+'</span><i class="mk" aria-hidden="true"></i></button>';
   }).join('');
-  montar(atras()+(k==='p11'?'<p class="antes">MiSan manda los recordatorios por WhatsApp y lleva las cuentas del san por ti.</p>':'')+'<h1 id="tit"'+(k==='p11'?' class="tras"':'')+'>'+esc(titulo(q))+'</h1>'+(multi?'<p class="ayuda">Puedes marcar varias.</p>':'')+
+  montar(atras()+(k==='p11'?'<p class="antes">'+tr('MiSan manda los recordatorios por WhatsApp y lleva las cuentas del san por ti.')+'</p>':'')+'<h1 id="tit"'+(k==='p11'?' class="tras"':'')+'>'+esc(titulo(q))+'</h1>'+(multi?'<p class="ayuda">'+tr('Puedes marcar varias.')+'</p>':'')+
    '<div class="ops'+(multi?' multi':'')+'" role="group" aria-labelledby="tit">'+ops+'</div>'+
    '<p class="err" role="alert" id="err"></p>'+
-   (multi?'<div class="acc"><button type="button" class="btn" data-seguir>Seguir</button></div>':'<div class="acc fijo" id="acc"></div>'));
+   (multi?'<div class="acc"><button type="button" class="btn" data-seguir>'+tr('Seguir')+'</button></div>':'<div class="acc fijo" id="acc"></div>'));
   var ba=$app.querySelector('[data-atras]');
   if(ba)ba.onclick=function(){if(bloqueo)return;ir(anterior(k))};
   var botones=[].slice.call($app.querySelectorAll('.op'));
@@ -432,22 +477,22 @@ function terminarNo(q){
   err.textContent='';acc.innerHTML='';
   sync(true).then(function(r){
     if(r.ok){borrar(CLAVE);escribir(HECHA,'no');ir('adios');return}
-    err.textContent=r.red?'No hay conexión. Revisa tu internet y vuelve a intentar.':(r.msg||'No pudimos enviar tu respuesta. Intenta otra vez.');
-    acc.innerHTML='<button type="button" class="btn" data-reint>Intentar otra vez</button>';
+    err.textContent=r.red?tr('No hay conexión. Revisa tu internet y vuelve a intentar.'):(r.msg||tr('No pudimos enviar tu respuesta. Intenta otra vez.'));
+    acc.innerHTML='<button type="button" class="btn" data-reint>'+tr('Intentar otra vez')+'</button>';
     acc.querySelector('[data-reint]').onclick=function(){terminarNo(q)};
   });
 }
 function pantallaFinal(){
-  montar(atras()+'<h1>Listo. ¡Chin a chin, todos llegan!</h1>'+
-  '<label class="lbl" for="nota">¿Algo que te gustaría que MiSan hiciera? <span class="opc">Opcional</span></label>'+
+  montar(atras()+'<h1>'+tr('Listo. ¡Chin a chin, todos llegan!')+'</h1>'+
+  '<label class="lbl" for="nota">'+tr('¿Algo que te gustaría que MiSan hiciera?')+' <span class="opc">'+tr('Opcional')+'</span></label>'+
   '<textarea class="campo" id="nota" maxlength="500" rows="3"></textarea><span class="cont" id="cont" aria-hidden="true">0/500</span>'+
-  '<div class="tarjeta"><span class="pill">Un regalo por tu tiempo</span><h2 style="margin-top:10px">70 % de descuento en MiSan Plus</h2><p>Con Plus, MiSan manda los recordatorios por WhatsApp y lleva las cuentas por ti. Cuando salga, tus tres primeros meses pagas menos de la tercera parte. Deja tu correo: el descuento queda guardado en tu cuenta.</p>'+
-  '<label class="sr" for="correo">Tu correo</label>'+
-  '<input class="campo" id="correo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="tucorreo@ejemplo.com">'+
+  '<div class="tarjeta"><span class="pill">'+tr('Un regalo por tu tiempo')+'</span><h2 style="margin-top:10px">'+tr('70 % de descuento en MiSan Plus')+'</h2><p>'+tr('Con Plus, MiSan manda los recordatorios por WhatsApp y lleva las cuentas por ti. Cuando salga, tus tres primeros meses pagas menos de la tercera parte. Deja tu correo: el descuento queda guardado en tu cuenta.')+'</p>'+
+  '<label class="sr" for="correo">'+tr('Tu correo')+'</label>'+
+  '<input class="campo" id="correo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="'+tr('tucorreo@ejemplo.com')+'">'+
   '<p class="sug" id="sug" hidden></p>'+
-  '<label class="chk"><input type="checkbox" id="permiso"><span class="cj" aria-hidden="true"></span><span>Quiero que MiSan me escriba a este correo.</span></label></div>'+
+  '<label class="chk"><input type="checkbox" id="permiso"><span class="cj" aria-hidden="true"></span><span>'+tr('Quiero que MiSan me escriba a este correo.')+'</span></label></div>'+
   '<p class="err" role="alert" id="err"></p>'+
-  '<div class="acc fijo"><button type="button" class="btn" id="enviar">Enviar</button><button type="button" class="sec" id="sincorreo">Enviar sin correo</button></div>'+pieFinal());
+  '<div class="acc fijo"><button type="button" class="btn" id="enviar">'+tr('Enviar')+'</button><button type="button" class="sec" id="sincorreo">'+tr('Enviar sin correo')+'</button></div>'+pieFinal());
   var nota=document.getElementById('nota'),cont=document.getElementById('cont'),err=document.getElementById('err'),
       correo=document.getElementById('correo'),permiso=document.getElementById('permiso');
   nota.value=S.nota;correo.value=extra.correo;permiso.checked=extra.permiso;
@@ -471,15 +516,15 @@ function pantallaFinal(){
   function verSugerido(){
     var s=sugerido(correo.value.trim());sug.textContent='';
     if(!s){sug.hidden=true;return}
-    var b=document.createElement('button');b.type='button';b.className='enl';b.textContent='¿Quisiste decir '+s+'?';
+    var b=document.createElement('button');b.type='button';b.className='enl';b.textContent=tr('¿Quisiste decir {c}?',{c:s});
     b.onclick=function(){correo.value=s;verSugerido();correo.focus()};sug.appendChild(b);sug.hidden=false}
   correo.oninput=verSugerido;verSugerido();
   function terminar(conCorreo){
     if(ocupado)return;
     var mail=correo.value.trim();
     if(conCorreo){
-      if(!mail){err.textContent='Escribe tu correo, o toca «Enviar sin correo».';correo.focus();return}
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)){err.textContent='Ese correo no parece completo. Revisa que tenga el @ y el punto.';correo.focus();return}
+      if(!mail){err.textContent=tr('Escribe tu correo, o toca «Enviar sin correo».');correo.focus();return}
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)){err.textContent=tr('Ese correo no parece completo. Revisa que tenga el @ y el punto.');correo.focus();return}
     }
     ocupado=true;err.textContent='';
     var b1=document.getElementById('enviar'),b2=document.getElementById('sincorreo');b1.disabled=b2.disabled=true;
@@ -487,15 +532,15 @@ function pantallaFinal(){
     sync(true).then(function(r){
       if(!r.ok){
         ocupado=false;b1.disabled=b2.disabled=false;
-        err.textContent=r.red?'No hay conexión. Revisa tu internet y vuelve a tocar «Enviar»; tus respuestas siguen aquí.':(r.msg||'No pudimos enviar tus respuestas. Intenta otra vez.');
+        err.textContent=r.red?tr('No hay conexión. Revisa tu internet y vuelve a tocar «Enviar»; tus respuestas siguen aquí.'):(r.msg||tr('No pudimos enviar tus respuestas. Intenta otra vez.'));
         return;
       }
       if(!conCorreo){borrar(CLAVE);escribir(HECHA,'1');extra.correo='';ir('gracias');return}
       extra.correo=mail;extra.permiso=permiso.checked;
-      post(URL_OTP,{email:mail,create_user:true}).then(function(o){
+      post(URL_OTP,{email:mail,create_user:true,data:{idioma:IDIOMA}}).then(function(o){
         ocupado=false;b1.disabled=b2.disabled=false;
-        if(o.red){err.textContent='No hay conexión para mandar el código. Revisa tu internet y vuelve a intentar.';return}
-        if(!o.ok){err.textContent='No pudimos mandar el código a ese correo. Revisa que esté bien escrito o intenta en un momento.';return}
+        if(o.red){err.textContent=tr('No hay conexión para mandar el código. Revisa tu internet y vuelve a intentar.');return}
+        if(!o.ok){err.textContent=tr('No pudimos mandar el código a ese correo. Revisa que esté bien escrito o intenta en un momento.');return}
         pantallaCodigo(true);
       });
     });
@@ -506,13 +551,13 @@ function pantallaFinal(){
 var espera=null;
 function pantallaCodigo(){
   cabecera('final');
-  var cajas='';for(var i=1;i<=6;i++)cajas+='<input class="cd" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="Cifra '+i+' de 6">';
-  montar(atras()+'<h1>Escribe el código de 6 cifras</h1>'+
+  var cajas='';for(var i=1;i<=6;i++)cajas+='<input class="cd" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="'+tr('Cifra {n} de 6',{n:i})+'">';
+  montar(atras()+'<h1>'+tr('Escribe el código de 6 cifras')+'</h1>'+
   '<p class="ayuda" id="aviso"></p>'+
-  '<div class="cods" role="group" aria-label="Código de 6 cifras">'+cajas+'</div>'+
+  '<div class="cods" role="group" aria-label="'+tr('Código de 6 cifras')+'">'+cajas+'</div>'+
   '<p class="err" role="alert" id="err"></p>'+
-  '<div class="acc fijo"><button type="button" class="btn" id="confirmar" disabled>Confirmar</button><button type="button" class="sec" id="otro">Mandar otro código</button></div>');
-  document.getElementById('aviso').innerHTML='Te mandamos un código a <b id="ce" style="font-weight:600;color:var(--tinta);overflow-wrap:anywhere"></b>. Vence en una hora.';
+  '<div class="acc fijo"><button type="button" class="btn" id="confirmar" disabled>'+tr('Confirmar')+'</button><button type="button" class="sec" id="otro">'+tr('Mandar otro código')+'</button></div>');
+  document.getElementById('aviso').innerHTML=tr('Te mandamos un código a {c}. Vence en una hora.',{c:'<b id="ce" style="font-weight:600;color:var(--tinta);overflow-wrap:anywhere"></b>'});
   document.getElementById('ce').textContent=extra.correo;
   var inp=[].slice.call($app.querySelectorAll('.cd')),err=document.getElementById('err'),conf=document.getElementById('confirmar'),otro=document.getElementById('otro');
   var ocupado=false;
@@ -550,11 +595,11 @@ function pantallaCodigo(){
     if(ocupado)return;var v=valor();if(v.length!==6)return;
     ocupado=true;conf.disabled=true;err.textContent='';
     post(URL_VERIFY,{type:'email',email:extra.correo,token:v}).then(function(r){
-      if(r.red){ocupado=false;conf.disabled=false;err.textContent='No hay conexión. Revisa tu internet y vuelve a tocar «Confirmar».';return}
+      if(r.red){ocupado=false;conf.disabled=false;err.textContent=tr('No hay conexión. Revisa tu internet y vuelve a tocar «Confirmar».');return}
       var tk=r.ok&&r.json&&r.json.access_token;
       if(!tk){
         ocupado=false;
-        err.textContent='Ese código no es. Revisa el último correo que te llegó.';
+        err.textContent=tr('Ese código no es. Revisa el último correo que te llegó.');
         inp.forEach(function(x){x.value=''});conf.disabled=true;inp[0].focus();return;
       }
       guardarCorreo(tk);
@@ -563,8 +608,8 @@ function pantallaCodigo(){
   function guardarCorreo(tk){
     post(URL_CORREO,{p_id:S.id,p_permiso:!!extra.permiso},{Authorization:'Bearer '+tk}).then(function(r){
       ocupado=false;
-      if(r.red){conf.disabled=false;conf.onclick=function(){ocupado=true;conf.disabled=true;err.textContent='';guardarCorreo(tk)};err.textContent='Tu código está bien, pero se cortó la conexión. Toca «Confirmar» para terminar.';return}
-      if(!r.ok){conf.disabled=false;conf.onclick=function(){ocupado=true;conf.disabled=true;err.textContent='';guardarCorreo(tk)};err.textContent=msgServidor(r)||'Tu código está bien, pero no pudimos guardar tu correo. Toca «Confirmar» para intentar otra vez.';return}
+      if(r.red){conf.disabled=false;conf.onclick=function(){ocupado=true;conf.disabled=true;err.textContent='';guardarCorreo(tk)};err.textContent=tr('Tu código está bien, pero se cortó la conexión. Toca «Confirmar» para terminar.');return}
+      if(!r.ok){conf.disabled=false;conf.onclick=function(){ocupado=true;conf.disabled=true;err.textContent='';guardarCorreo(tk)};err.textContent=msgServidor(r)||tr('Tu código está bien, pero no pudimos guardar tu correo. Toca «Confirmar» para intentar otra vez.');return}
       borrar(CLAVE);escribir(HECHA,'1');
       extra.token=null;
       clearInterval(espera);
@@ -575,20 +620,20 @@ function pantallaCodigo(){
   $app.querySelector('[data-atras]').onclick=function(){if(bloqueo)return;clearInterval(espera);ir('final')};
   var seg=0;
   function cuentaAtras(){
-    seg=60;otro.disabled=true;otro.textContent='Mandar otro código en '+seg+' s';
+    seg=60;otro.disabled=true;otro.textContent=tr('Mandar otro código en {n} s',{n:seg});
     clearInterval(espera);
     espera=setInterval(function(){
       seg--;
-      if(seg<=0){clearInterval(espera);otro.disabled=false;otro.textContent='Mandar otro código'}
-      else otro.textContent='Mandar otro código en '+seg+' s';
+      if(seg<=0){clearInterval(espera);otro.disabled=false;otro.textContent=tr('Mandar otro código')}
+      else otro.textContent=tr('Mandar otro código en {n} s',{n:seg});
     },1000);
   }
   otro.onclick=function(){
     if(otro.disabled)return;
     err.textContent='';otro.disabled=true;
-    post(URL_OTP,{email:extra.correo,create_user:true}).then(function(o){
-      if(o.red){otro.disabled=false;err.textContent='No hay conexión. Revisa tu internet y vuelve a intentar.';return}
-      if(!o.ok){otro.disabled=false;err.textContent='No pudimos mandar otro código. Espera un momento e intenta de nuevo.';return}
+    post(URL_OTP,{email:extra.correo,create_user:true,data:{idioma:IDIOMA}}).then(function(o){
+      if(o.red){otro.disabled=false;err.textContent=tr('No hay conexión. Revisa tu internet y vuelve a intentar.');return}
+      if(!o.ok){otro.disabled=false;err.textContent=tr('No pudimos mandar otro código. Espera un momento e intenta de nuevo.');return}
       err.textContent='';cuentaAtras();
     });
   };
@@ -596,14 +641,14 @@ function pantallaCodigo(){
   inp[0].focus();
 }
 function compartir(btn,msg){
-  var datos={title:'¿Cómo es tu san? Encuesta de MiSan',text:'Cuéntanos cómo es tu san: 12 preguntas de tocar, menos de 2 minutos.',url:URL_ENC};
+  var datos={title:tr('¿Cómo es tu san? Encuesta de MiSan'),text:tr('Cuéntanos cómo es tu san: 12 preguntas de tocar, menos de 2 minutos.'),url:URL_ENC};
   if(navigator.share){navigator.share(datos).catch(function(){});return}
-  var listo=function(){msg.textContent='Enlace copiado. Pégalo donde quieras compartirlo.'};
-  var plan=function(){msg.innerHTML='Copia este enlace: <b style="font-weight:600;overflow-wrap:anywhere"></b>';msg.querySelector('b').textContent=URL_ENC};
+  var listo=function(){msg.textContent=tr('Enlace copiado. Pégalo donde quieras compartirlo.')};
+  var plan=function(){msg.innerHTML=tr('Copia este enlace: {e}',{e:'<b style="font-weight:600;overflow-wrap:anywhere"></b>'});msg.querySelector('b').textContent=URL_ENC};
   try{navigator.clipboard.writeText(URL_ENC).then(listo,plan)}catch(e){plan()}
 }
 function botonesFinales(){
-  return'<div class="acc fijo"><a class="btn" href="'+URL_MISAN+'">Conocer MiSan</a><button type="button" class="btn claro" id="comp" style="margin-top:10px">Compartir la encuesta</button>'+(PRUEBA?'<button type="button" class="sec" id="otravez">Probar otra vez</button>':'')+'<p class="err" role="status" id="msg" style="color:var(--suave);text-align:center"></p></div>';
+  return'<div class="acc fijo"><a class="btn" href="'+URL_MISAN+'">'+tr('Conocer MiSan')+'</a><button type="button" class="btn claro" id="comp" style="margin-top:10px">'+tr('Compartir la encuesta')+'</button>'+(PRUEBA?'<button type="button" class="sec" id="otravez">'+tr('Probar otra vez')+'</button>':'')+'<p class="err" role="status" id="msg" style="color:var(--suave);text-align:center"></p></div>';
 }
 function enlazarCompartir(){
   document.getElementById('comp').onclick=function(){compartir(this,document.getElementById('msg'))};
@@ -618,17 +663,18 @@ function reiniciar(){ // solo modo prueba: borra todo y empieza con un id nuevo
 function pantallaGracias(){
   var ok=leer(HECHA)==='no';if(ok)return pantallaAdios();
   var aviso=extra.correo?'<p class="lead" id="aviso2"></p>':'';
-  montar('<h1 class="grande">Gracias por tu tiempo.</h1>'+
-   '<p class="lead">Tus respuestas ya llegaron. Con ellas vamos a hacer que MiSan le sirva mejor a quienes hacen sanes.</p>'+aviso+botonesFinales());
-  if(aviso)document.getElementById('aviso2').textContent='Tu descuento quedó guardado con '+extra.correo+'. Entra a MiSan con ese mismo correo.'+(extra.permiso?' Te escribiremos cuando salga MiSan Plus.':'');
+  montar('<h1 class="grande">'+tr('Gracias por tu tiempo.')+'</h1>'+
+   '<p class="lead">'+tr('Tus respuestas ya llegaron. Con ellas vamos a hacer que MiSan le sirva mejor a quienes hacen sanes.')+'</p>'+aviso+botonesFinales());
+  if(aviso)document.getElementById('aviso2').textContent=tr('Tu descuento quedó guardado con {c}. Entra a MiSan con ese mismo correo.',{c:extra.correo})+(extra.permiso?' '+tr('Te escribiremos cuando salga MiSan Plus.'):'');
   enlazarCompartir();
 }
 function pantallaAdios(){
-  montar('<h1 class="grande">Gracias por tu tiempo.</h1>'+
-   '<p class="lead">Con eso nos basta. Si algún día te animas a hacer un san, MiSan te lleva las cuentas.</p>'+botonesFinales());
+  montar('<h1 class="grande">'+tr('Gracias por tu tiempo.')+'</h1>'+
+   '<p class="lead">'+tr('Con eso nos basta. Si algún día te animas a hacer un san, MiSan te lleva las cuentas.')+'</p>'+botonesFinales());
   enlazarCompartir();
 }
 /* ---------- arranque ---------- */
+[].forEach.call(document.querySelectorAll('.idi a'),function(a){a.setAttribute('href',a.getAttribute('href')+location.search)}); // ?o=… sigue al cambiar de idioma
 PRUEBA=origen()==='prueba';
 if(PRUEBA)document.getElementById('cinta').hidden=false;
 cargar();
