@@ -95,7 +95,7 @@ update public.errores_app set ultima = now() + interval '1 minute' where mensaje
 select pg_temp.como(pg_temp.p(1));
 select is(pg_temp.llaves(public.admin_errores_app()), 'filas,total', 'Forma: filas y total');
 select is(pg_temp.llaves(public.admin_errores_app() -> 'filas' -> 0),
-  'mensaje,personas,pila,plataforma,primera,ruta,ultima,version,veces', 'Forma de cada fila, sin decir quiénes');
+  'mensaje,personas,pila,plataforma,primera,ruta,ultima,veces,version', 'Forma de cada fila, sin decir quiénes');
 select is(public.admin_errores_app() -> 'filas' -> 0 ->> 'mensaje', 'Fallo inventado', 'El más reciente primero');
 select is(array[public.admin_errores_app() -> 'filas' -> 0 ->> 'veces', public.admin_errores_app() -> 'filas' -> 0 ->> 'personas'],
   array['7', '2'], 'Suma veces de dos días y cuenta cuentas distintas');
