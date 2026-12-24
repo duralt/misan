@@ -2,7 +2,7 @@
 -- Todo inventado. Personas del seed: 1 (dueña, se le da el acceso aquí) · 2 · 6 (cuenta normal).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(46);
 
 create function pg_temp.como(p uuid, aal text default 'aal2') returns void language plpgsql as $f$
 begin
