@@ -1681,6 +1681,12 @@ def r16():
         pl.wait_for_timeout(2500)
         _, por, b = estado_miembros(sid)
         print("DIAG R16 A base tras «No voy»: " + b, flush=True)
+        _m = (g.sdb(f"miembros?id=eq.{luis['id']}&select=persona_id,estado,sin_app") or [{}])[0]
+        _ahora = codigos_de(sid)
+        _pe = (g.sdb(f"personas?id=eq.{_m.get('persona_id')}&select=creado") or [{}])[0] if _m.get("persona_id") else {}
+        print(f"DIAG R16 X persona puesta={bool(_m.get('persona_id'))} es la de Luis={_m.get('persona_id') == Lu.id} creada={_pe.get('creado')} sin_app={_m.get('sin_app')} estado={_m.get('estado')} mismo código={_ahora.get(luis['id']) == cods[luis['id']]} largo={len(cods[luis['id']])}", flush=True)
+        _st, _r = Lu.rpc("rechazar_invitacion", p_codigo=cods[luis["id"]])
+        print(f"DIAG R16 X rpc directa: HTTP {_st} {str(_r)[:200]}", flush=True)
         av = [a for a in mis_avisos(R) if "rechaz" in str(a).lower()]
         print("DIAG R16 A aviso (servidor): " + (str(av[0])[:240] if av else "(ninguno)"), flush=True)
         ph = g.abrir(R)
