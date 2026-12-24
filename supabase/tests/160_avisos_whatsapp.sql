@@ -74,7 +74,7 @@ select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c
   'avisos_worker no tiene permisos sobre ninguna tabla ni secuencia');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('avisos_worker', p.oid, 'execute')
               and p.proname not in ('wa_recibir', 'wa_tomar', 'wa_resultado', 'wa_entrega', 'wa_plantilla', 'wa_usuario_cambio',
-                                 'wa_numero_compartido', 'wa_consumo_guardar')), 0,
+                                 'wa_numero_compartido', 'wa_consumo_guardar', 'wa_tomar_idioma', 'wa_plantilla_idioma')), 0,
   'avisos_worker no ejecuta ninguna función de public fuera de las wa_ del servicio');
 select is((select count(*)::int from unnest(array['public.wa_recibir(text,text,text,text)', 'public.wa_tomar(integer)', 'public.wa_resultado(bigint,boolean,text,text)',
     'public.wa_entrega(text,text,text)', 'public.wa_plantilla(text,text)']) f
