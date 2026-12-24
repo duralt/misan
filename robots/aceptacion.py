@@ -1026,10 +1026,21 @@ def exige_enlace_por_persona(p, etq):
         raise Falla(f"{etq}: antes de «Seguir», «Cada quien con su enlace» debe quedar marcada en «¿Cómo van a entrar?»", leido(p), "el san se crearía sin enlaces")
 
 
+def soltar_celulares_de_la_lista():
+    """Si una cuenta de robot de otra corrida quedó con un celular validado de la lista de Excel (809-555-01xx), la invitación
+    se ligaría a ella y nadie más podría responderla: se le quita la validación. Solo cuentas inventadas (@misan.test)."""
+    for f in g.sdb("personas_privado?telefono=like.%2B180955501*&telefono_validado_en=not.is.null&select=persona_id") or []:
+        st, us = u.http("GET", f"/auth/v1/admin/users/{f['persona_id']}", llave=u.SERVICIO)
+        if st < 300 and str((us or {}).get("email") or "").endswith("misan.test"):
+            st, _ = u.http("PATCH", f"/rest/v1/personas_privado?persona_id=eq.{f['persona_id']}", {"telefono_validado_en": None}, llave=u.SERVICIO)
+            print(f"DIAG celular de la lista suelto de un resto de otra corrida: HTTP {st}", flush=True)
+
+
 def flujo_excel(R, ganchos=None):
     """Nuevo san → Traerlo de Excel (lista_estructura_real, «Sí, soy esta fila») → … → «Invitaciones». Devuelve la página."""
     # Fechas VIVAS: la plantilla trae fechas fijas y la app propone las fechas desde «hoy»; se genera la lista de esta corrida.
     ruta = u.excel_estructura_real(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lista_estructura_real.xlsx"))
+    soltar_celulares_de_la_lista()
     p = g.abrir(R)
     toco_nuevo_san(p)
     toco(p, r"Traerlo de Excel", "Traerlo de Excel", espera=12)
