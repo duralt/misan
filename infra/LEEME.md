@@ -15,6 +15,7 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | `crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin] [--wa-stdin]` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. Con `--de-prueba` (solo al crear) pone la marca `ES_DE_PRUEBA`. Guarda `AGE_PUBLICA` e instala la copia diaria en el crontab. |
 | `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias (incluida la última subida fuera del servidor), y cuenta (sin datos personales) lo que respondió el servicio de entrada en 24 h (`lib/leer_entrada.py`; solo avisa, nunca falla). Sale con 1 si algo falla. |
 | `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone` (al subir bien deja `subida_fuera.txt`). |
+| `copias_fuera.sh poner\|probar\|estado\|quitar <entorno>` | Manda las copias a un bucket S3 (llaves por la entrada estándar). Ver «Copias fuera del servidor». |
 | `visitas.py <entorno> [--hoy] [--seco]` | Resume el registro de accesos (visitas sin cookies ni terceros) y lo manda a la base. Ver «Visitas». Prueba: `bash infra/pruebas/probar_visitas.sh`. |
 | `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
 | `llaves_para_ci.sh <entorno> [--app\|--base\|--pruebas]` | Imprime `CLAVE=valor`. `--app` (defecto): URL y anon. `--base`: solo la URL de Postgres (migraciones; vale en entorno real). `--pruebas`: las cuatro, **solo si existe la marca `ES_DE_PRUEBA`**. Único script que imprime secretos. |
@@ -117,7 +118,50 @@ Nombres finales: **real** (entorno piloto): app `app.misan.do`, API `api.misan.d
 
 ## Copias fuera del servidor
 
-Con destino (`/opt/misan/<entorno>/rclone_destino.txt`), `copia.sh` deja la fecha de la última subida buena en `subida_fuera.txt` y `salud.sh` dice `OK copias fuera del servidor: la última hace N h`; con más de 36 h, FALLA. Recién puesto el destino y sin ninguna subida, AVISO durante 36 h. Sin destino: `AVISO copias: solo en este servidor (falta el destino de fuera)`, no falla.
+Las copias (ya cifradas con `age`) se suben a un bucket S3 de AWS. Lo pone `copias_fuera.sh`, **en el servidor y como el usuario de las copias** (`misan`):
+
+| Orden | Qué hace |
+|---|---|
+| `copias_fuera.sh poner <entorno>` | Lee de la entrada estándar tres líneas (id de llave, llave secreta, `bucket región`), instala `rclone` con apt si falta, escribe el remoto `misan-s3` en `~/.config/rclone/rclone.conf` (600) y `<entorno>/rclone_destino.txt` (`misan-s3:<bucket>/copias`). Las llaves no van en argumentos ni se imprimen. |
+| `copias_fuera.sh probar <entorno>` | Sube la copia local más nueva (si no hay ninguna, hace una completa), lista el destino y compara nombres y tamaños. Sale con 1 si no quedó fuera. |
+| `copias_fuera.sh estado <entorno>` | Si hay destino, la última subida y cuántas copias hay fuera (sin llaves ni nombre del bucket). |
+| `copias_fuera.sh quitar <entorno>` | Quita el destino; si ningún otro entorno lo usa, borra también la llave de rclone. No borra nada del bucket. |
+
+Ejemplo, desde fuera y sin que las llaves pasen por argumentos (con los scripts ya instalados por «Servidor · instalar»):
+`printf '%s\n%s\n%s %s\n' "$ID" "$SECRETA" "$BUCKET" "$REGION" | ssh servidor 'bash /opt/misan/infra/copias_fuera.sh poner piloto'`
+
+- **Cada noche** `copia.sh` sube su copia con `rclone copy --checksum` (nunca borra) a `<bucket>/copias/<entorno>/<fecha>/`. `copia.sh <entorno> --solo-subir` sube la más nueva sin hacer otra. Al subir bien deja `subida_fuera.txt` y `salud.sh` dice `OK copias fuera del servidor: la última hace N h`; con más de 36 h, FALLA. Recién puesto el destino y sin ninguna subida, AVISO durante 36 h. Sin destino: AVISO, no falla. Si la subida falla, `copia.log` dice la causa en una línea `CAUSA:`.
+- **La llave es una por servidor** (remoto `misan-s3`): los entornos la comparten; el último `poner` manda.
+- **Llave de `age` de fuera (imprescindible).** Si el servidor se pierde, `age_servidor.key` se pierde con él: las copias de fuera solo se abren con la privada de `AGE_PUBLICA`, guardada fuera del servidor. `poner` y `probar` avisan si no la hay. Vale para las copias hechas **después** de añadirla.
+
+### El bucket y la llave de AWS
+
+El bucket se crea a mano (la llave no puede): «Block all public access» activado, ACL desactivadas (*Bucket owner enforced*, lo que trae por defecto), **versionado activado** (una llave que puede escribir puede sobrescribir; con versiones lo anterior se conserva) y una regla de ciclo de vida que caduque los objetos y las versiones anteriores a los días que se quieran guardar. Política del usuario IAM (sin borrar ni leer):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::<BUCKET>" },
+    { "Effect": "Allow", "Action": ["s3:PutObject", "s3:PutObjectAcl"], "Resource": "arn:aws:s3:::<BUCKET>/copias/*" }
+  ]
+}
+```
+
+`s3:PutObjectAcl` está porque el `rclone` de Ubuntu 24.04 (1.60) siempre manda una ACL al subir (`bucket-owner-full-control`, que no es pública). Para que la llave baste, el remoto lleva `no_check_bucket`, `no_head`, `no_head_object` y `upload_cutoff = 5Gi` (subida de una pieza: por partes, comparar lo ya subido pide leer). Un archivo de más de 5 GiB subiría por partes y volver a probar esa misma copia pediría `s3:GetObject`.
+
+### Traer una copia de fuera para restaurar
+
+**La llave del servidor NO puede leer objetos**, a propósito: quien entre al servidor no puede bajarse el historial de copias (que incluye datos ya borrados de la base). Para restaurar, el dueño de la cuenta usa **su propio acceso**:
+
+1. En la consola de S3, `copias/<entorno>/<fecha>/`: bajar los cuatro archivos (`base.dump.age`, `almacen.tar.zst.age`, `manifiesto.txt`, `SHA256SUMS`) a una carpeta con el nombre de la fecha. Con la CLI de AWS: `aws s3 cp --recursive s3://<BUCKET>/copias/<entorno>/<fecha>/ ./<fecha>/`.
+2. Llevar la carpeta al servidor (nuevo o el mismo): `scp -r <fecha> misan@<IP>:/tmp/`.
+3. Poner la privada de `age` de fuera en `/dev/shm/llave.txt` (600), correr `bash infra/restaurar.sh <entorno> /tmp/<fecha> --llave /dev/shm/llave.txt` y borrarla.
+
+Si se prefiere que el propio servidor las traiga, se añade `s3:GetObject` sobre `arn:aws:s3:::<BUCKET>/copias/*` (escribir + listar + leer, **sin borrar**), mejor solo mientras dura la restauración, y entonces:
+`rclone copy "$(cat /opt/misan/<entorno>/rclone_destino.txt)/<entorno>/<fecha>/" /tmp/<fecha>/`
+
+Pruebas con datos inventados (piden `rclone` y `age`): `bash infra/pruebas/probar_copias_fuera.sh` (remoto local y `pruebas/s3_de_mentira.py`, un S3 que solo deja escribir y listar); también corre en `ensayo.sh copia`.
 
 ## Visitas (sin cookies ni terceros)
 

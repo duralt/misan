@@ -50,6 +50,19 @@ poner_env_si_falta() {
   grep -q "^${clave}=" "$archivo" || poner_env "$archivo" "$clave" "$valor"
 }
 
+# Por qué falló rclone, en una frase FIJA: su texto no se repite (podría llevar el id de la llave o el bucket
+# y la salida de los flujos es pública).
+causa_rclone() { # <archivo con la salida de errores de rclone>
+  if grep -q 'InvalidAccessKeyId' "$1"; then echo "AWS no reconoce el id de la llave"
+  elif grep -q 'SignatureDoesNotMatch' "$1"; then echo "la llave secreta no corresponde a ese id"
+  elif grep -q 'NoSuchBucket' "$1"; then echo "ese bucket no existe"
+  elif grep -qE 'PermanentRedirect|AuthorizationHeaderMalformed|BucketRegionError' "$1"; then echo "la región no es la del bucket"
+  elif grep -q 'RequestTimeTooSkewed' "$1"; then echo "el reloj del servidor está desfasado"
+  elif grep -qE 'AccessDenied|Forbidden|status code: 403' "$1"; then echo "acceso denegado (revisa la política de la llave)"
+  elif grep -qE 'send request failed|no such host|connection refused|i/o timeout' "$1"; then echo "no se pudo conectar con el destino"
+  else echo "error de rclone no reconocido"; fi
+}
+
 # Carpeta del entorno y comprobaciones básicas.
 carpeta_entorno() {
   validar_entorno "$1"

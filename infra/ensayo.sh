@@ -871,6 +871,41 @@ fase_copia() {
   else mal "salud con subida vieja: salida $rc o sin la FALLA"; fi
   rm -rf "$falso" "$DIR/rclone_destino.txt" "$DIR/subida_fuera.txt"
 
+  # 2c) copias_fuera.sh sobre el stack de verdad (llaves inventadas; el remoto de S3 se cambia por una carpeta)
+  local cf; cf=$(mktemp -d)
+  sal=$(printf '%s\n%s\ncubo-inventado us-east-1\n' "AKIA""INVENTADA0000001" "Inventada/Secreta+DeMentira""0000000000000" \
+    | RCLONE_CONFIG="$cf/rclone.conf" bash "$AQUI/copias_fuera.sh" poner "$ENTORNO" 2>&1); rc=$?
+  if (( rc == 0 )) && command -v rclone >/dev/null; then bien "copias_fuera.sh poner (con rclone instalado por apt si faltaba)"
+  else mal "copias_fuera.sh poner: salida $rc: $(tail -n 3 <<< "$sal" | tr '\n' ' ')"; fi
+  printf '[misan-s3]\ntype = alias\nremote = %s\n' "$cf/fuera" > "$cf/rclone.conf"
+  # sin copias locales: «probar» hace una completa
+  sal=$(MISAN_COPIAS="$cf/copias" RCLONE_CONFIG="$cf/rclone.conf" bash "$AQUI/copias_fuera.sh" probar "$ENTORNO" 2>&1); rc=$?
+  if (( rc == 0 )) && [[ "$sal" == *"se hace una completa"* && "$sal" == *"COPIA FUERA comprobada"* ]]; then bien "copias_fuera.sh probar sin copia local: hace una completa y la comprueba fuera"
+  else mal "copias_fuera.sh probar: salida $rc: $(tail -n 4 <<< "$sal" | tapar | tr '\n' ' ')"; fi
+  salud_copias
+  if grep -q '^OK     copias fuera del servidor: la última hace 0 h$' <<< "$sal"; then bien "salud: tras copias_fuera.sh probar, OK copias fuera del servidor"
+  else mal "salud tras probar: $(grep -E 'copias' <<< "$sal" | tr '\n' ' ')"; fi
+  sal=$(RCLONE_CONFIG="$cf/rclone.conf" bash "$AQUI/copias_fuera.sh" estado "$ENTORNO" 2>&1)
+  if grep -qx 'copias fuera: 1' <<< "$sal"; then bien "copias_fuera.sh estado cuenta la copia de fuera"
+  else mal "copias_fuera.sh estado: $(tr '\n' ' ' <<< "$sal")"; fi
+  RCLONE_CONFIG="$cf/rclone.conf" bash "$AQUI/copias_fuera.sh" quitar "$ENTORNO" >/dev/null 2>&1
+  if [[ ! -e "$DIR/rclone_destino.txt" ]] && ! grep -q misan-s3 "$cf/rclone.conf"; then bien "copias_fuera.sh quitar deja el entorno sin destino"
+  else mal "copias_fuera.sh quitar dejó restos"; fi
+  rm -rf "$cf"
+
+  # 2d) La prueba completa con datos inventados (remoto local y S3 de mentira); cada línea cuenta
+  local linea
+  sal=$(bash "$AQUI/pruebas/probar_copias_fuera.sh" 2>&1); rc=$?
+  while IFS= read -r linea; do
+    case "$linea" in
+      "PRUEBA bien: "*) bien "copias fuera: ${linea#PRUEBA bien: }" ;;
+      "PRUEBA MAL: "*) mal "copias fuera: ${linea#PRUEBA MAL: }" ;;
+    esac
+  done <<< "$sal"
+  if (( rc != 0 )) || ! grep -q '^RESULTADO copias fuera: todo bien$' <<< "$sal"; then
+    mal "probar_copias_fuera.sh salió con $rc"; tail -n 8 <<< "$sal" | sed 's/^/  | /'
+  fi
+
   # 3) La prueba completa de restauración
   sal=$(bash "$AQUI/probar_restauracion.sh" "$ENTORNO" 2>&1); rc=$?
   printf '%s\n' "$sal" | tapar | sed 's/^/  prueba: /'
