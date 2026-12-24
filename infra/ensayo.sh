@@ -841,7 +841,7 @@ fase_copia() {
   salud_copias() { sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$ENTORNO" 2>&1); rc=$?; }
   salud_copias
   if (( rc == 0 )) && grep -q '^AVISO  copias: solo en este servidor (falta el destino de fuera)$' <<< "$sal"; then bien "salud: sin destino de fuera avisa y no falla"
-  else mal "salud sin destino de fuera: salida $rc o sin el AVISO"; fi
+  else mal "salud sin destino de fuera: salida $rc; $(grep -E '^FALLA|copias' <<< "$sal" | head -n 5 | tr '\n' ' ')"; fi
   local falso; falso=$(mktemp -d)
   printf '#!/bin/sh\nexit 1\n' > "$falso/rclone"; chmod +x "$falso/rclone"
   sleep 1
