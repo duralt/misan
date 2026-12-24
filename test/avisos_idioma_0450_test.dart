@@ -114,7 +114,8 @@ void main() {
 
   test('cada trozo de dentro de un aviso: español idéntico, inglés y francés traducidos', () {
     for (final (String es, _, _) in trozos) {
-      expect(trServidor(es), es);
+      // 0.45.1: el código `a_medida` de los avisos viejos se lee con su nombre.
+      expect(trServidor(es), es.replaceFirst('a_medida', 'en fechas a la medida'));
     }
     _poner(Idioma.en);
     for (final (String es, String en, _) in trozos) {
@@ -170,7 +171,8 @@ void main() {
 
   testWidgets('las novedades de la tarjeta de la APK salen traducidas', (WidgetTester tester) async {
     _poner(Idioma.en);
-    const String linea = 'MiSan ahora habla español, inglés y francés.';
+    // Una línea de las novedades de la versión en curso: las de versiones pasadas salen de los catálogos.
+    const String linea = 'Las páginas de MiSan en misan.do ahora también están en inglés y francés.';
     final AvisoApk a = AvisoApk()
       ..usarParaPruebas(
         direccion: 'https://ejemplo.test/android/ultima.json',

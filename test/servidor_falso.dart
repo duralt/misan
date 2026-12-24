@@ -14,6 +14,9 @@ class ServidorFalso implements Servidor {
   /// Cada llamada queda aquí, por ejemplo «pedirCodigo:ana@ejemplo.com».
   final List<String> llamadas = <String>[];
 
+  /// El idioma con que se pidió cada código, en orden.
+  final List<String?> idiomasDeCodigo = <String?>[];
+
   /// Filas por tabla (personas, sanes...). Las pruebas las llenan a mano.
   final Map<String, List<Map<String, Object?>>> tablas = <String, List<Map<String, Object?>>>{
     'personas': <Map<String, Object?>>[],
@@ -198,8 +201,9 @@ class ServidorFalso implements Servidor {
   Stream<SesionReal?> get cambiosDeSesion => _cambios.stream;
 
   @override
-  Future<void> pedirCodigo(String correo) async {
+  Future<void> pedirCodigo(String correo, {String? idioma}) async {
     llamadas.add('pedirCodigo:$correo');
+    idiomasDeCodigo.add(idioma);
     await _esperar();
     _revisar();
   }

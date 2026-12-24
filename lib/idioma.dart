@@ -161,7 +161,9 @@ String? _armar(_Plantilla p, Map<String, String> valores) =>
 /// Traduce un mensaje que llega del servidor ya armado en español: por texto exacto o por plantilla
 /// (`Solo quedan {0} números`). Las fechas y las frases que la base mete dentro también salen en el idioma en uso.
 /// Si no se reconoce, o en español, sale tal cual.
-String trServidor(String mensaje) {
+String trServidor(String crudo) {
+  // 0.45.1: los avisos viejos guardados traen el código `a_medida`; se lee con su nombre, también en español.
+  final String mensaje = crudo.replaceFirst('ahora se paga a_medida', 'ahora se paga en fechas a la medida'); // idiomas: no
   if (_enUso.value == Idioma.es) return mensaje;
   final String? exacto = _traducido(mensaje);
   if (exacto != null) return exacto;
@@ -240,10 +242,8 @@ String? _conFechaDentro(String parte) {
   return null;
 }
 
-/// Un dato dentro de una de esas frases. La frecuencia a medida llega con el código que guarda la base.
-String _datoDeFrase(String v) => v == 'a_medida' // idiomas: no
-    ? tr('en fechas a la medida')
-    : _traducido(v) ?? _fechaDeServidor(v) ?? v;
+/// Un dato dentro de una de esas frases.
+String _datoDeFrase(String v) => _traducido(v) ?? _fechaDeServidor(v) ?? v;
 
 String _parteDeServidor(String parte) {
   final String? directa =

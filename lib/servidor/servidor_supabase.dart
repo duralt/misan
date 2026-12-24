@@ -48,8 +48,13 @@ class ServidorSupabase implements Servidor {
       _cliente.auth.onAuthStateChange.map((AuthState e) => _aSesion(e.session));
 
   @override
-  Future<void> pedirCodigo(String correo) => _proteger<void>(() async {
-        await _cliente.auth.signInWithOtp(email: correo, shouldCreateUser: true);
+  Future<void> pedirCodigo(String correo, {String? idioma}) => _proteger<void>(() async {
+        // 0.45.1: una cuenta nueva recibe ya su primer código en su idioma; con una que existe, `data` se ignora.
+        await _cliente.auth.signInWithOtp(
+          email: correo,
+          shouldCreateUser: true,
+          data: <String, Object>{'idioma': idioma ?? idiomaEnUso.value.codigo},
+        );
       });
 
   @override
