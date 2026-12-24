@@ -66,6 +66,21 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
 - La versión pública no promete lo que aún no existe: sin testimonios, cápsulas, contacto ni «quién está detrás»
   (pendiente de Alexis), ni cifras del piloto. La palabra es «comisión»; «cobrar» es solo recibir el turno.
 
+## Buscadores, íconos y accesibilidad
+
+- `sitemap.xml` lo escribe `traducir.py` (12 páginas con sus alternates); `robots.txt`, `site.webmanifest` y `404.html` se editan a mano.
+  `comprobar.py` falla si el sitemap no coincide con las páginas que existen.
+- **`404.html`**: una sola página en los tres idiomas, `noindex`, todo con rutas absolutas. El servidor debe darla con estado 404.
+- **JSON-LD** (solo en la portada de cada idioma): lo arma `traducir.py` (`datos_estructurados`). Las preguntas salen del arreglo `GRUPOS`
+  de la página: no se escriben aparte. Solo se dice lo que la página ya dice.
+- **Íconos** (`favicon.ico`, `icono-192.png`, `icono-512.png`, `apple-touch-icon.png`): `python3 portada/generar_encuesta_imagen.py --iconos` los
+  dibuja desde el SVG en línea de `index.html`, que sigue siendo la primera opción. Los enlaces van en `ICONOS` (`traducir.py`) y en `404.html`.
+- **Letra en `rem`** (px ÷ 16), menos la película, que es un dibujo. Con la letra del navegador agrandada en un celular se aplica
+  `@media (max-width:19.9em)`: con la letra normal, a 320 px o más, nunca entra.
+- **Zonas táctiles de 44 px** a menos de 1024 px: relleno en los enlaces dentro de un texto, `::before` en el pie y el selector de idioma.
+- Los puestos de la ronda no llevan `aria-label`: su nombre es su contenido («Turno 07 Tú, 15 abr»), con «Turno» y el nombre en `.oculto`.
+- **Subtítulos:** los vídeos no tienen pistas WebVTT porque su guion no está en el repositorio.
+
 ## Encuesta pública (`portada/encuesta/`, se sirve en `https://misan.do/encuesta/`)
 
 - `encuesta/index.html`: un solo archivo (CSS y JS en línea, sin frameworks, sin nada externo; fuentes de `../fuentes/`).
@@ -100,10 +115,11 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
 - **Bloques `<!--idiomas:cabeza|arriba|pie|aviso-->…<!--/idiomas-->`** (canonical, hreflang, selector ES · EN · FR y el aviso «Read this
   page in English»): los escribe `traducir.py` también en las páginas en español. El aviso sale solo en español (portada y encuesta),
   si el navegador prefiere inglés o francés; no redirige, no usa cookies y recuerda si se cerró (`misan_idioma_cerrado`).
-- **Legales:** el español sale de `tools/generar_legales.py`; después hay que correr `traducir.py`, que le suma los bloques de idioma
-  (por eso `generar_legales.py --comprobar` suelto las da por desincronizadas: la comprobación buena es `portada/comprobar.py`).
-  En en/fr llevan arriba que la versión en español es la que vale, y usan las fuentes propias.
+- **Legales:** el español sale de `tools/generar_legales.py`; **después** se corre `traducir.py`, que llena los bloques de
+  idioma y genera en/fr. `generar_legales.py --comprobar` no mira esos bloques, así que los dos quedan en verde; `comprobar.py` corre ambos.
+  En en/fr llevan arriba que la versión en español es la que vale.
 - Los vídeos y las imágenes para compartir siguen en español. Enlaces a Android: `/android/en/` y `/android/fr/`.
 - **Encuesta:** guarda los mismos códigos en los tres idiomas y pide el código de correo con `data: {idioma}`.
-- **Pruebas:** `python3 portada/probar_idiomas.py [--capturas CARPETA]` (12 páginas a 320, 390 y 1280 px, `#app` = `#tpl`, calculadora, aviso).
+- **Pruebas:** `python3 portada/probar_idiomas.py [--capturas CARPETA]` (12 páginas a 320, 390 y 1280 px, `#app` = `#tpl`, calculadora,
+  aviso, axe, zonas táctiles, letra al 150 %, `404.html`, JSON-LD e íconos). Necesita `axe_playwright_python`.
 - **No se publican:** `traducir.py`, `idiomas/` y `probar_idiomas.py` (además de los de arriba).

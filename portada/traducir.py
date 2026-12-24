@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Páginas de misan.do en inglés y francés, a partir del HTML en español. Solo biblioteca estándar.
 
-  python3 -I portada/traducir.py              pone al día los bloques de idioma de las páginas en español y genera portada/en y portada/fr
+  python3 -I portada/traducir.py              pone al día los bloques de idioma de las páginas en español y genera portada/en, portada/fr y sitemap.xml
+                                              (si cambiaron los textos legales, antes: python3 -I tools/generar_legales.py)
   python3 -I portada/traducir.py --comprobar  sale con 1 si algo está viejo, falta, sobra o quedó en español
   python3 -I portada/traducir.py --faltan en  imprime en JSON las claves que le faltan a ese idioma
 
@@ -33,7 +34,7 @@ IGUALES = {
 # No se traduce y no hace falta ponerlo en los catálogos.
 NOMBRES = ("Elena M.|Ramón T.|Yudelka P.|Carlos D.|Marisol R.|Luis F.|Ana G.|Pedro S.|Rosa V.|Miguel A.|Carmen L.|José B.|Patricia N.|"
            "Rafael C.|Juana E.|Manuel H.|Altagracia K.|Francisco O.|Daniela J.|Wilson Q.").split("|")
-FIJOS = set(NOMBRES) | {"MiSan", LEMA, "¡Chin", "a", "chin,", "todos", "llegan!", "9+"}
+FIJOS = set(NOMBRES) | {"MiSan", LEMA, "¡Chin", "a", "chin,", "todos", "llegan!", "9+", "© 2026 MiSan"}
 # Literales del JS que no son texto para la persona.
 JS_FIJOS = {"use strict", "Content-Type", "IntersectionObserver", "AbortError", "Backspace", "ArrowLeft", "ArrowRight", "INPUT", "Change", "Click",
             "Bearer ", "ENCUESTA_DEMASIADAS", "ENCUESTA_LLENA", "RD$", "RD$—", "POST", "Authorization"}
@@ -42,15 +43,13 @@ ESPANOL = set("el los las del con para por una uno y cada quien quién cuota cuo
               "también sin gratis hoy cuando cuándo cuánto cuántas cómo qué dónde aquí nada nunca sí mes semana quincena fecha fechas ahora entrar volver "
               "correo teléfono celular vídeo dinero nombre tú ustedes todos ene abr ago dic libreta comisión ganancia piloto versión aviso".split())
 
-FUENTES_LEGALES = """<style>
-@font-face{font-family:Fraunces;src:url(/fuentes/fraunces.2da1b1e4.woff2) format('woff2');font-weight:500 800;font-style:normal;font-display:swap}
-@font-face{font-family:'IBM Plex Sans';src:url(/fuentes/plex-400.29d86e38.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'IBM Plex Sans';src:url(/fuentes/plex-500.9bcfbaaa.woff2) format('woff2');font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:'IBM Plex Sans';src:url(/fuentes/plex-600.2f7ccbcb.woff2) format('woff2');font-weight:600;font-style:normal;font-display:swap}
-</style>
-"""
+# Íconos como archivos (los dibuja generar_encuesta_imagen.py --iconos). El SVG en línea de cada página va antes y es la primera opción.
+ICONOS = """<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icono-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">"""
 CSS_IDIOMAS = """<style>
-.idi{display:flex;align-items:center;font-size:13px;font-weight:600;line-height:1}
+.idi{display:flex;align-items:center;font-size:.8125rem;font-weight:600;line-height:1}
 .idi a{min-width:44px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
 .idi a[aria-current]{text-decoration:none;font-weight:700}
 .oscuro .idi a[aria-current],.hero .idi a[aria-current]{color:#F2B33D}
@@ -65,12 +64,30 @@ CSS_IDIOMAS = """<style>
 @media (max-width:359.98px){.cab-sitio nav a:not(.entrar){display:none}.hero.ini .anillo{width:104px}}
 @media (min-width:640px){.cab .entrar{margin-left:auto}.cab .idi{order:0;flex:0 0 auto;margin:0 -13px 0 0}}
 @media (min-width:1024px){.cab-sitio nav{margin-left:auto}.cab-sitio .idi{order:0;flex:0 0 auto;margin:0 -13px 0 4px}.pie .w>.idi{grid-column:1;grid-row:3}}
+/* celular y tableta: tres zonas de 44 px que no se pisan (en escritorio, con ratón, las letras van más juntas) */
+@media (max-width:1023.98px){
+.idi i{width:0;margin:0;display:flex;justify-content:center;transform:translateX(3.5px);pointer-events:none}
+.idi:not(.idi-pie) a{position:relative}.cab-sitio .idi a::before,.cab .idi a::before{content:"";position:absolute;inset:-4px 0 0}
+.cab-sitio>a,.cab-sitio nav a,.cab>a{position:relative;z-index:1}
+.idi a+i~i{transform:translateX(-3.5px)}
+.idi a:first-child{padding-left:14px}.idi a:last-child{padding-right:14px}
+.idi-pie{margin-left:-20px}
+.cab-sitio .idi,.cab .idi{flex-basis:calc(100% + 20px);margin-right:-20px}
+.hero>.idi{margin-right:-20px;position:relative;z-index:1}
+.pie nav a{position:relative}.pie nav a::before{content:"";position:absolute;inset:0 -6px}
+}
+@media (min-width:640px) and (max-width:1023.98px){.cab .idi{flex-basis:auto}}
 .chips-3 .chip:not(:lang(es)){white-space:normal;line-height:1.15}
-.en-tu{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;background:#FCEBC2;color:#241612;font-size:14px;line-height:1.3}
+.en-tu{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;background:#FCEBC2;color:#241612;font-size:.875rem;line-height:1.3}
 .en-tu[hidden],.en-tu a[hidden]{display:none}
 .en-tu a{min-height:44px;display:inline-flex;align-items:center;padding:0 8px;color:#7A2416;font-weight:600}
-.en-tu button{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.en-tu button{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:inherit;font-size:1.25rem;line-height:1;cursor:pointer}
 .nota-idi{padding:14px 16px;border-radius:14px;background:#FCEBC2}
+/* «Saltar al contenido»: primer elemento enfocable; solo se ve al llegar con el teclado */
+.salta{position:absolute;z-index:60;left:8px;top:-120px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;padding:8px 18px;border-radius:12px;background:#F2B33D;color:#241612!important;font-size:1rem;font-weight:600}
+.salta:focus{top:8px}
+.hoja-ej a,.lista a,.ya a,.texto a,.nota-idi a{position:relative;z-index:2;padding:14px 0} /* zona táctil: el relleno de un texto en línea no mueve nada */
+[tabindex="-1"]:focus{outline:none}
 </style>"""
 
 AVISO_LEGAL = {
@@ -81,6 +98,43 @@ AVISO_LEGAL = {
 
 def ruta(idioma, pagina):
     return "/" + ("" if idioma == "es" else idioma + "/") + pagina
+
+
+# ---------- datos para buscadores ----------
+def preguntas():
+    """Las preguntas y respuestas de la portada, tal como están en el arreglo GRUPOS de su JS."""
+    src = lee(PAGINAS[""])
+    m = re.search(r"var GRUPOS = \[(.*?)\n    \];", src, re.S)
+    return re.findall(r"\[tr\('([^'\\]*)'\), tr\('([^'\\]*)'\)\]", m.group(1)) if m else []
+
+
+def datos_estructurados(idioma):
+    """JSON-LD de la portada. Solo lo que la página ya dice; los textos salen de ella y de los catálogos."""
+    cat = {} if idioma == "es" else catalogo(idioma)
+    base, web, org = "https://misan.do", "https://misan.do" + ruta(idioma, ""), "https://misan.do/#organizacion"
+    m = re.search(r'<meta name="description" content="([^"]+)">', lee(PAGINAS[""]))
+    desc = cat.get(m.group(1), m.group(1))
+    d = {"@context": "https://schema.org", "@graph": [
+        {"@type": "Organization", "@id": org, "name": "MiSan", "url": base + "/", "logo": base + "/icono-512.png", "email": "info@misan.do"},
+        {"@type": "WebSite", "@id": base + "/#sitio", "name": "MiSan", "url": base + "/", "inLanguage": list(NOMBRE), "publisher": {"@id": org}},
+        {"@type": "SoftwareApplication", "@id": base + "/#app", "name": "MiSan", "description": desc, "url": "https://app.misan.do/",
+         "downloadUrl": base + "/android/" + ("" if idioma == "es" else idioma + "/"), "applicationCategory": "UtilitiesApplication",
+         "operatingSystem": "Web, Android", "inLanguage": list(NOMBRE), "isAccessibleForFree": True,
+         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "DOP"}, "publisher": {"@id": org}},
+        {"@type": "FAQPage", "@id": web + "#preguntas", "url": web, "inLanguage": idioma, "mainEntity": [
+            {"@type": "Question", "name": cat.get(q, q), "acceptedAnswer": {"@type": "Answer", "text": cat.get(a, a)}} for q, a in preguntas()]}]}
+    return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+
+
+def mapa():
+    """sitemap.xml: todas las páginas en los tres idiomas, cada una con sus alternates."""
+    base, r = "https://misan.do", ['<?xml version="1.0" encoding="UTF-8"?>',
+                                   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
+    for pagina in PAGINAS:
+        alt = "".join('<xhtml:link rel="alternate" hreflang="%s" href="%s"/>\n' % (h, base + ruta(i, pagina))
+                      for h, i in [(i, i) for i in NOMBRE] + [("x-default", "es")])
+        r += ["<url>\n<loc>%s</loc>\n%s</url>" % (base + ruta(i, pagina), alt) for i in NOMBRE]
+    return "\n".join(r) + "\n</urlset>\n"
 
 
 # ---------- bloques que escribe este programa (en los tres idiomas) ----------
@@ -94,6 +148,9 @@ def bloque(tipo, idioma, pagina):
             r.append('<meta property="og:url" content="%s">' % (base + ruta(idioma, pagina)))
             r.append('<meta property="og:locale" content="%s">' % LOCALE[idioma])
         r += ['<meta property="og:locale:alternate" content="%s">' % LOCALE[i] for i in NOMBRE if i != idioma]
+        r.append(ICONOS)
+        if pagina == "":
+            r.append('<script type="application/ld+json">%s</script>' % datos_estructurados(idioma))
         return "\n".join(r) + "\n" + CSS_IDIOMAS
     if tipo in ("arriba", "pie"):
         r = []
@@ -105,7 +162,7 @@ def bloque(tipo, idioma, pagina):
     # aviso: solo en español, si el navegador prefiere inglés o francés. No redirige ni usa cookies.
     if idioma != "es":
         return ""
-    return """<div class="en-tu" id="en-tu" hidden><a href="%s" lang="en" hreflang="en" hidden>Read this page in English</a><a href="%s" lang="fr" hreflang="fr" hidden>Lire cette page en français</a><button type="button">×</button></div>
+    return """<div class="en-tu" id="en-tu" role="region" aria-label="Idioma" hidden><a href="%s" lang="en" hreflang="en" hidden>Read this page in English</a><a href="%s" lang="fr" hreflang="fr" hidden>Lire cette page en français</a><button type="button">×</button></div>
 <script>
 (function(){
   var c='misan_idioma_cerrado',l=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']),i,k='';
@@ -113,7 +170,7 @@ def bloque(tipo, idioma, pagina):
   if(k!=='en'&&k!=='fr')return;
   try{if(localStorage.getItem(c))return}catch(e){}
   var d=document.getElementById('en-tu'),a=d.querySelector('a[lang='+k+']'),b=d.querySelector('button');
-  a.hidden=false;a.href+=location.search;b.lang=k;b.setAttribute('aria-label',k==='en'?'Close':'Fermer');d.hidden=false;
+  d.lang=k;d.setAttribute('aria-label',k==='en'?'Language':'Langue');a.hidden=false;a.href+=location.search;b.lang=k;b.setAttribute('aria-label',k==='en'?'Close':'Fermer');d.hidden=false;
   b.onclick=function(){d.hidden=true;try{localStorage.setItem(c,'1')}catch(e){}};
 })();
 </script>""" % (ruta("en", pagina), ruta("fr", pagina))
@@ -126,21 +183,8 @@ def pon_bloques(src, idioma, pagina):
     return RE_BLOQUE.sub(lambda m: "<!--idiomas:%s-->%s<!--/idiomas-->" % (m.group(1), bloque(m.group(1), idioma, pagina)), src)
 
 
-def adorna_legal(base):
-    """Las páginas legales en español las escribe tools/generar_legales.py; aquí se les suman los bloques de idioma."""
-    def v(tipo):
-        return "<!--idiomas:%s--><!--/idiomas-->" % tipo
-    for antes, despues in (("</style>\n</head>", "</style>\n%s\n</head>" % v("cabeza")),
-                           ("\n</header>", "\n%s\n</header>" % v("arriba")),
-                           ("</nav>\n</div>\n</footer>", "</nav>\n%s\n</div>\n</footer>" % v("pie"))):
-        if base.count(antes) != 1:
-            raise ValueError("no encuentro dónde poner el selector de idioma (%r)" % antes)
-        base = base.replace(antes, despues)
-    return base
-
-
 def legal_base(pagina):
-    """El HTML legal recién salido de tools/generar_legales.py (sin escribir nada)."""
+    """El HTML legal recién salido de tools/generar_legales.py, con los bloques de idioma vacíos (sin escribir nada)."""
     gen = os.path.join(os.path.dirname(AQUI), "tools", "generar_legales.py")
     spec = importlib.util.spec_from_file_location("generar_legales", gen)
     m = importlib.util.module_from_spec(spec)
@@ -161,7 +205,7 @@ def lee(rel):
 
 def fuente_es(pagina):
     """La página en español como debe estar guardada: con sus bloques de idioma al día."""
-    src = adorna_legal(legal_base(pagina)) if pagina in LEGALES else lee(PAGINAS[pagina])
+    src = legal_base(pagina) if pagina in LEGALES else lee(PAGINAS[pagina])
     return pon_bloques(src, "es", pagina)
 
 
@@ -245,7 +289,7 @@ class Pagina:
             clave, etiquetas = texto, []
         else:
             clave, etiquetas = self.numera(ini, fin)
-        if con_letras(clave) and clave not in FIJOS:
+        if con_letras(clave) and clave not in FIJOS and clave.strip(", ") not in FIJOS:
             self.trozos.append((ini, fin, clave + ("|" + ctx if ctx else ""), etiquetas, clase))
 
     def numera(self, ini, fin):
@@ -403,7 +447,6 @@ def genera(src, idioma, pagina, cat):
     if pagina == "":
         src = ajusta_pelicula(src)
     if pagina in LEGALES:
-        src = re.sub(r'<link [^>]*href="https://fonts\.[^>]*>\n', "", src).replace("<style>", FUENTES_LEGALES + "<style>", 1)
         src = src.replace('<article class="texto">\n', '<article class="texto">\n<p class="nota-idi">%s</p>\n' % (AVISO_LEGAL[idioma] % pagina), 1)
     src = pon_bloques(src, idioma, pagina)
     src = src.replace("<html ", "<!-- Generado por portada/traducir.py desde la página en español: no se edita a mano. -->\n<html ", 1)
@@ -516,6 +559,11 @@ def comprobar():
                 mal.append("portada/%s: algo externo" % rel)
         de_mas = {os.path.relpath(os.path.join(d, f), os.path.join(AQUI, idioma)).replace(os.sep, "/") for d, _, fs in os.walk(os.path.join(AQUI, idioma)) for f in fs}
         mal += ["sobra portada/%s/%s" % (idioma, f) for f in sorted(de_mas - set(PAGINAS.values()))]
+    try:
+        if lee("sitemap.xml") != mapa():
+            mal.append("portada/sitemap.xml no coincide con las páginas (corre: python3 -I portada/traducir.py)")
+    except OSError:
+        mal.append("falta portada/sitemap.xml")
     return mal
 
 
@@ -542,7 +590,7 @@ def main():
     if args:
         print(__doc__)
         return 2
-    listo = []
+    listo = [("sitemap.xml", mapa())]
     for pag, rel in PAGINAS.items():
         src = fuente_es(pag)
         listo.append((rel, src))

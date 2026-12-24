@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Pruebas de las 12 páginas públicas (es, en, fr) con Playwright + chromium. No sale nada a internet.
+Además: axe, zonas táctiles de 44 px, «Saltar al contenido», letra del navegador al 150 %, 404.html, íconos y datos para buscadores.
 Uso: python3 portada/probar_idiomas.py [--capturas CARPETA]. NO es parte del sitio (no se publica)."""
-import functools, http.server, pathlib, re, sys, threading
+import functools, http.server, json, pathlib, re, sys, threading
+from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import sync_playwright
 
 RAIZ = pathlib.Path(__file__).resolve().parent
@@ -67,8 +69,7 @@ def paginas(b):
                 ruta = traducir.ruta(i, pag)
                 donde = "%s a %d px" % (ruta, ancho)
                 ctx, pg = abre(b, ruta, i, ancho)
-                errores = [e for e in pg.errores if not (i == "es" and pag in traducir.LEGALES and ("fonts.g" in e or "ERR_FAILED" in e))]
-                exige(not errores, "%s: %s" % (donde, errores))
+                exige(not pg.errores, "%s: %s" % (donde, pg.errores))
                 d = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
                 exige(d[0] == d[1], "%s: desborda (%s)" % (donde, d))
                 cab = pg.evaluate("""()=>[...document.querySelectorAll('header a, header .idi a')].filter(a=>a.offsetParent)
@@ -185,10 +186,134 @@ def aviso(b):
     ctx.close()
 
 
+# Zona táctil REAL de cada enlace, botón o campo: desde el centro se avanza en las cuatro direcciones mientras el toque
+# le siga llegando a él (cuenta rellenos y pseudo-elementos, y descuenta lo que otro elemento le tape).
+# Chromium redondea el punto a píxeles enteros: junto al borde de la pantalla, 44 px exactos se miden como 43.45.
+ZONAS = """()=>{const malas=[];let n=0;
+  for(const el of document.querySelectorAll('a[href],button,input,select,textarea,summary,[role=button]')){
+    if(el.matches('.salta')||!el.checkVisibility({visibilityProperty:true,opacityProperty:true}))continue;
+    const caja=el.closest('label')||el;
+    caja.scrollIntoView({block:'center',behavior:'instant'});
+    const r=[...caja.getClientRects()].sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+    if(!r||r.width<2)continue;
+    n++;
+    const x=r.left+r.width/2,y=r.top+r.height/2;
+    const da=(px,py)=>{const e=document.elementFromPoint(px,py);return !!e&&(caja.contains(e)||e===caja)};
+    const va=(dx,dy)=>{let k=0;for(const p of [1,.05])while(k<60&&da(x+dx*(k+p),y+dy*(k+p)))k+=p;return k};
+    const an=va(-1,0)+va(1,0),al=va(0,-1)+va(0,1);
+    if(an<43.4||al<43.4)malas.push((el.getAttribute('aria-label')||el.textContent.trim()||el.id).slice(0,40)+' '+an.toFixed(2)+'×'+al.toFixed(2))}
+  window.scrollTo(0,0);return [n,malas]}"""
+AXE = {"resultTypes": ["violations"], "rules": {"label-content-name-mismatch": {"enabled": True}}}
+
+
+def accesible(b):
+    for ruta, i in (("/", "es"), ("/en/", "en"), ("/fr/", "fr"), ("/encuesta/", "es"), ("/terminos/", "es"), ("/privacidad/", "es"), ("/404.html", "es"),
+                    ("/", "en"), ("/encuesta/", "en")):  # las dos últimas: página en español con el aviso de idioma a la vista
+        donde = "%s (navegador en %s)" % (ruta, i)
+        for ancho in (320, 390, 1280) if ruta == "/404.html" else (390,):
+            ctx, pg = abre(b, ruta, i, ancho)
+            pg.wait_for_timeout(400)
+            graves = [(v["id"], v["impact"], [n["target"] for n in v["nodes"]][:3]) for v in Axe().run(pg, options=AXE).response["violations"]
+                      if v["impact"] in ("serious", "critical")]
+            exige(not graves, "axe en %s: %s" % (donde, graves))
+            n, malas = pg.evaluate(ZONAS)
+            exige(n > 2 and (not malas or ancho == 1280), "zona táctil menor de 44 px en %s a %d: %s" % (donde, ancho, malas))
+            d = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+            exige(d[0] == d[1] and not pg.errores, "%s a %d: %s %s" % (donde, ancho, d, pg.errores))
+            if ruta != "/404.html":
+                exige(pg.evaluate("document.querySelector('a[href],button,input,[tabindex=\"0\"]').className") == "salta", donde + ": «Saltar al contenido» no es el primero")
+                if ruta == "/encuesta/":  # al abrir, la encuesta ya pone el foco en su título
+                    pg.locator(".salta").focus()
+                else:
+                    pg.keyboard.press("Tab")
+                f = pg.evaluate("()=>{const e=document.activeElement,r=e.getBoundingClientRect();return [e.className,r.top>=0&&r.left>=0&&r.height>=44]}")
+                exige(f == ["salta", True], "%s: «Saltar al contenido» debe ser lo primero y verse al enfocarlo (%s)" % (donde, f))
+                pg.keyboard.press("Enter")
+                exige(pg.evaluate("document.activeElement.id") in ("contenido", "app"), donde + ": el salto lleva al contenido")
+            if CAP and ruta == "/404.html":
+                pg.screenshot(path=str(CAP / ("404-%d.png" % ancho)), full_page=True)
+            ctx.close()
+    # la barra de celular y la encuesta por dentro
+    ctx, pg = abre(b, "/", "es")
+    pg.evaluate("document.getElementById('fortalezas').scrollIntoView({behavior:'instant'})")
+    pg.wait_for_timeout(500)
+    caja = pg.locator(".barra .boton").bounding_box()
+    exige(pg.locator("html.con-barra").count() == 1 and caja["height"] >= 44, "la barra de celular")
+    nombres = [pg.locator(".puesto").nth(n).aria_snapshot() for n in (0, 6)]
+    exige("Turno 01 , Elena M., 15 ene" in nombres[0] and "Turno 07 Tú , 15 abr" in nombres[1], "nombre de los puestos de la ronda: %s" % nombres)
+    ctx.close()
+    ctx, pg = abre(b, "/encuesta/", "es")
+    pg.wait_for_timeout(350)
+    pg.locator("[data-empezar]").click()
+    pg.wait_for_timeout(600)
+    exige(not pg.evaluate(ZONAS)[1], "zona táctil en la pregunta 1 de la encuesta")
+    ctx.close()
+
+
+# Texto que se sale de la pantalla, de su botón o de una caja que recorta.
+CORTES = """()=>{const m=[],W=document.documentElement.clientWidth;const w=document.createTreeWalker(document.body,4);let t;
+  while(t=w.nextNode()){const e=t.parentElement;if(!t.nodeValue.trim()||!e.checkVisibility({visibilityProperty:true})||e.closest('.oculto,.idi-n,.sr,.salta,svg,script,style,.e-escena,.e-ancha'))continue;
+    const g=document.createRange();g.selectNodeContents(t);
+    for(const r of g.getClientRects()){let malo=r.right>W+.5||r.left<-.5;
+      for(let c=e;c&&c!==document.body&&!malo;c=c.parentElement){const o=getComputedStyle(c);
+        if(c.matches('button,a.boton,a.entrar,.btn,.hoja,.paso,.chip,.otro')||o.overflowX!=='visible'){const q=c.getBoundingClientRect();malo=r.right>q.right+.5||r.left<q.left-.5||r.bottom>q.bottom+4||r.top<q.top-4}}
+      if(malo){m.push(t.nodeValue.trim().slice(0,40));break}}}
+  for(const e of document.querySelectorAll('input:not([type=checkbox])'))if(e.offsetParent&&e.scrollWidth>e.clientWidth+1)m.push('campo '+e.id);
+  return m}"""
+
+
+def letra_grande(pw):
+    """Con la letra del navegador al 150 % (24 px) nada se corta ni se sale; con la normal, 1rem = 16 px."""
+    b = pw.chromium.launch(args=["--blink-settings=defaultFontSize=24"])
+    rutas = [traducir.ruta(i, pag) for pag in traducir.PAGINAS for i in LOC] + ["/404.html"]
+    for ruta in rutas:
+        i = ruta[1:3] if ruta[1:3] in ("en", "fr") and ruta[3:4] == "/" else "es"
+        for ancho in (390, 1280):
+            ctx, pg = abre(b, ruta, i, ancho)
+            donde = "letra al 150 %% en %s a %d" % (ruta, ancho)
+            exige(pg.evaluate("getComputedStyle(document.documentElement).fontSize") == "24px", donde + ": el navegador no tomó la letra")
+            pg.wait_for_timeout(300)
+            d = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+            exige(d[0] == d[1], "%s: desborda %s" % (donde, d))
+            cortes = pg.evaluate(CORTES)
+            if ruta in ("/", "/en/", "/fr/") and ancho == 390:
+                pg.evaluate("document.getElementById('fortalezas').scrollIntoView({behavior:'instant'})")
+                pg.wait_for_timeout(500)
+                cortes += pg.evaluate(CORTES)
+            exige(not cortes, "%s: se corta %s" % (donde, cortes[:8]))
+            if CAP:
+                pg.evaluate("window.scrollTo(0,0)")
+                pg.screenshot(path=str(CAP / ("letra150-%s-%d.png" % (ruta.strip("/").replace("/", "-") or "portada", ancho))), full_page=True)
+            ctx.close()
+    b.close()
+
+
+def buscadores(b):
+    for i in LOC:
+        ctx, pg = abre(b, traducir.ruta(i, ""), i)
+        g = {x["@type"]: x for x in json.loads(pg.locator('script[type="application/ld+json"]').text_content())["@graph"]}
+        exige(sorted(g) == ["FAQPage", "Organization", "SoftwareApplication", "WebSite"], i + ": tipos del JSON-LD")
+        exige(pg.locator('a[href="mailto:%s"]' % g["Organization"]["email"]).count() == 1, i + ": el correo del JSON-LD es el de la página")
+        vistas = []  # cada pregunta y su respuesta, tal como se ven al tocarlas
+        for t in range(pg.locator(".tema").count()):
+            pg.locator(".tema").nth(t).click()
+            for q in range(pg.locator(".faq-q").count()):
+                if pg.locator(".faq-q").nth(q).get_attribute("aria-expanded") == "false":
+                    pg.locator(".faq-q").nth(q).click()
+                vistas.append((pg.locator(".faq-q").nth(q).text_content(), pg.locator(".faq-a").text_content()))
+        datos = [(x["name"], x["acceptedAnswer"]["text"]) for x in g["FAQPage"]["mainEntity"]]
+        exige(len(datos) > 10 and [(x, y.replace("\u2060", "")) for x, y in vistas] == datos, i + ": las preguntas del JSON-LD no son las que se ven")
+        for sel in ('link[rel="icon"]', 'link[rel="apple-touch-icon"]', 'link[rel="manifest"]'):
+            for u in pg.evaluate("s=>[...document.querySelectorAll(s)].map(e=>e.href)", sel):
+                exige(u.startswith("data:") or ctx.request.get(u).ok, "no abre " + u)
+        ctx.close()
+
+
 with sync_playwright() as pw:
     nav = pw.chromium.launch()
-    paginas(nav), coherencia(nav), calculadora(nav), aviso(nav)
+    paginas(nav), coherencia(nav), calculadora(nav), aviso(nav), accesible(nav), buscadores(nav)
     nav.close()
+    letra_grande(pw)
 for f in fallos:
     print(" -", f)
 print("FALLAN: %d" % len(fallos) if fallos else "TODO EN VERDE: %d comprobaciones en 12 páginas × 3 anchos" % bien)
