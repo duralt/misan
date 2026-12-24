@@ -2,6 +2,7 @@
 # Copia de seguridad CIFRADA de un entorno: base de datos + archivos del almacén.
 #
 #   copia.sh <entorno> [--para age1...]...
+#   copia.sh <entorno> --solo-subir     no hace copia: sube la local más nueva (lo usa copias_fuera.sh probar)
 #
 # Cifra con «age» usando solo llaves PÚBLICAS. La llave privada NO vive en el servidor:
 # sin ella, las copias no se pueden abrir. Las llaves públicas se toman de, en orden:
@@ -25,6 +26,8 @@
 #
 # Cuando la subida termina bien queda la fecha en <entorno>/subida_fuera.txt (salud.sh la mira).
 #
+# La subida solo escribe y lista (rclone «copy» nunca borra): basta una llave sin permiso de borrado.
+#
 # COPIA_SIN_RCLONE=1 desactiva la subida (lo usa probar_restauracion.sh).
 #
 # Salida: 0 todo bien · 1 falló la copia local · 2 la local quedó bien pero falló la subida.
@@ -39,10 +42,12 @@ ENTORNO="${1:-}"
 shift || true
 carpeta_entorno "$ENTORNO"
 
+SOLO_SUBIR=0
 DESTINATARIOS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --para) [[ -n "${2:-}" ]] || fallar "--para necesita una llave pública"; DESTINATARIOS+=("$2"); shift 2 ;;
+    --solo-subir) SOLO_SUBIR=1; shift ;;
     *) fallar "opción desconocida: $1" ;;
   esac
 done
@@ -55,7 +60,8 @@ if [[ ${#DESTINATARIOS[@]} -eq 0 && -f "$DIR/age_publica.txt" ]]; then
     [[ -n "$l" ]] && DESTINATARIOS+=("$l")
   done < "$DIR/age_publica.txt"
 fi
-[[ ${#DESTINATARIOS[@]} -gt 0 ]] || fallar "no hay llave pública de age (--para, AGE_PUBLICA o $DIR/age_publica.txt): no se hace copia sin cifrar"
+[[ $SOLO_SUBIR == 1 || ${#DESTINATARIOS[@]} -gt 0 ]] || fallar "no hay llave pública de age (--para, AGE_PUBLICA o $DIR/age_publica.txt): no se hace copia sin cifrar"
+(( SOLO_SUBIR == 0 )) || DESTINATARIOS=()   # subir no cifra nada
 ARGS_AGE=()
 for r in "${DESTINATARIOS[@]}"; do
   [[ "$r" =~ ^age1[a-z0-9]{50,}$ ]] || fallar "no parece una llave pública de age (debe empezar por age1): «${r:0:12}…»"
@@ -69,6 +75,44 @@ install -d -m 700 "$RAIZ_COPIAS" "$DESTINO_BASE" 2>/dev/null || mkdir -p "$DESTI
 
 exec 9> "$DESTINO_BASE/.candado"
 flock -n 9 || fallar "ya hay otra copia corriendo para $ENTORNO"
+
+# 6) Copia fuera del servidor (opcional). Sube $FINAL; sale con 2 si hay destino y la subida falla.
+subir_fuera() {
+  local destino="${COPIA_RCLONE_DESTINO:-}" errores
+  if [[ "${COPIA_SIN_RCLONE:-0}" == "1" ]]; then
+    echo "AVISO: COPIA_SIN_RCLONE=1; no se sube nada fuera del servidor."
+    return 0
+  fi
+  if [[ -z "$destino" && -f "$DIR/rclone_destino.txt" ]]; then
+    destino=$(head -n1 "$DIR/rclone_destino.txt" | tr -d '[:space:]')
+  fi
+  if [[ -z "$destino" ]]; then
+    echo "AVISO: sin destino de rclone; la copia solo está en este servidor."
+    return 0
+  fi
+  command -v rclone >/dev/null || { echo "ERROR: hay destino de rclone pero rclone no está instalado." >&2; exit 2; }
+  errores=$(mktemp)
+  # La barra final evita que rclone pregunte si el destino es un archivo (pediría permiso de lectura en S3).
+  if rclone copy "$FINAL" "${destino%/}/${ENTORNO}/${SELLO}/" --checksum >/dev/null 2>"$errores"; then
+    rm -f "$errores"
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$DIR/subida_fuera.txt"   # marca para salud.sh
+    echo "Copia subida fuera del servidor: ${destino%/}/${ENTORNO}/${SELLO}"
+  else
+    echo "ERROR: la copia local quedó bien pero falló la subida con rclone." >&2
+    echo "CAUSA: $(causa_rclone "$errores")" >&2
+    rm -f "$errores"
+    exit 2
+  fi
+}
+
+if (( SOLO_SUBIR == 1 )); then
+  FINAL=$(find "$DESTINO_BASE" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}Z' | sort | tail -n 1)
+  [[ -n "$FINAL" ]] || fallar "no hay ninguna copia local que subir"
+  SELLO=$(basename "$FINAL")
+  ( cd "$FINAL" && sha256sum --quiet -c SHA256SUMS ) || fallar "la copia $SELLO está dañada en el disco: no se sube"
+  subir_fuera
+  exit 0
+fi
 
 libre_mb=$(df --output=avail -BM "$DESTINO_BASE" | tail -1 | tr -dc '0-9')
 (( libre_mb >= 1024 )) || fallar "menos de 1 GB libre en $DESTINO_BASE (${libre_mb} MB)"
@@ -132,24 +176,4 @@ for v in "${viejas[@]}"; do
   echo "Copia local antigua borrada: $(basename "$v")"
 done
 
-# 6) Copia fuera del servidor (opcional)
-RCLONE_DEST="${COPIA_RCLONE_DESTINO:-}"
-if [[ "${COPIA_SIN_RCLONE:-0}" == "1" ]]; then
-  echo "AVISO: COPIA_SIN_RCLONE=1; no se sube nada fuera del servidor."
-  exit 0
-fi
-if [[ -z "$RCLONE_DEST" && -f "$DIR/rclone_destino.txt" ]]; then
-  RCLONE_DEST=$(head -n1 "$DIR/rclone_destino.txt" | tr -d '[:space:]')
-fi
-if [[ -z "$RCLONE_DEST" ]]; then
-  echo "AVISO: sin destino de rclone; la copia solo está en este servidor."
-  exit 0
-fi
-command -v rclone >/dev/null || { echo "ERROR: hay destino de rclone pero rclone no está instalado." >&2; exit 2; }
-if rclone copy "$FINAL" "${RCLONE_DEST%/}/${ENTORNO}/${SELLO}" --checksum >/dev/null 2>&1; then
-  date -u +%Y-%m-%dT%H:%M:%SZ > "$DIR/subida_fuera.txt"   # marca para salud.sh
-  echo "Copia subida fuera del servidor: ${RCLONE_DEST%/}/${ENTORNO}/${SELLO}"
-else
-  echo "ERROR: la copia local quedó bien pero falló la subida con rclone." >&2
-  exit 2
-fi
+subir_fuera
