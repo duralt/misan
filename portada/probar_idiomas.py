@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pruebas de las 12 páginas públicas (es, en, fr) con Playwright + chromium. No sale nada a internet.
-Además: axe, zonas táctiles de 44 px, «Saltar al contenido», letra del navegador al 150 %, 404.html, íconos y datos para buscadores.
+Además: la página sin JavaScript y lo que se baja en la segunda página, axe, zonas táctiles de 44 px, «Saltar al contenido», letra del navegador al 150 %, 404.html, íconos y datos para buscadores.
 Uso: python3 portada/probar_idiomas.py [--capturas CARPETA]. NO es parte del sitio (no se publica)."""
 import functools, http.server, json, pathlib, re, sys, threading
 from axe_playwright_python.sync_playwright import Axe
@@ -92,7 +92,7 @@ def paginas(b):
 
 
 def coherencia(b):
-    """#app tal como está escrito = lo que pinta #tpl en modo PRE. Si no, la página «salta» al primer clic."""
+    """#app tal como está escrito = lo que pinta la plantilla (TPL, en recursos/portada.*.js) en modo PRE. Si no, la página «salta» al primer clic."""
     for i in LOC:
         ctx, pg = abre(b, traducir.ruta(i, ""), i, pre=True)
         crudo = pg.evaluate("""async()=>{const t=await (await fetch(location.href)).text();
@@ -102,8 +102,54 @@ def coherencia(b):
           const f=r=>{r.querySelectorAll('[data-fijo]').forEach(e=>e.remove());return lee(r)};
           return [f(d.getElementById('app')),f(document.getElementById('app').cloneNode(true))]}""")
         dif = [(x, y) for x, y in zip(*crudo) if x != y]
-        exige(len(crudo[0]) == len(crudo[1]) and not dif, "%s: #app y #tpl no coinciden: %s" % (i, dif[:3]))
+        exige(len(crudo[0]) == len(crudo[1]) and not dif, "%s: #app y la plantilla no coinciden: %s" % (i, dif[:3]))
         ctx.close()
+
+
+def liviana(b):
+    """Sin JavaScript se lee todo y la película enseña su cuadro final; y la segunda página solo baja su HTML."""
+    for i in LOC:
+        for ancho, caja in ((390, ".e-escena"), (1280, ".e-ancha")):
+            ctx = b.new_context(viewport={"width": ancho, "height": 844}, locale=LOC[i], java_script_enabled=False)
+            pg = ctx.new_page()
+            pg.goto(BASE + traducir.ruta(i, ""))
+            pg.locator("#peli").scroll_into_view_if_needed()
+            pg.wait_for_timeout(400)
+            foto = pg.locator(caja + " img")
+            exige(foto.is_visible() and foto.bounding_box()["height"] > 380 and foto.evaluate("e=>e.naturalWidth") > 700, "%s a %d sin JavaScript: el cuadro final de la película" % (i, ancho))
+            exige(pg.locator("h1").is_visible() and pg.locator("#fortalezas li").count() == 6 and pg.locator(".faq-q").count() > 5 and pg.locator("footer nav a").count() == 5,
+                  "%s a %d sin JavaScript: falta contenido" % (i, ancho))
+            ctx.close()
+        ctx, pg = abre(b, traducir.ruta(i, ""), i, quieto=False)
+        exige(pg.locator("#peli svg[viewBox]").count() > 2 and pg.locator("#peli noscript").count() == 0, i + ": las escenas de la película")
+        pg.wait_for_load_state("networkidle")
+        vistos = set(pg.evaluate("performance.getEntriesByType('resource').map(r=>r.name)"))
+        for pag in traducir.LEGALES:
+            pg.goto(BASE + traducir.ruta(i, pag), wait_until="networkidle")
+            nuevos = {u for u in pg.evaluate("performance.getEntriesByType('resource').map(r=>r.name)") if not re.search(r"^data:|favicon|icono-|webmanifest", u)} - vistos
+            exige(not nuevos, "%s: después de la portada, /%s baja algo más que su HTML: %s" % (i, pag, sorted(nuevos)))
+        ctx.close()
+
+
+def primera_vista(b):
+    """Con el CSS en línea (antes de que lleguen las hojas completas) lo de arriba ya está en su sitio: ni parpadeo ni saltos."""
+    CAJAS = """s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).map(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);
+      return [e.className||e.nodeName,...[r.x,r.y,r.width,r.height].map(Math.round),c.color,c.backgroundColor,c.fontSize,c.fontWeight].join(' ')})"""
+    for pag, sel in (("", "header,header *:not(svg *),.hero-txt *,.hoja>:not(.datos),.hoja>:not(.datos) *:not(svg *)"), ("encuesta/", "header,header *:not(svg *)")):
+        for i in LOC:
+            for ancho in (360, 390, 1280):
+                visto = []
+                for solo_critico in (True, False):
+                    ctx = b.new_context(viewport={"width": ancho, "height": 844}, locale=LOC[i], java_script_enabled=False)
+                    pg = ctx.new_page()
+                    if solo_critico:
+                        pg.route("**/recursos/*.css", lambda r: r.abort())
+                    pg.goto(BASE + traducir.ruta(i, pag))
+                    pg.wait_for_timeout(250)
+                    visto.append(pg.evaluate(CAJAS, sel))
+                    ctx.close()
+                dif = [(x, y) for x, y in zip(*visto) if x != y]
+                exige(len(visto[0]) == len(visto[1]) > 5 and not dif, "%s a %d: con el CSS crítico se ve distinto: %s" % (traducir.ruta(i, pag), ancho, dif[:3]))
 
 
 ESPERA = {
@@ -311,7 +357,7 @@ def buscadores(b):
 
 with sync_playwright() as pw:
     nav = pw.chromium.launch()
-    paginas(nav), coherencia(nav), calculadora(nav), aviso(nav), accesible(nav), buscadores(nav)
+    paginas(nav), coherencia(nav), liviana(nav), primera_vista(nav), calculadora(nav), aviso(nav), accesible(nav), buscadores(nav)
     nav.close()
     letra_grande(pw)
 for f in fallos:

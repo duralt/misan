@@ -3,10 +3,36 @@
 import hashlib, html, importlib.util, json, os, re, sys
 
 RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
-h = open(RUTA, encoding="utf-8").read()
+html_portada = open(RUTA, encoding="utf-8").read()
 fallos = []
-# Parte visible: sin los <script> (la plantilla repite el contenido) y sin etiquetas.
-vis = re.sub(r"<script\b.*?</script>", "", h, flags=re.S)
+REC = os.path.join(os.path.dirname(RUTA), "recursos")
+
+
+def con_recursos(pag, donde):
+    """La página más el CSS y el JS de portada/recursos/ que enlaza. Cada uno existe y la huella de su nombre es la de su contenido."""
+    partes = [pag]
+    for r in sorted(set(re.findall(r"recursos/([^\"'\s)]+)", pag))):
+        m = re.fullmatch(r"[a-z.-]+\.([0-9a-f]{8})\.(css|js|webp)", r)
+        if not m:
+            fallos.append("%s: sin huella de 8 cifras en el nombre: recursos/%s" % (donde, r))
+        elif not os.path.isfile(os.path.join(REC, r)):
+            fallos.append("%s nombra recursos/%s y ese archivo no existe (corre: python3 -I portada/traducir.py)" % (donde, r))
+        else:
+            with open(os.path.join(REC, r), "rb") as f:
+                datos = f.read()
+            if hashlib.sha256(datos).hexdigest()[:8] != m.group(1):
+                fallos.append("la huella del nombre no es la del archivo: recursos/%s (corre: python3 -I portada/traducir.py)" % r)
+            if m.group(2) != "webp":
+                partes.append(datos.decode("utf-8"))
+    for src in re.findall(r"<script\b[^>]*\ssrc=\"([^\"]*)\"", pag):
+        if not re.match(r"(?:\.\./|/)?recursos/", src):
+            fallos.append("%s: hay un <script src=> que no es de recursos/: %s" % (donde, src))
+    return "\n".join(partes)
+
+
+h = con_recursos(html_portada, "la portada")
+# Parte visible: la página sin los <script> y sin etiquetas.
+vis = re.sub(r"<script\b.*?</script>", "", html_portada, flags=re.S)
 texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", vis))
 
 
@@ -18,7 +44,6 @@ def exige(ok, msg):
 exige(len(re.findall(r"<h1[\s>]", vis)) == 1, "debe haber exactamente un <h1>")
 exige(not re.search(r"\[[A-ZÁÉÍÓÚÑ0-9 ·]{4,}\]", h), "quedan corchetes con texto en mayúsculas")
 exige("{{" not in h, "queda un hueco {{")
-exige("<script src=" not in h, "hay un <script src=")
 exige("http://" not in h, "hay un http://")
 for t in ("¡Chin a chin, todos llegan!", "¿Te vuelves", "Pasa tu san desde Excel."):
     exige(t in texto, "falta: " + t)
@@ -43,7 +68,9 @@ repetidos = sorted(set(i for i in ids if ids.count(i) > 1))
 exige(not repetidos, "ids repetidos en la página: " + ", ".join(repetidos))
 for ancla in set(re.findall(r'href="#([\w-]+)"', vis)):
     exige(('id="%s"' % ancla) in vis, "enlace interno roto: #" + ancla)
-exige(len(h.encode("utf-8")) < 600 * 1024, "pesa 600 KB o más")
+exige(len(html_portada.encode("utf-8")) < 90 * 1024, "el HTML pesa 90 KB o más: lo grande va en portada/recursos/")
+exige(len(h.encode("utf-8")) < 600 * 1024, "con su CSS y su JS pesa 600 KB o más")
+exige('id="tpl"' not in h, "la plantilla va en recursos/portada.<huella>.js, no en la página")
 
 # Vídeos de «Cómo funciona»: lo que la página nombra existe, lleva su huella en el nombre y en la carpeta no sobra nada.
 VID = os.path.join(os.path.dirname(RUTA), "videos")
@@ -79,7 +106,8 @@ exige({"LICENCIA-Fraunces.txt", "LICENCIA-IBM-Plex.txt"} <= fdisco, "faltan las 
 # Dos imágenes permitidas: la de la portada (misan.<huella>.jpg) y la de la encuesta (encuesta.<huella>.jpg).
 COMP = os.path.join(os.path.dirname(RUTA), "compartir")
 ENC = os.path.join(os.path.dirname(RUTA), "encuesta", "index.html")
-he = open(ENC, encoding="utf-8").read() if os.path.isfile(ENC) else ""
+html_encuesta = open(ENC, encoding="utf-8").read() if os.path.isfile(ENC) else ""
+he = con_recursos(html_encuesta, "encuesta") if html_encuesta else ""
 
 
 def comprueba_imagen(pag, etiqueta, prefijo):
@@ -133,12 +161,11 @@ for sobra in sorted(set(os.listdir(COMP)) - set(usadas)) if os.path.isdir(COMP) 
 if not he:
     fallos.append("falta portada/encuesta/index.html")
 else:
-    ve = re.sub(r"<script\b.*?</script>", "", he, flags=re.S)
+    ve = re.sub(r"<script\b.*?</script>", "", html_encuesta, flags=re.S)
     te = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", ve))
     exige(len(re.findall(r"<h1[\s>]", ve)) == 1, "encuesta: la parte visible debe tener un solo <h1> (cada pantalla que arma el script lleva uno)")
     exige(len(re.findall(r"<h1[\s>]", he)) >= 5, "encuesta: cada pantalla armada por el script debe llevar su <h1>")
     exige("http://" not in he, "encuesta: hay un http://")
-    exige("<script src=" not in he, "encuesta: hay un <script src=")
     exige("fonts.googleapis" not in he, "encuesta: no puede usar Google Fonts")
     exige("ganancia" not in te.lower() and "ganancia" not in he.lower(), "encuesta: la palabra «ganancia» no se usa")
     exige("eyJ" not in he, "encuesta: parece haber una llave (eyJ…) dentro de la página")
@@ -240,14 +267,25 @@ exige("traducir" not in globals() or traducir.ICONOS in h404, "404.html: los enl
 exige("ganancia" not in h404.lower(), "404.html: la palabra «ganancia» no se usa")
 
 # En todas las páginas: letra en rem (la película es un dibujo y va aparte), nada de Google Fonts y «Saltar al contenido».
+con_recursos(h404, "404.html")
+usados = set(re.findall(r"/recursos/([^\"'\s)]+)", h404))
 for u in sorted(hay):
     rel = u[len("https://misan.do/"):] + "index.html"
     t = lee(rel)
-    css = "".join(re.findall(r"<style>(.*?)</style>", t, re.S)).split("/* == película")
-    css = css[0] + css[1][css[1].find("</style>"):] if len(css) > 1 else css[0]
+    enlazados = set(re.findall(r"recursos/([^\"'\s)]+)", t))
+    usados |= enlazados
+    t = con_recursos(t, rel)
+    css = "".join(re.findall(r"<style>(.*?)</style>", t, re.S))
+    css += "".join(lee("recursos/" + r) for r in sorted(enlazados) if r.endswith(".css") and not r.startswith("pelicula."))
+    for r in re.findall(r"url\(\.\./([^)]+)\)", css):
+        exige(os.path.isfile(os.path.join(AQUI, r)), "%s: su CSS nombra %s y ese archivo no existe" % (rel, r))
+    for r in re.findall(r'<link rel="preload"[^>]*href="(?:\.\./|/)?([^"]+)"', t):
+        exige("../" + r in css, "%s: precarga %s y su CSS no lo usa" % (rel, r))
     exige(not re.search(r"font-size:[^;}]*\dpx|font:\d+ [\d.]+px", css), rel + ": hay un tamaño de letra en px (va en rem: px ÷ 16)")
     exige("fonts.googleapis" not in t and "fonts.gstatic" not in t, rel + ": no puede usar Google Fonts")
     exige(re.search(r'<body>\s*<a class="salta" href="#(contenido|app)">', t), rel + ": «Saltar al contenido» debe ser lo primero del <body>")
+for sobra in sorted(set(os.listdir(REC)) - usados):
+    fallos.append("sobra en portada/recursos: %s (ninguna página lo usa)" % sobra)
 exige(texto.count("© 2026 MiSan") == 1, "el pie debe decir «© 2026 MiSan» una vez")
 # El molde «Frase. No tal cosa.»: como mucho una vez en la prosa de la portada. Las listas no cuentan:
 # en «Lo que no es» cada punto empieza por «No» a propósito, y así se entiende mejor.
@@ -259,4 +297,4 @@ if fallos:
     for f in fallos:
         print(" -", f)
     sys.exit(1)
-print("Todo bien: %d KB · español, inglés y francés al día" % (len(h.encode("utf-8")) // 1024))
+print("Todo bien: HTML de %d KB (%d KB con su CSS y su JS) · español, inglés y francés al día" % (len(html_portada.encode("utf-8")) // 1024, len(h.encode("utf-8")) // 1024))
