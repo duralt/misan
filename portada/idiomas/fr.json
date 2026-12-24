@@ -457,9 +457,9 @@
  "Saltar al contenido": "Aller au contenu",
  "Turno": "Tour",
  "El vídeo no cargó. Revisa tu conexión y toca para intentarlo otra vez.": "Impossible de charger la vidéo. Vérifiez votre connexion et touchez pour réessayer.",
- "<1>Ni reclama ni garantiza pagos.</1>Todos ven quién está al día.": "<1>Il ne réclame ni ne garantit aucun paiement.</1>Tout le monde voit qui est à jour.",
- "<1>Tus datos no se venden.</1>Nunca.": "<1>Vos données ne sont pas à vendre.</1>Jamais.",
+ "<1>No le reclama a nadie ni garantiza pagos.</1>Muestra a todos quién está al día.": "<1>Il ne réclame rien à personne et ne garantit aucun paiement.</1>Il montre à tous qui est à jour.",
+ "<1>No vende tus datos.</1>Nunca.": "<1>Il ne vend pas vos données.</1>Jamais.",
  "MiSan no es un banco, una cooperativa ni una financiera: lleva las anotaciones de tu san y nunca guarda, presta ni garantiza dinero.": "MiSan n’est ni une banque, ni une coopérative, ni un organisme de crédit : il tient les notes de votre san et ne garde, ne prête ni ne garantit jamais d’argent.",
  "© 2026 MiSan · MISAN es nombre comercial registrado en la ONAPI (República Dominicana), registro núm. 970506.": "© 2026 MiSan · MISAN est un nom commercial enregistré à l’ONAPI (République dominicaine), nº 970506.",
- "<1>Tampoco es un banco, una cooperativa ni una financiera.</1>MiSan nunca presta ni guarda dinero.": "<1>Ce n’est pas non plus une banque, une coopérative ou un organisme de crédit.</1>MiSan ne prête et ne garde jamais d’argent."
+ "<1>No es un banco, una cooperativa ni una financiera.</1>No presta ni guarda dinero.": "<1>Ce n’est ni une banque, ni une coopérative, ni un organisme de crédit.</1>MiSan ne prête pas et ne garde pas d’argent."
 }

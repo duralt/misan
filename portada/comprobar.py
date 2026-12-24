@@ -249,8 +249,9 @@ for u in sorted(hay):
     exige("fonts.googleapis" not in t and "fonts.gstatic" not in t, rel + ": no puede usar Google Fonts")
     exige(re.search(r'<body>\s*<a class="salta" href="#(contenido|app)">', t), rel + ": «Saltar al contenido» debe ser lo primero del <body>")
 exige(texto.count("© 2026 MiSan") == 1, "el pie debe decir «© 2026 MiSan» una vez")
-# El molde «Frase. No tal cosa.»: como mucho una vez en lo que se ve de la portada.
-moldes = re.findall(r"[^.!?]*[.!]\s+No\s[^.!?]*[.!?]", re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<!--.*?-->|<style.*?</style>", " ", vis, flags=re.S)))))
+# El molde «Frase. No tal cosa.»: como mucho una vez en la prosa de la portada. Las listas no cuentan:
+# en «Lo que no es» cada punto empieza por «No» a propósito, y así se entiende mejor.
+moldes = re.findall(r"[^.!?]*[.!]\s+No\s[^.!?]*[.!?]", re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<!--.*?-->|<style.*?</style>|<li\b.*?</li>", " ", vis, flags=re.S)))))
 exige(len(moldes) <= 1, "el molde «X. No Y.» se repite: %s" % [m.strip()[-90:] for m in moldes])
 
 if fallos:
