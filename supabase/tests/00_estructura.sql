@@ -19,8 +19,9 @@ select tables_are('public', array[
   'mensajes','plantillas','plantilla_miembros','renovaciones','respuestas_renovacion','consultas_telefono','borradores','movimientos_sorteo','divisiones','salidas','cubiertas','miembros_invitacion',
   'admin_accesos','admin_permisos','bitacora_admin','publicaciones','salud_servidor','topes_limites','topes_personas','topes_diarios','reportes','administradores','opiniones','recordatorios_pago',
   'avisos_config','wa_codigos','wa_entrantes','reportes_sal','reportes_ritmo',
-  'wa_consumo_dia','wa_consumo_estado','wa_recibidos_dia','encuesta_respuestas'
-], 'Están las 48 tablas');
+  'wa_consumo_dia','wa_consumo_estado','wa_recibidos_dia','encuesta_respuestas',
+  'errores_app','errores_app_personas','visitas_dia'
+], 'Están las 51 tablas');
 
 select is((select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity), 0,
   'Todas las tablas tienen RLS');
