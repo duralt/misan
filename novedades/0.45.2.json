@@ -1,0 +1,9 @@
+{
+  "version": "0.45.2",
+  "fecha": "2026-12-24",
+  "nuevo": [],
+  "arreglado": [
+    "Arreglos por dentro: si algo falla en la app, nos enteramos antes para corregirlo.",
+    "En la web, la página ahora avisa al navegador en qué idioma estás usando MiSan."
+  ]
+}

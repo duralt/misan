@@ -118,7 +118,7 @@ def entrada_con_segundo_paso_ya_enrolado(nav, base):
     p = c.entrar()
     assert ("POST", "/factors") not in api.auth, "no debe enrolar otro factor"
     expect(p.locator("#quien")).to_contain_text("Dueño")
-    expect(p.locator("#menu button[data-sec]")).to_have_count(6)
+    expect(p.locator("#menu button[data-sec]")).to_have_count(8)
     c.limpio(); c.cerrar()
 
 
@@ -368,7 +368,7 @@ def falta_segundo_paso_devuelve_al_codigo(nav, base):
 def nivel_uno_sin_botones_de_cambio(nav, base):
     api = sim.Api(rol="vista"); c = Ctx(nav, base, api); p = c.entrar()
     nombres = [t.strip() for t in p.locator("#menu button[data-sec]").all_text_contents()]
-    assert "¿Quién entra?" not in nombres and len(nombres) == 5, nombres
+    assert "¿Quién entra?" not in nombres and len(nombres) == 7, nombres
     c.seccion("Personas y sanes"); p.get_by_role("tab", name="Sanes").click()
     p.locator(".fila", has_text="San de los vecinos").click()
     expect(p.locator("#panel")).to_contain_text("Fechas de entrega")
@@ -388,7 +388,7 @@ def nivel_uno_sin_botones_de_cambio(nav, base):
 def soporte_no_ve_avisos_ni_bitacora(nav, base):
     api = sim.Api(rol="soporte"); c = Ctx(nav, base, api); p = c.entrar()
     nombres = [t.strip() for t in p.locator("#menu button[data-sec]").all_text_contents()]
-    assert nombres == ["Resumen", "Personas y sanes", "Reportes"], nombres
+    assert nombres == ["Resumen", "Personas y sanes", "Reportes", "Errores de la app", "Visitas"], nombres
     c.limpio(); c.cerrar()
 
 
@@ -908,7 +908,7 @@ def resumen_de_un_vistazo_y_sanes_por_estado(nav, base):
 def reportes_conteos_en_las_pildoras_y_en_el_menu(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api, 1280, 800); p = c.entrar()
     expect(p.locator("#menu button[data-sec=reportes]")).to_have_attribute("data-cuenta", "2")
-    assert [x.strip() for x in p.locator("#menu button[data-sec]").all_inner_texts()] == ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Bitácora y versiones", "¿Quién entra?"]
+    assert [x.strip() for x in p.locator("#menu button[data-sec]").all_inner_texts()] == ["Resumen", "Personas y sanes", "Avisos", "Reportes", "Errores de la app", "Visitas", "Bitácora y versiones", "¿Quién entra?"]
     c.seccion("Reportes")
     filtros = p.locator("#panel .filtros button")
     expect(filtros).to_have_count(5)
@@ -1668,6 +1668,132 @@ def copiar_para_claude_tambien_para_quien_solo_mira(nav, base):
     c.limpio(); c.cerrar()
 
 
+# ---------- Errores de la app y Visitas ----------
+NOTA_VISITAS = "Conteo propio, sin cookies; «personas» es aproximado."
+
+
+@prueba
+def errores_de_la_app_tabla_resumen_y_pila(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
+    c.seccion("Errores de la app")
+    expect(p.locator("#panel .resumen-periodo")).to_have_text("3 errores distintos · 17 veces en total")
+    assert api.llamadas_a("admin_errores_app") == [{"p_dias": 7}]
+    filas = p.locator(".t-errores .fila")
+    expect(filas).to_have_count(3)
+    for t in ("StateError", "0.45.2", "android", "/san", "14", "Cuentas afectadas: 3", "Primera vez", "Última vez"):
+        expect(filas.first).to_contain_text(t)
+    expect(p.locator(".pila").first).to_be_hidden()
+    filas.first.click()
+    expect(filas.first).to_have_attribute("aria-expanded", "true")
+    expect(p.locator(".pila pre").first).to_contain_text("pantalla_san.dart:212")
+    filas.first.click()
+    expect(p.locator(".pila").first).to_be_hidden()
+    for n in (1, 30):
+        p.locator(".periodo button[data-dias='%d']" % n).click()
+        expect(p.locator(".periodo button[aria-pressed=true]")).to_have_attribute("data-dias", str(n))
+        expect(filas).to_have_count(3)
+        assert api.llamadas_a("admin_errores_app")[-1] == {"p_dias": n}
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def errores_y_visitas_pintan_el_texto_del_servidor_como_texto(nav, base):
+    c = Ctx(nav, base, sim.Api()); p = c.entrar()
+    c.seccion("Errores de la app")
+    fila = p.locator(".t-errores .fila").nth(2)
+    expect(fila.locator(".error-mensaje")).to_have_text(sim.PWN_OP)
+    fila.click()
+    expect(p.locator(".pila pre").nth(2)).to_have_text(sim.PWN_OP)
+    c.seccion("Visitas")
+    expect(p.locator(".t-rutas")).to_contain_text(sim.PWN_OP)
+    assert p.evaluate("window.__pwn") is None
+    assert p.locator("#panel img, #panel script, #panel b").count() == 0
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def visitas_totales_grafica_tabla_rutas_y_origenes(nav, base):
+    api = sim.Api(); c = Ctx(nav, base, api); p = c.entrar()
+    c.seccion("Visitas")
+    d = sim.visitas_base()
+    for sitio in ("portada", "app"):
+        total = sum(x["visitas"] for x in d["por_dia"] if x["sitio"] == sitio)
+        expect(p.locator(".cifra[data-sitio=%s] .cifra-valor" % sitio)).to_have_text(f"{total:,}")
+    expect(p.locator("#panel .nota-fija")).to_have_text(NOTA_VISITAS)
+    assert api.llamadas_a("admin_visitas") == [{"p_dias": 30}]
+    expect(p.locator(".visitas-dia")).to_have_count(30)   # el día sin visitas también sale
+    assert p.locator(".visitas-barras").get_attribute("aria-label").startswith("Visitas por día: ")
+    expect(p.locator(".visitas-tabla table")).to_be_hidden()
+    p.locator(".visitas-tabla summary").click()
+    expect(p.locator(".visitas-tabla tbody tr")).to_have_count(30)
+    expect(p.locator(".t-rutas .fila").first).to_contain_text("610")
+    expect(p.locator(".t-origenes")).to_contain_text("Directo o sin dato")
+    for n in (7, 90):
+        p.locator(".periodo button[data-dias='%d']" % n).click()
+        expect(p.locator(".visitas-dia")).to_have_count(n)
+        assert api.llamadas_a("admin_visitas")[-1] == {"p_dias": n}
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def errores_y_visitas_vacios(nav, base):
+    api = sim.Api(datos={"admin_errores_app": {"total": 0, "filas": []}, "admin_visitas": {"por_dia": [], "rutas": [], "origenes": []}})
+    c = Ctx(nav, base, api); p = c.entrar()
+    c.seccion("Errores de la app")
+    expect(p.locator("#panel .vacio-grande")).to_have_text("Sin errores en este periodo.")
+    c.seccion("Visitas")
+    expect(p.locator("#panel .vacio-grande")).to_have_text("Sin visitas en este periodo.")
+    expect(p.locator("#panel .nota-fija")).to_have_text(NOTA_VISITAS)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def errores_y_visitas_sin_la_funcion_en_el_servidor(nav, base):
+    api = sim.Api(faltan=("admin_errores_app", "admin_visitas")); c = Ctx(nav, base, api); p = c.entrar()
+    for t in ("Errores de la app", "Visitas"):
+        c.seccion(t)
+        expect(p.locator("#panel .vacio-grande")).to_have_text("Todavía no disponible en este servidor.")
+        expect(p.locator("#panel .error")).to_have_count(0)
+    c.seccion("Resumen")
+    expect(p.locator("#panel")).to_contain_text("Sanes por estado")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def errores_y_visitas_con_error_del_servidor(nav, base):
+    api = sim.Api(errores={"admin_errores_app": "algo_raro", "admin_visitas": "sin_acceso"}); c = Ctx(nav, base, api); p = c.entrar()
+    c.seccion("Errores de la app")
+    expect(p.locator("#panel .error")).to_contain_text("No se pudo completar")
+    c.seccion("Visitas")
+    expect(p.locator("#panel .error")).to_contain_text("No tienes permiso")
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def errores_y_visitas_siguen_los_permisos_de_reportes_y_resumen(nav, base):
+    permisos = dict(resumen=0, personas=1, avisos=0, reportes=1, bitacora=0, accesos=0)
+    c = Ctx(nav, base, sim.Api(rol="a_medida", permisos=permisos)); p = c.entrar()
+    nombres = [t.strip() for t in p.locator("#menu button[data-sec]").all_text_contents()]
+    assert nombres == ["Personas y sanes", "Reportes", "Errores de la app"], nombres
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def errores_y_visitas_sin_desborde(nav, base):
+    for ancho, alto in ((360, 740), (390, 844), (1024, 768), (1280, 800)):
+        c = Ctx(nav, base, sim.Api(), ancho, alto); p = c.entrar()
+        c.seccion("Errores de la app")
+        p.locator(".t-errores .fila").nth(1).click()
+        malos = p.evaluate(DESBORDE)
+        assert not malos, f"errores {ancho}px: {malos}"
+        c.seccion("Visitas")
+        expect(p.locator(".visitas-barras")).to_be_visible()
+        p.locator(".visitas-tabla summary").click()
+        malos = p.evaluate(DESBORDE)
+        assert not malos, f"visitas {ancho}px: {malos}"
+        c.limpio(); c.cerrar()
+
+
 def capturas(nav, base, carpeta):
     carpeta = Path(carpeta); carpeta.mkdir(parents=True, exist_ok=True)
     for ancho, alto, tag in ((390, 844, "390"), (1280, 800, "1280"), (1440, 900, "1440")):
@@ -1684,6 +1810,10 @@ def capturas(nav, base, carpeta):
         for t, f in nombres:
             c.seccion(t); p.wait_for_timeout(350)
             p.screenshot(path=str(carpeta / f"{tag}-{f}.png"), full_page=True)
+        c.seccion("Errores de la app"); p.locator(".t-errores .fila").first.click(); p.wait_for_timeout(300)
+        p.screenshot(path=str(carpeta / f"{tag}-15-errores.png"), full_page=True)
+        c.seccion("Visitas"); expect(p.locator(".visitas-barras")).to_be_visible(); p.wait_for_timeout(300)
+        p.screenshot(path=str(carpeta / f"{tag}-16-visitas.png"), full_page=True)
         c.seccion("Personas y sanes"); p.locator(".fila", has_text="Carmen").click()
         expect(p.locator(".ficha-cab h1")).to_be_visible(); p.wait_for_timeout(300)
         p.screenshot(path=str(carpeta / f"{tag}-09-ficha-persona.png"), full_page=True)

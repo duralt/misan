@@ -12,15 +12,93 @@ __PORTADA_HOST__ {
 		-Server
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	}
 	# Las páginas /android/, /android/en/ y /android/fr/ traen su propia CSP (más estricta); en todo lo demás vale esta.
 	@no_pagina_android not path /android/ /android/en/ /android/fr/
 	header @no_pagina_android Content-Security-Policy "frame-ancestors 'none'"
 
+	# Registro de accesos para contar visitas sin cookies ni terceros (lo resume visitas.py). Solo cargas de página y
+	# solo estos campos: hora, estado, sitio, ruta sin parámetros, utm_source, sitio que refiere (sin ruta), agente e IP
+	# (la IP no sale del servidor). Gira cada día y nada dura más de 7 (roll_keep_for + visitas.py).
+	@no_pagina not {
+		method GET
+		path */ *.html
+	}
+	log_skip @no_pagina
+	log_append sitio portada
+	log_append ruta {http.request.orig_uri.path}
+	log_append utm {http.request.uri.query.utm_source}
+	log_append ref {http.request.header.Referer}
+	log_append agente {http.request.header.User-Agent}
+	log_append ip {http.request.remote.host}
+	log {
+		output file /var/log/misan/__ENTORNO__/accesos.log {
+			mode 0644
+			roll_size 20MiB
+			roll_at 04:00
+			roll_uncompressed
+			roll_keep 20
+			roll_keep_for 144h
+		}
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				user_id delete
+				duration delete
+				size delete
+				bytes_read delete
+				ref regexp "^([A-Za-z][A-Za-z0-9+.-]*://[^/?#]*).*$" "$1"
+			}
+		}
+	}
+
+	# Con su tipo correcto (si el archivo no existe, responde el 404 de abajo).
+	@t_robots path /robots.txt
+	header @t_robots Content-Type "text/plain; charset=utf-8"
+	@t_mapa path /sitemap.xml
+	header @t_mapa Content-Type "application/xml; charset=utf-8"
+	@t_manifiesto path /site.webmanifest
+	header @t_manifiesto Content-Type "application/manifest+json"
+	@t_favicon path /favicon.ico
+	header @t_favicon Content-Type "image/x-icon"
+	@t_apple path /apple-touch-icon.png
+	header @t_apple Content-Type "image/png"
+
+	# Todo 404 de la portada: la 404.html publicada (estado 404, no-cache); si no existe, el 404 vacío. Los demás errores
+	# (413, 502…) salen como siempre. Las cabeceras del sitio se repiten aquí porque en un error Caddy no las aplica.
+	handle_errors {
+		header {
+			-Server
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			Content-Security-Policy "frame-ancestors 'none'"
+		}
+		@pagina404 {
+			expression {err.status_code} == 404
+			file {
+				root /srv/web/__ENTORNO__/portada/actual
+				try_files /404.html
+			}
+		}
+		handle @pagina404 {
+			header Cache-Control "no-cache"
+			header Content-Type "text/html; charset=utf-8"
+			rewrite * /404.html
+			root * /srv/web/__ENTORNO__/portada/actual
+			file_server
+		}
+		handle {
+			respond "" {err.status_code}
+		}
+	}
+
 	handle /android {
 		header Cache-Control "no-store"
-		respond 404
+		error 404
 	}
 	handle_path /android/* {
 		root * /srv/web/__ENTORNO__/android
@@ -56,7 +134,7 @@ __PORTADA_HOST__ {
 		}
 		handle {
 			header Cache-Control "no-store"
-			respond 404
+			error 404
 		}
 	}
 
@@ -96,7 +174,7 @@ __PORTADA_HOST__ {
 	@encuesta_api path /encuesta/api /encuesta/api/*   # (el matcher «path» no distingue mayúsculas: también cubre /Encuesta/API/…)
 	handle @encuesta_api {
 		header Cache-Control "no-store"
-		respond 404
+		error 404
 	}
 
 	@hay file {

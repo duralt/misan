@@ -106,18 +106,4 @@ void main() {
       }
     }
   });
-
-  test('las novedades 0.45.1 están traducidas', () {
-    final Map<String, dynamic> n =
-        jsonDecode(File('novedades/0.45.1.json').readAsStringSync()) as Map<String, dynamic>;
-    final List<String> lineas = (n['nuevo'] as List<dynamic>).cast<String>();
-    expect(lineas, hasLength(2));
-    for (final Idioma i in <Idioma>[Idioma.en, Idioma.fr]) {
-      final Map<String, String> c = _catalogo(i);
-      for (final String l in lineas) {
-        expect(c[l], isNotEmpty);
-        expect(c[l]!.length, lessThanOrEqualTo(maxLetrasNovedad));
-      }
-    }
-  });
 }

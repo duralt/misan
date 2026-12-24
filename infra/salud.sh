@@ -300,6 +300,29 @@ else
   fi
 fi
 
+# 7b) Copias FUERA del servidor (marca que deja copia.sh al subir bien). Sin destino: solo AVISO. Con destino y la
+# última subida de más de 36 h: FALLA. Nunca imprime el destino (la salida es pública).
+destino_fuera="${COPIA_RCLONE_DESTINO:-}"
+if [[ -z "$destino_fuera" && -f "$DIR/rclone_destino.txt" ]]; then
+  destino_fuera=$(head -n1 "$DIR/rclone_destino.txt" | tr -d '[:space:]')
+fi
+if [[ -z "$destino_fuera" ]]; then
+  aviso "copias: solo en este servidor (falta el destino de fuera)"
+else
+  marca=$(head -n1 "$DIR/subida_fuera.txt" 2>/dev/null || true)
+  ep=""
+  [[ -z "$marca" ]] || ep=$(date -u -d "$marca" +%s 2>/dev/null || true)
+  if [[ -n "$ep" ]]; then
+    horas=$(( ($(date +%s) - ep) / 3600 ))
+    if (( $(date +%s) - ep > 36 * 3600 )); then falla "copias fuera del servidor: la última hace $horas h (más de 36 h)"
+    else ok "copias fuera del servidor: la última hace $horas h"; fi
+  elif [[ -f "$DIR/rclone_destino.txt" ]] && (( $(date +%s) - $(stat -c %Y "$DIR/rclone_destino.txt") <= 36 * 3600 )); then
+    aviso "copias fuera del servidor: hay destino (reciente) y todavía ninguna subida"
+  else
+    falla "copias fuera del servidor: hay destino y ninguna subida ha terminado bien"
+  fi
+fi
+
 # Anotar el resultado en la base (tolerante y en silencio; no cambia la salida ni el código de salida).
 if (( FALLAS > 0 )); then ESTADO_S=falla; elif (( AVISOS > 0 )); then ESTADO_S=aviso; else ESTADO_S=bien; fi
 anotar_salud "$ESTADO_S" "$(printf '{"entorno":"%s","fallas":%d,"avisos":%d}' "$ENTORNO" "$FALLAS" "$AVISOS")" || true

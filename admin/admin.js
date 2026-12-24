@@ -7,12 +7,17 @@
     { id: 'personas', titulo: 'Personas y sanes' },
     { id: 'avisos', titulo: 'Avisos' },
     { id: 'reportes', titulo: 'Reportes' },
+    { id: 'errores', titulo: 'Errores de la app' },
+    { id: 'visitas', titulo: 'Visitas' },
     { id: 'bitacora', titulo: 'Bitácora y versiones' },
     { id: 'accesos', titulo: '¿Quién entra?' }
   ];
-  var NOMBRE_SECCION = { resumen: 'Resumen', personas: 'Personas', avisos: 'Avisos', reportes: 'Reportes', bitacora: 'Bitácora', accesos: 'Accesos' };
+  var NOMBRE_SECCION = { resumen: 'Resumen', personas: 'Personas', avisos: 'Avisos', reportes: 'Reportes', errores: 'Errores', visitas: 'Visitas', bitacora: 'Bitácora', accesos: 'Accesos' };
   /* En el teléfono caben cuatro secciones en la barra de abajo; el resto va detrás de «Más». */
-  var EN_MAS = { bitacora: true, accesos: true };
+  var EN_MAS = { errores: true, visitas: true, bitacora: true, accesos: true };
+  /* Estas secciones no tienen permiso propio en la base: se ven con el de otra. Ajustar si admin_errores_app o admin_visitas exigen otra sección. */
+  var PERMISO_DE = { errores: 'reportes', visitas: 'resumen' };
+  var CON_PERMISO = SECCIONES.filter(function (s) { return !PERMISO_DE[s.id]; });
   var NIVELES = { 0: 'Sin acceso', 1: 'Solo vista', 2: 'Control' };
   var ROLES = {
     dueno: { n: 'Dueño', p: { resumen: 2, personas: 2, avisos: 2, reportes: 2, bitacora: 2, accesos: 2 } },
@@ -28,7 +33,9 @@
     avisos: 'Lo que MiSan le manda a la gente, canal por canal.',
     reportes: 'Lo que la gente escribe desde «Reportar un problema» y los errores que manda la app.',
     bitacora: 'Quién hizo qué en este panel, y qué está publicado.',
-    accesos: 'Quién puede entrar a este panel y qué puede hacer en cada sección.'
+    accesos: 'Quién puede entrar a este panel y qué puede hacer en cada sección.',
+    errores: 'Fallos que la app manda sola. Toca uno para ver la pila.',
+    visitas: 'Cuánto se visitan la portada y la app.'
   };
   /* Estados de san: [en plural para el resumen, en singular] y el tono de su tramo en la barra */
   var ESTADOS_SAN = {
@@ -44,6 +51,7 @@
     rol_invalido: 'Ese rol no es válido. Elige uno de la lista.',
     sesion: 'Tu sesión venció. Entra de nuevo.',
     dato_invalido: 'Ese valor no sirve.',
+    no_disponible: 'Todavía no disponible en este servidor.',
     otro: 'No se pudo completar. Intenta de nuevo en un momento.'
   };
   var INACTIVIDAD_MS = 30 * 60 * 1000;
@@ -203,6 +211,8 @@
     listo: [P('m5 12.5 4.5 4.5L19 7.5')],
     quitar: [P('M6.5 6.5l11 11M17.5 6.5l-11 11')],
     alerta: [P('M12 4.5 21 19.5H3z'), P('M12 10v4.2M12 16.8h.01')],
+    errores: [C(12, 12, 8), P('M12 7.8v5M12 16.2h.01')],
+    visitas: [P('M4 19.5h16'), P('M7 16v-4M12 16V6.5M17 16V9.5')],
     mas: [C(5.5, 12, 1.4), C(12, 12, 1.4), C(18.5, 12, 1.4)],
     cerrar: [P('M6.5 6.5l11 11M17.5 6.5l-11 11')]
   };
@@ -240,7 +250,7 @@
     return g;
   }
   function nombreRol(r) { return (ROLES[r] && ROLES[r].n) || bonito(r); }
-  function nivelDe(s) { return (yo && yo.permisos && yo.permisos[s]) | 0; }
+  function nivelDe(s) { return (yo && yo.permisos && yo.permisos[PERMISO_DE[s] || s]) | 0; }
   function mostrarEl(e, v) { e.hidden = !v; }
 
   /* Aviso flotante. Lo bueno se va solo; un error se queda hasta que se cierra (y se anuncia como alerta).
@@ -297,7 +307,9 @@
 
   /* ---------- Errores y llamadas ---------- */
   function Fallo(codigo, mensaje) { this.codigo = codigo; this.mensaje = mensaje || MENSAJES[codigo] || MENSAJES.otro; }
-  function traducir(e) {
+  function traducir(e, estado) {
+    /* La función todavía no existe en el servidor. */
+    if (estado === 404 || (e && (e.code === 'PGRST202' || e.code === '42883'))) { return new Fallo('no_disponible'); }
     var texto = [e && e.message, e && e.details, e && e.hint].join(' ');
     var codigos = ['falta_segundo_paso', 'sin_acceso', 'no_encontrado', 'ultimo_dueno', 'rol_invalido', 'dato_invalido'];
     for (var i = 0; i < codigos.length; i++) { if (texto.indexOf(codigos[i]) !== -1) { return new Fallo(codigos[i]); } }
@@ -306,7 +318,7 @@
   }
   function rpc(fn, args) {
     return sb.rpc(fn, args || {}).then(function (r) {
-      if (r.error) { throw traducir(r.error); }
+      if (r.error) { throw traducir(r.error, r.status); }
       return r.data;
     }, function () { throw new Fallo('otro', 'No hay conexión con el servidor. Revisa tu internet.'); });
   }
@@ -2360,12 +2372,169 @@
     }).catch(function (e) { vaciar(zona); errorEn(zona, e); });
   };
 
+  /* ---------- Errores de la app y Visitas ---------- */
+  /* ÚNICO ADAPTADOR: aquí se traduce lo que devuelve el servidor a lo que pintan las dos secciones.
+     Si cambia la forma del JSON, solo se toca esto. */
+  var ADAPTADOR = {
+    errores: function (d) {
+      return ((d && (d.filas || d.errores)) || []).map(function (e) {
+        return { mensaje: String(e.mensaje || 'Sin mensaje'), pila: String(e.pila || ''), version: String(e.version || '—'), plataforma: String(e.plataforma || '—'),
+          ruta: String(e.ruta || '—'), veces: +e.veces || 0, cuentas: +e.personas || 0, primera: e.primera, ultima: e.ultima };
+      }).sort(function (a, b) { return (new Date(b.ultima).getTime() || 0) - (new Date(a.ultima).getTime() || 0); });
+    },
+    visitas: function (d) {
+      d = d || {};
+      return {
+        dias: (d.por_dia || d.dias || []).map(function (x) { return { dia: String(x.dia || '').slice(0, 10), sitio: String(x.sitio || ''), visitas: +x.visitas || 0, personas: +x.personas || 0 }; }),
+        rutas: (d.rutas || []).map(function (x) { return { sitio: String(x.sitio || ''), ruta: String(x.ruta || '—'), visitas: +x.visitas || 0 }; }),
+        origenes: (d.origenes || []).map(function (x) { return { origen: String(x.origen || 'Directo o sin dato'), visitas: +x.visitas || 0 }; })
+      };
+    }
+  };
+  var diasElegidos = { errores: 7, visitas: 30 };
+  var SITIOS = [['portada', 'Portada'], ['app', 'App']];
+  var TOPE_FILAS = 10;
+
+  /* Selector de periodo + zona que se recarga. Sin función en el servidor, la sección lo dice y el resto del panel sigue igual. */
+  function porPeriodo(c, vivo, o) {
+    var selector = h('div', { class: 'segmento periodo', role: 'group', 'aria-label': '¿Cuántos días?' });
+    var zona = h('div', { class: 'bloque zona-periodo' });
+    var pedido = 0;
+    o.periodos.forEach(function (n) {
+      selector.appendChild(h('button', { type: 'button', 'data-dias': n, text: n === 1 ? '1 día' : n + ' días', on: { click: function () {
+        if (diasElegidos[o.id] !== n) { diasElegidos[o.id] = n; cargar(); }
+      } } }));
+    });
+    agregar(vaciar(c), [selector, o.nota ? h('p', { class: 'nota-fija', text: o.nota }) : null, zona]);
+    function cargar() {
+      var mio = ++pedido, dias = diasElegidos[o.id];
+      Array.prototype.forEach.call(selector.children, function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-dias') === dias ? 'true' : 'false'); });
+      agregar(vaciar(zona), esqueleto());
+      return rpc(o.funcion, { p_dias: dias }).then(function (d) {
+        if (!vivo() || mio !== pedido) { return; }
+        o.pintar(vaciar(zona), ADAPTADOR[o.id](d), dias);
+      }).catch(function (e) {
+        if (!vivo() || mio !== pedido) { return; }
+        vaciar(zona);
+        if (e.codigo === 'no_disponible') { selector.hidden = true; zona.appendChild(vacioGrande(e.mensaje, null, o.id)); return; }
+        errorEn(zona, e);
+      });
+    }
+    return cargar();
+  }
+
+  function momento(iso, rotulo) {
+    return h('span', { class: 'celda celda-num' }, h('span', { class: 'rot', text: rotulo + ': ' }), cuando(iso));
+  }
+  function pintarErrores(zona, filas) {
+    var veces = filas.reduce(function (t, f) { return t + f.veces; }, 0);
+    if (!filas.length) { zona.appendChild(vacioGrande('Sin errores en este periodo.', null, 'listo')); return; }
+    zona.appendChild(h('p', { class: 'resumen-periodo' },
+      h('strong', { text: num(filas.length) }), filas.length === 1 ? ' error distinto · ' : ' errores distintos · ',
+      h('strong', { text: num(veces) }), veces === 1 ? ' vez en total' : ' veces en total'));
+    var lista = [];
+    filas.forEach(function (f, i) {
+      var idPila = 'pila-' + i;
+      var pila = h('div', { class: 'pila', id: idPila, hidden: true }, h('pre', { text: f.pila || 'No llegó la pila de este error.', tabindex: '0', 'aria-label': 'Pila del error' }));
+      var fila = h('button', { type: 'button', class: 'fila', 'aria-expanded': 'false', 'aria-controls': idPila, on: { click: function () {
+        var abre = pila.hidden;
+        pila.hidden = !abre; fila.setAttribute('aria-expanded', abre ? 'true' : 'false');
+      } } },
+        h('span', { class: 'celda-principal' }, h('span', { class: 'fila-titulo error-mensaje', text: f.mensaje })),
+        h('span', { class: 'celda' }, h('span', { class: 'rot', text: 'Versión: ' }), f.version, h('span', { class: 'fila-meta error-plataforma', text: f.plataforma })),
+        celda(f.ruta, 'Ruta'),
+        celda(num(f.veces), 'Veces', 'celda-num'),
+        celda(num(f.cuentas), 'Cuentas afectadas', 'celda-num'),
+        momento(f.primera, 'Primera vez'),
+        momento(f.ultima, 'Última vez'),
+        chevron());
+      lista.push(fila, pila);
+    });
+    zona.appendChild(tabla('t-errores', ['Mensaje', 'Versión', 'Ruta', 'Veces', 'Cuentas', 'Primera vez', 'Última vez'], lista, true));
+  }
+  RENDER.errores = function (c, vivo) {
+    return porPeriodo(c, vivo, { id: 'errores', funcion: 'admin_errores_app', periodos: [1, 7, 30], pintar: pintarErrores });
+  };
+
+  /* Todos los días del periodo, también los que no tuvieron visitas. */
+  function serieDeDias(filas, n) {
+    var fin = isoLocal(new Date()), por = {};
+    filas.forEach(function (x) {
+      if (x.dia > fin) { fin = x.dia; }
+      var d = por[x.dia] || (por[x.dia] = {});
+      d[x.sitio] = (d[x.sitio] || 0) + x.visitas;
+    });
+    var p = fin.split('-'), serie = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var dia = isoLocal(new Date(+p[0], +p[1] - 1, +p[2] - i));
+      serie.push({ dia: dia, portada: (por[dia] || {}).portada || 0, app: (por[dia] || {}).app || 0 });
+    }
+    return serie;
+  }
+  function diaDeSerie(dia) { return diaCorto(dia + 'T12:00:00'); }
+  function graficaVisitas(serie) {
+    var max = 0, total = 0, mejor = serie[0];
+    serie.forEach(function (x) {
+      var t = x.portada + x.app;
+      total += t;
+      if (t > max) { max = t; mejor = x; }
+    });
+    var barras = h('div', { class: 'visitas-barras', role: 'img', 'aria-label': 'Visitas por día: ' + num(total) + ' en ' + serie.length + ' días. El día con más fue el ' +
+      diaDeSerie(mejor.dia) + ', con ' + num(max) + '. Los números de cada día están en la tabla de abajo.' });
+    serie.forEach(function (x) {
+      var col = h('span', { class: 'visitas-dia', title: diaDeSerie(x.dia) + ': portada ' + num(x.portada) + ', app ' + num(x.app) });
+      SITIOS.forEach(function (s) {
+        if (!x[s[0]]) { return; }
+        var tramo = h('span', { class: 'visitas-tramo sitio-' + s[0] });
+        tramo.style.height = (x[s[0]] / max * 100) + '%';
+        col.appendChild(tramo);
+      });
+      barras.appendChild(col);
+    });
+    var cuerpo = h('tbody', null, serie.slice().reverse().map(function (x) {
+      return h('tr', null, h('th', { scope: 'row', text: diaDeSerie(x.dia) }), h('td', { text: num(x.portada) }), h('td', { text: num(x.app) }));
+    }));
+    return h('div', { class: 'visitas-grafica' },
+      h('ul', { class: 'leyenda' }, SITIOS.map(function (s) { return h('li', null, h('span', { class: 'muestra sitio-' + s[0], 'aria-hidden': 'true' }), s[1]); })),
+      h('p', { class: 'visitas-max', text: 'Máximo en un día: ' + num(max) }),
+      barras,
+      h('div', { class: 'consumo-ejes', 'aria-hidden': 'true' }, h('span', { text: diaDeSerie(serie[0].dia) }), h('span', { text: diaDeSerie(serie[serie.length - 1].dia) })),
+      h('details', { class: 'det visitas-tabla' }, h('summary', { text: 'Ver los números en una tabla' }),
+        h('table', null, h('caption', { class: 'oculto-visual', text: 'Visitas por día y por sitio' }),
+          h('thead', null, h('tr', null, h('th', { scope: 'col', text: 'Día' }), h('th', { scope: 'col', text: 'Portada' }), h('th', { scope: 'col', text: 'App' }))), cuerpo)));
+  }
+  function losPrimeros(filas) { return filas.slice().sort(function (a, b) { return b.visitas - a.visitas; }).slice(0, TOPE_FILAS); }
+  function pintarVisitas(zona, d, dias) {
+    if (!d.dias.length && !d.rutas.length && !d.origenes.length) { zona.appendChild(vacioGrande('Sin visitas en este periodo.', null, 'visitas')); return; }
+    zona.appendChild(h('div', { class: 'visitas-totales' }, SITIOS.map(function (s) {
+      var filas = d.dias.filter(function (x) { return x.sitio === s[0]; });
+      var v = filas.reduce(function (t, x) { return t + x.visitas; }, 0), p = filas.reduce(function (t, x) { return t + x.personas; }, 0);
+      return h('div', { class: 'cifra', 'data-sitio': s[0] }, h('p', { class: 'cifra-valor', text: num(v) }), h('p', { class: 'cifra-rotulo', text: 'Visitas a la ' + s[1].toLowerCase() }),
+        h('p', { class: 'cifra-sub', text: num(p) + ' personas, sumadas día por día' }));
+    })));
+    zona.appendChild(h('div', { class: 'bloque' }, titulo('Visitas por día'), graficaVisitas(serieDeDias(d.dias, dias))));
+    var rutas = losPrimeros(d.rutas).map(function (x) {
+      return h('div', { class: 'fila' }, h('span', { class: 'celda-principal' }, h('span', { class: 'fila-titulo', text: x.ruta })),
+        celda(PIEZAS[x.sitio] || bonito(x.sitio), 'Sitio'), celda(num(x.visitas), 'Visitas', 'celda-num'));
+    });
+    var origenes = losPrimeros(d.origenes).map(function (x) {
+      return h('div', { class: 'fila' }, h('span', { class: 'celda-principal' }, h('span', { class: 'fila-titulo', text: x.origen })), celda(num(x.visitas), 'Visitas', 'celda-num'));
+    });
+    zona.appendChild(h('div', { class: 'dos-columnas' },
+      h('div', { class: 'bloque' }, titulo('Rutas con más visitas'), rutas.length ? tabla('t-rutas', ['Ruta', 'Sitio', 'Visitas'], rutas) : h('p', { class: 'vacio', text: 'No hay rutas anotadas.' })),
+      h('div', { class: 'bloque' }, titulo('¿De dónde llegan?'), origenes.length ? tabla('t-origenes', ['Origen', 'Visitas'], origenes) : h('p', { class: 'vacio', text: 'No hay orígenes anotados.' }))));
+  }
+  RENDER.visitas = function (c, vivo) {
+    return porPeriodo(c, vivo, { id: 'visitas', funcion: 'admin_visitas', periodos: [7, 30, 90], pintar: pintarVisitas,
+      nota: 'Conteo propio, sin cookies; «personas» es aproximado.' });
+  };
+
   /* ---------- Accesos ---------- */
   /* «Control: Resumen, Personas · Solo ver: Reportes · Sin acceso: Accesos» */
   function resumenPermisos(p) {
     var por = { 2: [], 1: [], 0: [] };
-    SECCIONES.forEach(function (s) { por[(p && p[s.id]) | 0].push(NOMBRE_SECCION[s.id]); });
-    if (por[2].length === SECCIONES.length) { return 'Control en todo'; }
+    CON_PERMISO.forEach(function (s) { por[(p && p[s.id]) | 0].push(NOMBRE_SECCION[s.id]); });
+    if (por[2].length === CON_PERMISO.length) { return 'Control en todo'; }
     return [2, 1, 0].filter(function (n) { return por[n].length; }).map(function (n) { return (n === 2 ? 'Control' : (n === 1 ? 'Solo ver' : 'Sin acceso')) + ': ' + por[n].join(', '); }).join(' · ');
   }
   var AVISO_DUENO = 'Un dueño puede dar y quitar accesos y cambiarlo todo, incluso el dinero que se muestra. Dalo solo a quien de verdad lo necesite.';
@@ -2410,7 +2579,7 @@
     var alertaDueno = h('p', { class: 'alerta-campo', hidden: true }, icono('alerta', 14), AVISO_DUENO);
     var matriz = h('div', { class: 'matriz' });
     var selects = {};
-    SECCIONES.forEach(function (s) {
+    CON_PERMISO.forEach(function (s) {
       var sel = h('select', { id: 'nivel-' + s.id, 'aria-label': NOMBRE_SECCION[s.id] }, (s.id === 'accesos' ? [0, 1] : [0, 1, 2]).map(function (n) { return h('option', { value: n, text: NIVELES[n] }); }));
       selects[s.id] = sel;
       matriz.appendChild(h('label', { for: 'nivel-' + s.id, text: s.titulo })); matriz.appendChild(sel);
@@ -2430,7 +2599,7 @@
       var c = correo.value.trim();
       if (!c || c.indexOf('@') < 1) { err.textContent = 'Escribe el correo completo de la persona.'; err.hidden = false; return; }
       var args = { p_correo: c, p_rol: rol.value };
-      if (rol.value === 'a_medida') { var p = {}; SECCIONES.forEach(function (s) { p[s.id] = +selects[s.id].value; }); args.p_permisos = p; }
+      if (rol.value === 'a_medida') { var p = {}; CON_PERMISO.forEach(function (s) { p[s.id] = +selects[s.id].value; }); args.p_permisos = p; }
       confirmar('Dar acceso', 'Se le dará a ' + c + ' el rol «' + ROLES[rol.value].n + '». Ya debe tener cuenta en MiSan. ' + (rol.value === 'dueno' ? AVISO_DUENO + ' ' : '') + 'Queda anotado en la bitácora.', 'Dar acceso', rol.value === 'dueno', b).then(function (si) {
         if (!si) { return; }
         b.disabled = true;

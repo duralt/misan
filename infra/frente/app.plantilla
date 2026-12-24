@@ -9,9 +9,46 @@ __APP_HOST__ {
 		-Server
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		# Solo «frame-ancestors»: una política más estricta rompe CanvasKit de Flutter.
 		Content-Security-Policy "frame-ancestors 'none'"
+	}
+
+	# Registro de accesos para contar visitas sin cookies ni terceros (lo resume visitas.py). Solo cargas de página y
+	# solo estos campos: hora, estado, sitio, ruta sin parámetros, utm_source, sitio que refiere (sin ruta), agente e IP
+	# (la IP no sale del servidor). Gira cada día y nada dura más de 7 (roll_keep_for + visitas.py).
+	@no_pagina not {
+		method GET
+		path /
+	}
+	log_skip @no_pagina
+	log_append sitio app
+	log_append ruta {http.request.orig_uri.path}
+	log_append utm {http.request.uri.query.utm_source}
+	log_append ref {http.request.header.Referer}
+	log_append agente {http.request.header.User-Agent}
+	log_append ip {http.request.remote.host}
+	log {
+		output file /var/log/misan/__ENTORNO__/accesos.log {
+			mode 0644
+			roll_size 20MiB
+			roll_at 04:00
+			roll_uncompressed
+			roll_keep 20
+			roll_keep_for 144h
+		}
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				user_id delete
+				duration delete
+				size delete
+				bytes_read delete
+				ref regexp "^([A-Za-z][A-Za-z0-9+.-]*://[^/?#]*).*$" "$1"
+			}
+		}
 	}
 
 	# ¿Hay una versión publicada? (si «actual» no existe o no tiene index.html, no coincide)

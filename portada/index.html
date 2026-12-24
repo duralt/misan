@@ -37,7 +37,7 @@ function tr(s,v){return v?s.replace(/\{(\w+)\}/g,function(_,k){return v[k]}):s}
 @font-face{font-family:'IBM Plex Sans';src:url(fuentes/plex-700.e8f3af3b.woff2) format('woff2');font-weight:700;font-style:normal;font-display:swap}
 :root{--tinta:#241612;--tinta-s:#6E5148;--papel:#F7F2EE;--hoja:#FFFCFA;--borde:#EAD9CF;--contorno:#8E7A70;--rojo:#A8341F;--rojo-o:#7A2416;--ambar:#F2B33D;--ambar-c:#FCEBC2;--claro:#E9DCD5;--claro2:#CDB8AE;--error:#8C1D18;--tit:Fraunces,Georgia,serif;--txt:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light;accent-color:#A8341F;scrollbar-color:#8E7A70 #F7F2EE}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#241612;color:#241612;font-family:var(--txt);font-size:16px;line-height:1.5;overflow-wrap:break-word;caret-color:#A8341F}
+body{margin:0;background:#241612;color:#241612;font-family:var(--txt);font-size:1rem;line-height:1.5;overflow-wrap:break-word;caret-color:#A8341F}
 ::selection{background:#F2B33D;color:#241612}
 a{color:#7A2416;text-underline-offset:4px;text-decoration-thickness:1px}
 a:hover{color:#241612}
@@ -55,16 +55,16 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .pagina{background:#F7F2EE}
 .w{max-width:640px;margin:0 auto;box-sizing:border-box;padding:0 20px}
 h1,h2,h3{margin:0;font-family:var(--tit);font-weight:700;letter-spacing:-.02em;text-wrap:balance}
-h2.t2{font-size:31px;line-height:1.06;letter-spacing:-.03em}
+h2.t2{font-size:1.9375rem;line-height:1.06;letter-spacing:-.03em}
 main>section>.w{padding-top:56px;padding-bottom:56px}
 .cifra,.monto,output{font-variant-numeric:tabular-nums}
 .rd{font-size:.6em;font-weight:500;margin-right:.08em}
 
 /* Botón principal (una sola forma en toda la página) */
-.boton{min-height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 24px;border-radius:16px;background:#A8341F;color:#FFFCFA!important;font-size:17px;font-weight:600;text-decoration:none;text-align:center}
+.boton{min-height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 24px;border-radius:16px;background:#A8341F;color:#FFFCFA!important;font-size:1.0625rem;font-weight:600;text-decoration:none;text-align:center}
 .boton svg{flex:none}
 .boton-claro{background:#F7F2EE;color:#7A2416!important}
-.micro{margin:0;font-size:13px;line-height:1.45;color:#6E5148;text-align:center}
+.micro{margin:0;font-size:.8125rem;line-height:1.45;color:#6E5148;text-align:center}
 .oscuro .micro{color:#E9DCD5}
 .oscuro .claro .micro{color:#6E5148}
 
@@ -73,17 +73,17 @@ main>section>.w{padding-top:56px;padding-bottom:56px}
 main>section.hero>.w{padding-top:14px;padding-bottom:40px}
 .cab-sitio{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .cab-sitio nav{display:flex;align-items:center;gap:2px}
-.cab-sitio nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 10px;font-size:15px;font-weight:600;white-space:nowrap}
+.cab-sitio nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 10px;font-size:.9375rem;font-weight:600;white-space:nowrap}
 .cab-sitio nav a.entrar{margin-left:6px;padding:0 18px;border-radius:999px;border:1.5px solid rgba(247,242,238,.6);text-decoration:none}
 .hero-txt{margin-top:26px}
-.gancho{margin:0;font-family:var(--tit);font-size:21px;line-height:1.25;font-weight:600;letter-spacing:-.01em;color:#E9DCD5}
+.gancho{margin:0;font-family:var(--tit);font-size:1.3125rem;line-height:1.25;font-weight:600;letter-spacing:-.01em;color:#E9DCD5}
 .gancho em,.e-narra em{font-style:italic;color:#F2B33D}
-.hero h1{margin-top:8px;font-size:34px;line-height:1.05;letter-spacing:-.02em;color:#F7F2EE}
+.hero h1{margin-top:8px;font-size:2.125rem;line-height:1.05;letter-spacing:-.02em;color:#F7F2EE}
 .calc{margin-top:26px}
 .hoja{background:#FFFCFA;color:#241612;border-radius:24px;padding:18px 16px 22px}
 .hoja-cab{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
-.hoja-t{font-size:22px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
-.hoja-ej{margin:0;font-size:14px;line-height:1.4;color:#6E5148}
+.hoja-t{font-size:1.375rem;line-height:1.15;font-weight:600;letter-spacing:-.01em}
+.hoja-ej{margin:0;font-size:.875rem;line-height:1.4;color:#6E5148}
 .hoja-ej a{font-weight:600;white-space:nowrap}
 
 /* La ronda (firma de MiSan): puestos numerados unidos por una raya; llena hasta tu turno, punteada después */
@@ -92,38 +92,38 @@ main>section.hero>.w{padding-top:14px;padding-bottom:40px}
 .puesto::after{content:"";position:absolute;top:39px;left:calc(50% + 22px);right:calc(-50% + 22px);border-top:2px solid #CDB8AE}
 .puesto.tu::after,.puesto.despues::after{border-top-style:dashed;border-top-color:#D9C4B8}
 .puesto.fin-cel::after,.puesto:last-child::after{display:none}
-.p-num{position:relative;z-index:1;width:46px;height:46px;box-sizing:border-box;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:var(--tit);font-size:19px;font-weight:600;line-height:1}
+.p-num{position:relative;z-index:1;width:46px;height:46px;box-sizing:border-box;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:var(--tit);font-size:1.1875rem;font-weight:600;line-height:1}
 .antes .p-num{background:#EAD9CF;color:#6E5148}
 .tu .p-num{background:#A8341F;color:#FFFCFA;box-shadow:0 0 0 3px #FFFCFA,0 0 0 5px #A8341F}
 .despues .p-num{background:#FFFCFA;border:1.5px solid rgba(142,122,112,.6);color:#241612}
 @media (hover:hover){.puesto:not(.tu):hover .p-num{border-color:#241612}}
-.p-tu{position:absolute;z-index:2;top:3px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:6px;background:#A8341F;color:#FFFCFA;font-size:12px;font-weight:700;line-height:1.35}
-.p-fecha{min-height:17px;font-size:13px;line-height:1.3;color:#6E5148;font-variant-numeric:tabular-nums;white-space:nowrap}
+.p-tu{position:absolute;z-index:2;top:3px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:6px;background:#A8341F;color:#FFFCFA;font-size:.75rem;font-weight:700;line-height:1.35}
+.p-fecha{min-height:17px;font-size:.8125rem;line-height:1.3;color:#6E5148;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tu .p-fecha{color:#7A2416;font-weight:700}
-.antes-que{margin:8px 0 0;font-size:14px;line-height:1.45;color:#6E5148}
+.antes-que{margin:8px 0 0;font-size:.875rem;line-height:1.45;color:#6E5148}
 .res{margin-top:14px;padding-top:14px;border-top:1px solid #EAD9CF}
 .res p{margin:0}
-.res-l{font-size:15px;color:#6E5148}
-.res-fecha{margin-top:2px!important;font-size:31px;line-height:1.08;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums;text-wrap:balance}
-.res-llegan{margin-top:8px!important;font-size:21px;line-height:1.25;font-weight:600;color:#A8341F}
-.res-nota{margin-top:6px!important;font-size:14px;line-height:1.45;color:#6E5148}
+.res-l{font-size:.9375rem;color:#6E5148}
+.res-fecha{margin-top:2px!important;font-size:1.9375rem;line-height:1.08;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums;text-wrap:balance}
+.res-llegan{margin-top:8px!important;font-size:1.3125rem;line-height:1.25;font-weight:600;color:#A8341F}
+.res-nota{margin-top:6px!important;font-size:.875rem;line-height:1.45;color:#6E5148}
 .accion{margin-top:18px;display:flex;flex-direction:column;gap:8px}
 
 /* Los datos del san */
 .datos{margin-top:24px;padding-top:20px;border-top:1px solid #EAD9CF}
-.datos-t{font-size:20px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
-.datos-p{margin:4px 0 0;font-size:14px;line-height:1.45;color:#6E5148}
+.datos-t{font-size:1.25rem;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.datos-p{margin:4px 0 0;font-size:.875rem;line-height:1.45;color:#6E5148}
 .ctrl{margin-top:20px}
 .ctrl-fila{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.ctrl-l{display:block;font-size:15px;font-weight:600;line-height:1.35}
-.ctrl-n{display:block;font-size:13px;font-weight:400;line-height:1.4;color:#6E5148}
+.ctrl-l{display:block;font-size:.9375rem;font-weight:600;line-height:1.35}
+.ctrl-n{display:block;font-size:.8125rem;font-weight:400;line-height:1.4;color:#6E5148}
 p.ctrl-n{margin:8px 0 0}
 .paso{display:flex;align-items:center;gap:6px;flex:none}
 .paso button{width:48px;height:48px;border-radius:14px;border:1.5px solid #EAD9CF;background:#F7F2EE;color:#241612;display:flex;align-items:center;justify-content:center;padding:0}
 .paso button.mas{background:#241612;border-color:#241612;color:#F7F2EE}
-.paso output{min-width:52px;text-align:center;font-size:24px;font-weight:600;line-height:1}
+.paso output{min-width:52px;text-align:center;font-size:1.5rem;font-weight:600;line-height:1}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.chip{min-height:48px;padding:0 14px;border-radius:14px;border:1.5px solid #EAD9CF;background:#FFFCFA;color:#241612;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.chip{min-height:48px;padding:0 14px;border-radius:14px;border:1.5px solid #EAD9CF;background:#FFFCFA;color:#241612;font-size:.9375rem;font-weight:600;font-variant-numeric:tabular-nums}
 .chip[aria-pressed=true]{background:#241612;border-color:#241612;color:#F7F2EE}
 .chips-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .chips-3 .chip{padding:0 4px;white-space:nowrap}
@@ -132,16 +132,16 @@ p.ctrl-n{margin:8px 0 0}
 .otro[data-estado=ok]{border-style:solid;border-color:#241612}
 .otro[data-estado=mal]{border-style:solid;border-color:#8C1D18}
 .otro:focus-within{outline:3px solid #241612;outline-offset:3px}
-.otro>span{font-size:15px;font-weight:600;color:#7A2416}
-#otro-monto{flex:1 1 auto;min-width:0;width:100%;height:44px;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;font-weight:600;padding:0;font-variant-numeric:tabular-nums}
+.otro>span{font-size:.9375rem;font-weight:600;color:#7A2416}
+#otro-monto{flex:1 1 auto;min-width:0;width:100%;height:44px;border:0;background:transparent;color:inherit;font:inherit;font-size:1rem;font-weight:600;padding:0;font-variant-numeric:tabular-nums}
 #otro-monto::placeholder{color:#6E5148;opacity:1}
 #otro-monto:focus-visible{outline:none}
-#primer-cobro{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;line-height:45px;text-align:left;margin-top:10px;min-height:48px;box-sizing:border-box;width:100%;border-radius:14px;border:1.5px solid #B7A59B;background:#F7F2EE;color:#241612;font:inherit;font-size:16px;font-weight:600;padding:0 14px;font-variant-numeric:tabular-nums}
-.msg{margin:6px 0 0;display:flex;align-items:flex-start;gap:6px;font-size:14px;line-height:1.4;font-weight:600;color:#8C1D18}
+#primer-cobro{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;line-height:45px;text-align:left;margin-top:10px;min-height:48px;box-sizing:border-box;width:100%;border-radius:14px;border:1.5px solid #B7A59B;background:#F7F2EE;color:#241612;font:inherit;font-size:1rem;font-weight:600;padding:0 14px;font-variant-numeric:tabular-nums}
+.msg{margin:6px 0 0;display:flex;align-items:flex-start;gap:6px;font-size:.875rem;line-height:1.4;font-weight:600;color:#8C1D18}
 .msg:empty{display:none}
 .msg::before{content:"";flex:none;width:16px;height:16px;margin-top:1px;border-radius:50%;background:#8C1D18 url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNic+PHBhdGggZD0nTTggNC4ydjQuNk04IDExLjN2LjInIHN0cm9rZT0nI2ZmZicgc3Ryb2tlLXdpZHRoPScyJyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz48L3N2Zz4=") center/16px no-repeat}
 .notas{margin-top:22px;padding-top:16px;border-top:1px solid #EAD9CF}
-.notas p{margin:0;font-size:14px;line-height:1.5;color:#6E5148}
+.notas p{margin:0;font-size:.875rem;line-height:1.5;color:#6E5148}
 .notas p+p{margin-top:8px}
 .notas strong{color:#241612;font-weight:600}
 
@@ -150,21 +150,21 @@ p.ctrl-n{margin:8px 0 0}
 @media (max-width:1023.98px){
  html.js .barra{position:fixed;z-index:20;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom)) 16px;background:#241612;color:#F7F2EE;box-shadow:0 -10px 24px -14px rgba(36,22,18,.7);transform:translateY(110%);visibility:hidden;transition:transform 260ms cubic-bezier(.2,.7,.3,1),visibility 0s linear 260ms}
  html.js.con-barra .barra{transform:none;visibility:visible;transition:transform 260ms cubic-bezier(.2,.7,.3,1)}
- .barra-t{margin:0;min-width:0;display:flex;flex-direction:column;font-size:13px;line-height:1.35}
+ .barra-t{margin:0;min-width:0;display:flex;flex-direction:column;font-size:.8125rem;line-height:1.35}
  .barra-t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .barra-2{font-weight:600;color:#F2B33D}
- .barra .boton{min-height:48px;padding:0 16px;font-size:15px;border-radius:14px;flex:none}
+ .barra .boton{min-height:48px;padding:0 16px;font-size:.9375rem;border-radius:14px;flex:none}
  footer .w{padding-bottom:96px!important}
 }
 
 /* Metas */
 .metas{background:#A8341F;color:#F7F2EE}
 .metas-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.meta{min-height:46px;padding:0 16px 0 12px;display:inline-flex;align-items:center;gap:8px;border-radius:999px;border:1.5px solid rgba(247,242,238,.6);background:transparent;color:#F7F2EE;font-size:15px;font-weight:600}
+.meta{min-height:46px;padding:0 16px 0 12px;display:inline-flex;align-items:center;gap:8px;border-radius:999px;border:1.5px solid rgba(247,242,238,.6);background:transparent;color:#F7F2EE;font-size:.9375rem;font-weight:600}
 .meta[aria-pressed=true]{background:#F7F2EE;border-color:#F7F2EE;color:#7A2416}
-.meta-frase{margin:26px 0 0;min-height:3.4em;font-family:var(--tit);font-size:29px;line-height:1.13;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+.meta-frase{margin:26px 0 0;min-height:3.4em;font-family:var(--tit);font-size:1.8125rem;line-height:1.13;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
 .con-misan{color:#F2B33D}
-.enlace{margin-top:14px;min-height:44px;display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:600}
+.enlace{margin-top:14px;min-height:44px;display:inline-flex;align-items:center;gap:8px;font-size:1rem;font-weight:600}
 
 /* Cómo funciona: tres pasos fijos, la película y los vídeos */
 .como{background:#F7F2EE}
@@ -174,16 +174,16 @@ p.ctrl-n{margin:8px 0 0}
 .pasos li:nth-child(2)::before{background:#A8341F}
 .pasos li:nth-child(3)::before{background:#F2B33D}
 .pasos li:not(:last-child)::after{content:"";position:absolute;left:6px;top:24px;bottom:2px;border-left:2px solid #D9C4B8}
-.pasos h3{font-size:21px;line-height:1.2;font-weight:600}
-.pasos p{margin:4px 0 0;font-size:16px;line-height:1.5;color:#4A3630}
+.pasos h3{font-size:1.3125rem;line-height:1.2;font-weight:600}
+.pasos p{margin:4px 0 0;font-size:1rem;line-height:1.5;color:#4A3630}
 .peli{margin-top:36px;background:#241612;color:#F7F2EE;border-radius:24px;padding:20px 0 16px;overflow:hidden}
-.peli-t{padding:0 20px;font-size:22px;line-height:1.2;font-weight:600;color:#F7F2EE}
-.peli .e-narra{display:grid;margin-top:10px;padding:0 20px;min-height:2.3em;font-family:var(--tit);font-size:21px;line-height:1.12;font-weight:600;letter-spacing:-.015em;color:#F7F2EE}
+.peli-t{padding:0 20px;font-size:1.375rem;line-height:1.2;font-weight:600;color:#F7F2EE}
+.peli .e-narra{display:grid;margin-top:10px;padding:0 20px;min-height:2.3em;font-family:var(--tit);font-size:1.3125rem;line-height:1.12;font-weight:600;letter-spacing:-.015em;color:#F7F2EE}
 .peli .e-narra>p{grid-area:1/1;margin:0;align-self:end;text-wrap:balance}
 .peli .e-narra span{color:#F2B33D}
 .peli-escena{position:relative;margin-top:12px}
 .peli .e-escena{position:relative;overflow:hidden;container-type:inline-size}
-.peli-boton{position:absolute;z-index:3;right:12px;bottom:12px;min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 16px 0 14px;border-radius:999px;border:1.5px solid rgba(247,242,238,.45);background:rgba(36,22,18,.86);color:#F7F2EE;font-size:14px;font-weight:600}
+.peli-boton{position:absolute;z-index:3;right:12px;bottom:12px;min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 16px 0 14px;border-radius:999px;border:1.5px solid rgba(247,242,238,.45);background:rgba(36,22,18,.86);color:#F7F2EE;font-size:.875rem;font-weight:600}
 .peli-boton svg{display:none}
 .peli[data-estado=corre] .ic-pausa,.peli[data-estado=espera] .ic-pausa,.peli[data-estado=pausa] .ic-seguir,.peli[data-estado=quieta] .ic-seguir,.peli[data-estado=fin] .ic-otra{display:block}
 .pzc{display:flex;align-items:center;gap:8px;margin-top:14px;padding:0 20px}
@@ -192,23 +192,23 @@ p.ctrl-n{margin:8px 0 0}
 .peli.quieta,.peli.quieta *,.peli.quieta *::before,.peli.quieta *::after{animation:none!important}
 .vd{margin-top:40px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"cab" "esc" "lis";gap:14px}
 .vd-cab{grid-area:cab}.vd-escena{grid-area:esc}.vd-lista{grid-area:lis}
-.vd-t{font-size:24px;line-height:1.15;font-weight:600}
-.vd-p{margin:6px 0 0;font-size:16px;line-height:1.45;color:#4A3630}
+.vd-t{font-size:1.5rem;line-height:1.15;font-weight:600}
+.vd-p{margin:6px 0 0;font-size:1rem;line-height:1.45;color:#4A3630}
 .vd-escena{position:relative;display:flex;justify-content:center;background:#241612;border-radius:20px;overflow:hidden}
 .vd-escena video{display:block;aspect-ratio:9/16;height:min(64vh,560px,calc((100vw - 40px)*16/9));max-width:100%;background:#241612}
 .vd-play{position:absolute;inset:0;margin:auto;width:80px;height:80px;border-radius:50%;border:0;background:#F2B33D;color:#241612;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 26px -6px rgba(0,0,0,.45)}
 .vd-play svg{width:34px;height:34px;margin-left:4px}
 .vd-play[hidden],.vd-error[hidden]{display:none}
-.vd-error{position:absolute;left:16px;right:16px;bottom:16px;margin:0;padding:12px 14px;border-radius:14px;background:#FFFCFA;color:#8C1D18;font-size:15px;line-height:1.4;font-weight:600}
+.vd-error{position:absolute;left:16px;right:16px;bottom:16px;margin:0;padding:12px 14px;border-radius:14px;background:#FFFCFA;color:#8C1D18;font-size:.9375rem;line-height:1.4;font-weight:600}
 .vd-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .vd-item{width:100%;min-height:76px;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:8px 16px 8px 8px;border-radius:18px;border:1.5px solid #EAD9CF;background:#FFFCFA;color:#241612;text-align:left}
 .vd-item[aria-pressed=true]{border-color:#241612;background:#241612;color:#F7F2EE}
 .vd-item img{width:34px;height:60px;flex:none;border-radius:7px;object-fit:cover;background:#EAD9CF}
 .vd-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.vd-n{font-size:16px;font-weight:600;line-height:1.25}
-.vd-s{font-size:14px;line-height:1.35;color:#6E5148}
+.vd-n{font-size:1rem;font-weight:600;line-height:1.25}
+.vd-s{font-size:.875rem;line-height:1.35;color:#6E5148}
 .vd-item[aria-pressed=true] .vd-s{color:#E9DCD5}
-.vd-d{flex:none;max-width:6.5em;text-align:right;font-size:14px;line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums}
+.vd-d{flex:none;max-width:6.5em;text-align:right;font-size:.875rem;line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums}
 .vd-completo{display:block;font-weight:700}
 
 /* Lo que MiSan hace / ¿Para quién es?: renglones de libreta (sin números ni sellos) */
@@ -216,12 +216,12 @@ p.ctrl-n{margin:8px 0 0}
 .hace h2>span{color:#A8341F}
 .lista{list-style:none;margin:26px 0 0;padding:0;border-top:2px solid #241612}
 .lista li{padding:18px 0 20px;border-bottom:1px solid #D9C4B8}
-.lista h3{font-size:21px;line-height:1.2;font-weight:600}
-.lista p{margin:6px 0 0;font-size:16px;line-height:1.5;color:#4A3630}
+.lista h3{font-size:1.3125rem;line-height:1.2;font-weight:600}
+.lista p{margin:6px 0 0;font-size:1rem;line-height:1.5;color:#4A3630}
 .lista a{font-weight:600}
-.pago-directo{margin-top:12px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.pago-directo{margin-top:12px;display:flex;align-items:center;gap:8px;font-size:.8125rem;font-weight:600}
 .pago-directo>span:not(.pd-linea){padding:7px 10px;border-radius:12px;background:#FFFCFA;border:1px solid #EAD9CF;white-space:nowrap}
-.pd-linea{position:relative;flex:0 1 96px;height:30px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;color:#6E5148;font-variant-numeric:tabular-nums}
+.pd-linea{position:relative;flex:0 1 96px;height:1.875rem;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;color:#6E5148;font-variant-numeric:tabular-nums}
 .pd-linea::before{content:"";position:absolute;left:0;right:6px;bottom:7px;border-top:2px solid #241612}
 .pd-linea::after{content:"";position:absolute;right:0;bottom:2px;border-left:8px solid #241612;border-top:6px solid transparent;border-bottom:6px solid transparent}
 .quien{background:#FFFCFA;border-top:1px solid #EAD9CF}
@@ -229,56 +229,56 @@ p.ctrl-n{margin:8px 0 0}
 /* Lo que MiSan es y lo que no es */
 .confia{background:#241612;color:#F7F2EE}
 .esno{margin-top:26px;display:grid;gap:30px}
-.esno h3{font-size:22px;line-height:1.2;font-weight:600;color:#F2B33D}
+.esno h3{font-size:1.375rem;line-height:1.2;font-weight:600;color:#F2B33D}
 .esno ul{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid rgba(247,242,238,.22)}
-.esno li{padding:14px 0;border-bottom:1px solid rgba(247,242,238,.22);font-size:16px;line-height:1.5;color:#E9DCD5}
-.esno strong{display:block;font-family:var(--tit);font-size:19px;line-height:1.25;font-weight:600;color:#F7F2EE;margin-bottom:2px}
-.reglas-p{margin:26px 0 0;font-size:16px;line-height:1.55;color:#E9DCD5}
+.esno li{padding:14px 0;border-bottom:1px solid rgba(247,242,238,.22);font-size:1rem;line-height:1.5;color:#E9DCD5}
+.esno strong{display:block;font-family:var(--tit);font-size:1.1875rem;line-height:1.25;font-weight:600;color:#F7F2EE;margin-bottom:2px}
+.reglas-p{margin:26px 0 0;font-size:1rem;line-height:1.55;color:#E9DCD5}
 .reglas-enl{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:0 22px}
-.reglas-enl a{min-height:44px;display:inline-flex;align-items:center;font-size:16px;font-weight:600}
+.reglas-enl a{min-height:44px;display:inline-flex;align-items:center;font-size:1rem;font-weight:600}
 
 /* Planes */
 .planes{background:#F7F2EE;border-top:1px solid #EAD9CF}
 .planes-filas{margin-top:26px;border-top:2px solid #241612}
 .plan{padding:20px 0 22px;border-bottom:1px solid #D9C4B8;display:flex;flex-direction:column;gap:8px}
-.plan h3{font-size:24px;line-height:1.15;font-weight:700}
+.plan h3{font-size:1.5rem;line-height:1.15;font-weight:700}
 .plan-ya h3{color:#A8341F}
-.plan p{margin:0;font-size:16px;line-height:1.5;color:#4A3630}
+.plan p{margin:0;font-size:1rem;line-height:1.5;color:#4A3630}
 .plan .boton{margin-top:8px}
 .promesas{list-style:none;margin:22px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
-.promesas li{position:relative;padding-left:30px;font-size:16px;line-height:1.5}
+.promesas li{position:relative;padding-left:30px;font-size:1rem;line-height:1.5}
 .promesas li::before{content:"";position:absolute;left:0;top:2px;width:20px;height:20px;border-radius:6px;background:#FCEBC2 url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMCAyMCc+PHBhdGggZD0nTTUuNSAxMC4zbDMgMyA2LTYuNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjN0EyNDE2JyBzdHJva2Utd2lkdGg9JzInIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCcvPjwvc3ZnPg==") center/20px no-repeat}
 
 /* Preguntas */
 .preguntas{background:#FFFCFA;border-top:1px solid #EAD9CF}
 .temas{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.tema{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #D9C4B8;background:#FFFCFA;color:#241612;font-size:15px;font-weight:600}
+.tema{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #D9C4B8;background:#FFFCFA;color:#241612;font-size:.9375rem;font-weight:600}
 .tema[aria-pressed=true]{background:#241612;border-color:#241612;color:#F7F2EE}
 .faq-cols{margin-top:22px}
 .faq-col{border-top:1.5px solid #241612}
 .faq-col2{border-top:0}
 .faq{border-bottom:1.5px solid #241612}
 .faq-q{width:100%;min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border:0;background:transparent;color:#241612;text-align:left}
-.faq-q>span:first-child{font-family:var(--tit);font-size:19px;line-height:1.25;font-weight:600}
+.faq-q>span:first-child{font-family:var(--tit);font-size:1.1875rem;line-height:1.25;font-weight:600}
 .faq-i{flex:none;width:36px;height:36px;border-radius:12px;background:#EAD9CF;color:#241612;display:flex;align-items:center;justify-content:center}
 .faq-i svg{width:16px;height:16px;transition:transform 250ms cubic-bezier(.2,.7,.3,1)}
 .faq-q[aria-expanded=true] .faq-i{background:#241612;color:#F7F2EE}
 .faq-q[aria-expanded=true] .faq-i svg{transform:rotate(45deg)}
-.faq-a{margin:0;padding:0 52px 18px 0;font-size:16px;line-height:1.6}
+.faq-a{margin:0;padding:0 52px 18px 0;font-size:1rem;line-height:1.6}
 
 /* Cierre y pie */
 .cierre{background:#A8341F;color:#F7F2EE}
-.cierre-t{margin:0;font-family:var(--tit);font-size:33px;line-height:1.08;font-weight:700;letter-spacing:-.03em;text-wrap:balance}
+.cierre-t{margin:0;font-family:var(--tit);font-size:2.0625rem;line-height:1.08;font-weight:700;letter-spacing:-.03em;text-wrap:balance}
 .cierre .boton{margin-top:26px}
 .cierre .micro{margin-top:8px}
-.ya{margin:14px 0 0;font-size:16px;text-align:center;color:#F7F2EE}
+.ya{margin:14px 0 0;font-size:1rem;text-align:center;color:#F7F2EE}
 .ya a{font-weight:600}
-.lema{margin:40px 0 0;display:flex;align-items:center;gap:10px;font-family:var(--tit);font-size:24px;line-height:1.1;font-weight:700;letter-spacing:-.02em;color:#F7F2EE}
+.lema{margin:40px 0 0;display:flex;align-items:center;gap:10px;font-family:var(--tit);font-size:1.5rem;line-height:1.1;font-weight:700;letter-spacing:-.02em;color:#F7F2EE}
 .lema svg{width:30px;height:30px}
 .pie{background:#241612;color:#E9DCD5}
-.pie .w{padding-top:28px;padding-bottom:32px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5}
+.pie .w{padding-top:28px;padding-bottom:32px;display:flex;flex-direction:column;gap:8px;font-size:.875rem;line-height:1.5}
 .pie p{margin:0}
-.pie-marca{font-family:var(--tit);font-size:18px;font-weight:700;color:#F7F2EE}
+.pie-marca{font-family:var(--tit);font-size:1.125rem;font-weight:700;color:#F7F2EE}
 .pie nav{display:flex;flex-wrap:wrap;gap:0 20px}
 .pie nav a{min-height:44px;display:inline-flex;align-items:center}
 
@@ -287,12 +287,22 @@ p.ctrl-n{margin:8px 0 0}
  *:not(.a-pedido):not(.a-pedido *),*:not(.a-pedido):not(.a-pedido *)::before,*:not(.a-pedido):not(.a-pedido *)::after{animation:none!important}
 }
 
+/* Letra del navegador agrandada en un celular (390 px con letra de 20 px o más). Con la letra normal no se aplica nunca:
+   los «em» de una @media son los de la letra del navegador, y 320 px son 20em. */
+@media (max-width:19.9em){
+ .chips-3{grid-template-columns:repeat(auto-fit,minmax(6rem,1fr))}
+ .p-fecha{white-space:normal;text-align:center;font-size:.75rem}
+ html.js .barra{flex-direction:column;align-items:stretch;gap:6px;padding-left:12px}
+ .barra-t{align-items:center}
+ footer .w{padding-bottom:176px!important}
+}
+
 @media (max-width:1023.98px){.solo-pc{display:none!important}}
 @media (min-width:1024px){
  .solo-cel{display:none!important}
  .w{max-width:1280px;padding:0 40px}
  main>section>.w{padding-top:104px;padding-bottom:104px}
- h2.t2{font-size:46px;letter-spacing:-.03em}
+ h2.t2{font-size:2.875rem;letter-spacing:-.03em}
  .tap:active{transform:scale(.985)}
  /* inicio */
  main>section.hero>.w{padding-top:22px;padding-bottom:72px}
@@ -301,31 +311,31 @@ p.ctrl-n{margin:8px 0 0}
  .cab-sitio nav a:not(.entrar):hover{text-decoration:underline}
  .cab-sitio nav a.entrar{margin-left:12px;padding:0 22px}
  .hero-txt{margin-top:40px;max-width:1080px}
- .gancho{font-size:30px}
- .hero h1{margin-top:10px;font-size:64px;line-height:1.04;letter-spacing:-.02em}
+ .gancho{font-size:1.875rem}
+ .hero h1{margin-top:10px;font-size:4rem;line-height:1.04;letter-spacing:-.02em}
  .calc{margin-top:44px}
  .hoja{border-radius:28px;padding:30px 36px 36px;display:grid;grid-template-columns:minmax(0,1fr) 360px;column-gap:48px;align-items:start}
  .hoja-cab,.ronda,.antes-que,.datos{grid-column:1/-1}
- .hoja-t{font-size:26px}
- .hoja-ej{font-size:15px}
+ .hoja-t{font-size:1.625rem}
+ .hoja-ej{font-size:.9375rem}
  .ronda{grid-template-columns:repeat(var(--cols-pc),minmax(0,1fr));margin-top:16px;row-gap:10px}
  .puesto{padding-top:20px;gap:8px}
- .p-num{width:58px;height:58px;border-radius:14px;font-size:24px}
+ .p-num{width:58px;height:58px;border-radius:14px;font-size:1.5rem}
  .puesto::after{top:49px;left:calc(50% + 29px);right:calc(-50% + 29px)}
  .puesto.fin-cel::after{display:block}
  .puesto.fin-pc::after,.puesto:last-child::after{display:none}
- .p-tu{top:4px;font-size:13px}
- .p-fecha{font-size:14px}
- .antes-que{font-size:15px}
+ .p-tu{top:4px;font-size:.8125rem}
+ .p-fecha{font-size:.875rem}
+ .antes-que{font-size:.9375rem}
  .res{grid-column:1;margin-top:22px;padding-top:22px}
- .res-l{font-size:17px}
- .res-fecha{font-size:54px;line-height:1.02;letter-spacing:-.035em}
- .res-llegan{font-size:28px}
- .res-nota{font-size:16px}
+ .res-l{font-size:1.0625rem}
+ .res-fecha{font-size:3.375rem;line-height:1.02;letter-spacing:-.035em}
+ .res-llegan{font-size:1.75rem}
+ .res-nota{font-size:1rem}
  .accion{grid-column:2;align-self:end;margin-top:22px;padding-top:22px}
  .datos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:32px;align-items:start;margin-top:30px;padding-top:26px}
  .datos-t,.datos-p,.notas{grid-column:1/-1}
- .datos-t{font-size:22px}
+ .datos-t{font-size:1.375rem}
  .ctrl{margin-top:22px}
  .datos-t{grid-row:1}.datos-p{grid-row:2}.notas{grid-row:5}
  .c-cuota{grid-column:1/4;grid-row:3}.c-freq{grid-column:4/7;grid-row:3}
@@ -338,19 +348,19 @@ p.ctrl-n{margin:8px 0 0}
  .metas .w{text-align:center}
  main>section.metas>.w{padding-top:96px;padding-bottom:96px}
  .metas-chips{justify-content:center;gap:10px;margin-top:28px}
- .meta{min-height:48px;padding:0 18px 0 14px;font-size:16px}
- .meta-frase{max-width:1000px;margin:48px auto 0;min-height:2.3em;font-size:48px;line-height:1.08}
+ .meta{min-height:48px;padding:0 18px 0 14px;font-size:1rem}
+ .meta-frase{max-width:1000px;margin:48px auto 0;min-height:2.3em;font-size:3rem;line-height:1.08}
  /* cómo funciona */
  .como h2.t2{text-align:left}
  .pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:40px;margin-top:36px}
  .pasos li{padding:30px 0 0}
  .pasos li::before{top:0}
  .pasos li:not(:last-child)::after{left:22px;right:-32px;top:6px;bottom:auto;border-left:0;border-top:2px solid #D9C4B8}
- .pasos h3{font-size:26px}
- .pasos p{font-size:17px}
+ .pasos h3{font-size:1.625rem}
+ .pasos p{font-size:1.0625rem}
  .peli{margin-top:56px;padding:28px 0 22px;border-radius:28px}
- .peli-t{padding:0 32px;font-size:26px}
- .peli .e-narra{padding:0 32px;font-size:32px;min-height:1.2em}
+ .peli-t{padding:0 32px;font-size:1.625rem}
+ .peli .e-narra{padding:0 32px;font-size:2rem;min-height:1.2em}
  .peli .e-narra>p{white-space:nowrap}
  .peli .e-narra>p.nr4{opacity:1}
  .peli.ra .e-narra .nr4{animation-name:pznr4_a}.peli.rb .e-narra .nr4{animation-name:pznr4_b}
@@ -363,42 +373,42 @@ p.ctrl-n{margin:8px 0 0}
  .vd-escena{aspect-ratio:16/9;border-radius:24px}
  .vd-escena video{height:100%;width:auto;max-width:100%}
  .vd-escena video.vd-h{width:100%;aspect-ratio:16/9}
- .vd-t{font-size:28px}
+ .vd-t{font-size:1.75rem}
  /* lo que hace / para quién */
  .lista{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:40px;margin-top:40px}
  .lista li{padding:24px 0 30px}
- .lista h3{font-size:24px}
- .lista p{font-size:17px}
+ .lista h3{font-size:1.5rem}
+ .lista p{font-size:1.0625rem}
  /* es / no es */
  .esno{margin-top:40px;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px}
- .esno h3{font-size:26px}
- .esno li{font-size:17px;padding:18px 0}
- .esno strong{font-size:22px}
- .reglas-p{margin-top:40px;max-width:900px;font-size:18px}
+ .esno h3{font-size:1.625rem}
+ .esno li{font-size:1.0625rem;padding:18px 0}
+ .esno strong{font-size:1.375rem}
+ .reglas-p{margin-top:40px;max-width:900px;font-size:1.125rem}
  /* planes */
  .planes-filas{margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:56px}
  .plan{padding:28px 0 32px}
- .plan h3{font-size:34px}
- .plan p{font-size:18px}
+ .plan h3{font-size:2.125rem}
+ .plan p{font-size:1.125rem}
  .plan .boton{align-self:flex-start;padding:0 30px}
  .promesas{margin-top:32px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
- .promesas li{font-size:17px}
+ .promesas li{font-size:1.0625rem}
  /* preguntas */
  .temas{margin-top:28px}
  .faq-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:64px;align-items:start;margin-top:30px}
  .faq-col2{border-top:1.5px solid #241612}
  .faq-q{min-height:76px;padding:14px 0}
- .faq-q>span:first-child{font-size:21px}
- .faq-a{font-size:17px}
+ .faq-q>span:first-child{font-size:1.3125rem}
+ .faq-a{font-size:1.0625rem}
  /* cierre y pie */
  .cierre .w{text-align:center}
  main>section.cierre>.w{padding-top:112px;padding-bottom:104px}
- .cierre-t{max-width:980px;margin:0 auto;font-size:56px;line-height:1.02}
- .cierre .boton{display:inline-flex;margin-top:40px;padding:0 32px;min-height:60px;font-size:18px}
- .lema{justify-content:center;margin-top:64px;font-size:34px}
+ .cierre-t{max-width:980px;margin:0 auto;font-size:3.5rem;line-height:1.02}
+ .cierre .boton{display:inline-flex;margin-top:40px;padding:0 32px;min-height:60px;font-size:1.125rem}
+ .lema{justify-content:center;margin-top:64px;font-size:2.125rem}
  .lema svg{width:44px;height:44px}
- .pie .w{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr) minmax(0,3fr);column-gap:56px;row-gap:8px;padding-top:56px;padding-bottom:56px;font-size:15px}
- .pie .w>:nth-child(1){grid-column:1;grid-row:1;font-size:20px}
+ .pie .w{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr) minmax(0,3fr);column-gap:56px;row-gap:8px;padding-top:56px;padding-bottom:56px;font-size:.9375rem}
+ .pie .w>:nth-child(1){grid-column:1;grid-row:1;font-size:1.25rem}
  .pie .w>:nth-child(2){grid-column:1;grid-row:2}
  .pie .w>:nth-child(3){grid-column:2;grid-row:1/3}
  .pie .w>:nth-child(4){grid-column:2;grid-row:3}
@@ -406,8 +416,8 @@ p.ctrl-n{margin:8px 0 0}
 }
 @media (min-width:1024px) and (max-width:1279.98px){
  .hoja{grid-template-columns:minmax(0,1fr) 320px;column-gap:32px}
- .res-fecha{font-size:46px}
- .hero h1{font-size:58px}
+ .res-fecha{font-size:2.875rem}
+ .hero h1{font-size:3.625rem}
 }
 
 /* == película: escenas de celular (390 × 460) y de escritorio (1200 × 460); clases animadas y sus @keyframes (dobles _a/_b para «Ver de nuevo») == */
@@ -852,8 +862,13 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <link rel="alternate" hreflang="x-default" href="https://misan.do/">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icono-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://misan.do/#organizacion","name":"MiSan","url":"https://misan.do/","logo":"https://misan.do/icono-512.png","email":"info@misan.do"},{"@type":"WebSite","@id":"https://misan.do/#sitio","name":"MiSan","url":"https://misan.do/","inLanguage":["es","en","fr"],"publisher":{"@id":"https://misan.do/#organizacion"}},{"@type":"SoftwareApplication","@id":"https://misan.do/#app","name":"MiSan","description":"Cada quien ve cuánto pone, cuándo cobra y quién ya pagó. Arma el tuyo gratis.","url":"https://app.misan.do/","downloadUrl":"https://misan.do/android/","applicationCategory":"UtilitiesApplication","operatingSystem":"Web, Android","inLanguage":["es","en","fr"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"DOP"},"publisher":{"@id":"https://misan.do/#organizacion"}},{"@type":"FAQPage","@id":"https://misan.do/#preguntas","url":"https://misan.do/","inLanguage":"es","mainEntity":[{"@type":"Question","name":"¿MiSan guarda o mueve el dinero?","acceptedAnswer":{"@type":"Answer","text":"No. Cada pago va directo de una persona a otra, como siempre. MiSan solo anota."}},{"@type":"Question","name":"¿MiSan es un banco, una cooperativa o una financiera?","acceptedAnswer":{"@type":"Answer","text":"No. MiSan solo lleva las anotaciones del san. No presta, no guarda dinero y no garantiza pagos."}},{"@type":"Question","name":"¿Cómo se paga entonces?","acceptedAnswer":{"@type":"Answer","text":"Como ya lo hacen: transferencia, efectivo o lo que acuerden. Quien paga lo marca y, si tiene comprobante, puede subir la foto; quien cobra lo confirma."}},{"@type":"Question","name":"¿Y la comisión de quien organiza?","acceptedAnswer":{"@type":"Answer","text":"Si quien organiza cobra comisión (de 1 % a 10 % de cada entrega), todos la ven antes de entrar. Se fija antes de que entre la gente y después no se puede cambiar. Quien organiza no se la cobra en su propio turno, y MiSan no se queda con nada."}},{"@type":"Question","name":"¿Y si alguien no paga?","acceptedAnswer":{"@type":"Answer","text":"Todos ven quién está al día y quién no. MiSan no le reclama a nadie ni garantiza pagos: entra solo a sanes de gente que conoces."}},{"@type":"Question","name":"¿Qué pasa si alguien cobra y después deja de pagar?","acceptedAnswer":{"@type":"Answer","text":"Queda atrasado a la vista de todos, y quien organiza le puede mandar un recordatorio por WhatsApp. Lo que se haga después lo decide el grupo: MiSan no cobra deudas."}},{"@type":"Question","name":"¿El comprobante prueba que el dinero llegó?","acceptedAnswer":{"@type":"Answer","text":"No. Es una foto y puede estar equivocada. Quien cobra debe revisar su banco antes de confirmar."}},{"@type":"Question","name":"¿Qué es un san?","acceptedAnswer":{"@type":"Answer","text":"Un grupo aporta una cuota fija cada cierto tiempo y, por turnos, cada persona recibe el total."}},{"@type":"Question","name":"¿Quién puede armar un san?","acceptedAnswer":{"@type":"Answer","text":"Cualquier persona con cuenta. Quien lo arma pone la cuota, las fechas y los números, e invita a los demás."}},{"@type":"Question","name":"¿Puedo tener más de un número?","acceptedAnswer":{"@type":"Answer","text":"Sí. Pagas y cobras por cada número que tengas."}},{"@type":"Question","name":"¿Cómo se decide a quién le toca primero?","acceptedAnswer":{"@type":"Answer","text":"Lo acuerda el grupo. Quien organiza asigna los turnos o los sortea."}},{"@type":"Question","name":"¿Puedo pasar mi san de Excel o de la libreta?","acceptedAnswer":{"@type":"Answer","text":"Sí, aunque ya haya empezado. Puedes subir tu lista de Excel o escribirla al armar el san."}},{"@type":"Question","name":"¿Las fechas tienen que ser fijas?","acceptedAnswer":{"@type":"Answer","text":"No. Pueden ser semanales, quincenales, mensuales o las que el grupo acuerde."}},{"@type":"Question","name":"¿Cómo entro?","acceptedAnswer":{"@type":"Answer","text":"Con tu correo. Te llega un código de 6 cifras; no hay contraseñas que recordar."}},{"@type":"Question","name":"¿Mi gente tiene que bajar algo o crear cuenta?","acceptedAnswer":{"@type":"Answer","text":"No tienen que bajar nada: entran con el enlace que les mandas, desde el navegador del teléfono. La primera vez ponen su correo y el código que les llega."}},{"@type":"Question","name":"¿Quién ve mis datos?","acceptedAnswer":{"@type":"Answer","text":"Las personas de tu mismo san ven tu nombre, tu turno y si tus pagos están enviados o confirmados. Tu cuenta de cobro la ve quien tiene que pagarte. Tu correo no se muestra."}},{"@type":"Question","name":"¿Venden mis datos?","acceptedAnswer":{"@type":"Answer","text":"No. Se usan solo para que el san funcione, y cada noche se guarda una copia cifrada."}},{"@type":"Question","name":"¿Puedo borrar mi cuenta?","acceptedAnswer":{"@type":"Answer","text":"Sí, desde tu perfil, cuando no tengas sanes en marcha ni pagos sin cerrar."}},{"@type":"Question","name":"¿Funciona sin internet?","acceptedAnswer":{"@type":"Answer","text":"Necesita internet para guardar los pagos."}},{"@type":"Question","name":"¿Qué hago si algo no cuadra?","acceptedAnswer":{"@type":"Answer","text":"Dentro de la app está «Reportar un problema». También puedes escribir a soporte@misan.do."}},{"@type":"Question","name":"¿Cómo los contacto?","acceptedAnswer":{"@type":"Answer","text":"Para preguntas o propuestas de negocio, escribe a info@misan.do."}},{"@type":"Question","name":"¿Hay que ser mayor de edad?","acceptedAnswer":{"@type":"Answer","text":"Sí, 18 años o más."}}]}]}</script>
 <style>
-.idi{display:flex;align-items:center;font-size:13px;font-weight:600;line-height:1}
+.idi{display:flex;align-items:center;font-size:.8125rem;font-weight:600;line-height:1}
 .idi a{min-width:44px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
 .idi a[aria-current]{text-decoration:none;font-weight:700}
 .oscuro .idi a[aria-current],.hero .idi a[aria-current]{color:#F2B33D}
@@ -868,16 +883,35 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 @media (max-width:359.98px){.cab-sitio nav a:not(.entrar){display:none}.hero.ini .anillo{width:104px}}
 @media (min-width:640px){.cab .entrar{margin-left:auto}.cab .idi{order:0;flex:0 0 auto;margin:0 -13px 0 0}}
 @media (min-width:1024px){.cab-sitio nav{margin-left:auto}.cab-sitio .idi{order:0;flex:0 0 auto;margin:0 -13px 0 4px}.pie .w>.idi{grid-column:1;grid-row:3}}
+/* celular y tableta: tres zonas de 44 px que no se pisan (en escritorio, con ratón, las letras van más juntas) */
+@media (max-width:1023.98px){
+.idi i{width:0;margin:0;display:flex;justify-content:center;transform:translateX(3.5px);pointer-events:none}
+.idi:not(.idi-pie) a{position:relative}.cab-sitio .idi a::before,.cab .idi a::before{content:"";position:absolute;inset:-4px 0 0}
+.cab-sitio>a,.cab-sitio nav a,.cab>a{position:relative;z-index:1}
+.idi a+i~i{transform:translateX(-3.5px)}
+.idi a:first-child{padding-left:14px}.idi a:last-child{padding-right:14px}
+.idi-pie{margin-left:-20px}
+.cab-sitio .idi,.cab .idi{flex-basis:calc(100% + 20px);margin-right:-20px}
+.hero>.idi{margin-right:-20px;position:relative;z-index:1}
+.pie nav a{position:relative}.pie nav a::before{content:"";position:absolute;inset:0 -6px}
+}
+@media (min-width:640px) and (max-width:1023.98px){.cab .idi{flex-basis:auto}}
 .chips-3 .chip:not(:lang(es)){white-space:normal;line-height:1.15}
-.en-tu{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;background:#FCEBC2;color:#241612;font-size:14px;line-height:1.3}
+.en-tu{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;background:#FCEBC2;color:#241612;font-size:.875rem;line-height:1.3}
 .en-tu[hidden],.en-tu a[hidden]{display:none}
 .en-tu a{min-height:44px;display:inline-flex;align-items:center;padding:0 8px;color:#7A2416;font-weight:600}
-.en-tu button{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.en-tu button{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:inherit;font-size:1.25rem;line-height:1;cursor:pointer}
 .nota-idi{padding:14px 16px;border-radius:14px;background:#FCEBC2}
+/* «Saltar al contenido»: primer elemento enfocable; solo se ve al llegar con el teclado */
+.salta{position:absolute;z-index:60;left:8px;top:-120px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;padding:8px 18px;border-radius:12px;background:#F2B33D;color:#241612!important;font-size:1rem;font-weight:600}
+.salta:focus{top:8px}
+.hoja-ej a,.lista a,.ya a,.texto a,.nota-idi a{position:relative;z-index:2;padding:14px 0} /* zona táctil: el relleno de un texto en línea no mueve nada */
+[tabindex="-1"]:focus{outline:none}
 </style><!--/idiomas-->
 </head>
 <body>
-<!--idiomas:aviso--><div class="en-tu" id="en-tu" hidden><a href="/en/" lang="en" hreflang="en" hidden>Read this page in English</a><a href="/fr/" lang="fr" hreflang="fr" hidden>Lire cette page en français</a><button type="button">×</button></div>
+<a class="salta" href="#contenido">Saltar al contenido</a>
+<!--idiomas:aviso--><div class="en-tu" id="en-tu" role="region" aria-label="Idioma" hidden><a href="/en/" lang="en" hreflang="en" hidden>Read this page in English</a><a href="/fr/" lang="fr" hreflang="fr" hidden>Lire cette page en français</a><button type="button">×</button></div>
 <script>
 (function(){
   var c='misan_idioma_cerrado',l=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']),i,k='';
@@ -885,7 +919,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
   if(k!=='en'&&k!=='fr')return;
   try{if(localStorage.getItem(c))return}catch(e){}
   var d=document.getElementById('en-tu'),a=d.querySelector('a[lang='+k+']'),b=d.querySelector('button');
-  a.hidden=false;a.href+=location.search;b.lang=k;b.setAttribute('aria-label',k==='en'?'Close':'Fermer');d.hidden=false;
+  d.lang=k;d.setAttribute('aria-label',k==='en'?'Language':'Langue');a.hidden=false;a.href+=location.search;b.lang=k;b.setAttribute('aria-label',k==='en'?'Close':'Fermer');d.hidden=false;
   b.onclick=function(){d.hidden=true;try{localStorage.setItem(c,'1')}catch(e){}};
 })();
 </script><!--/idiomas-->
@@ -906,7 +940,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </nav>
 <!--idiomas:arriba--><div class="idi" role="navigation" aria-label="Idioma"><a href="/" lang="es" hreflang="es" aria-current="true"><span aria-hidden="true">ES</span><span class="idi-n">Español</span></a><i aria-hidden="true">·</i><a href="/en/" lang="en" hreflang="en"><span aria-hidden="true">EN</span><span class="idi-n">English</span></a><i aria-hidden="true">·</i><a href="/fr/" lang="fr" hreflang="fr"><span aria-hidden="true">FR</span><span class="idi-n">Français</span></a></div><!--/idiomas-->
 </header>
-<div class="hero-txt">
+<div class="hero-txt" id="contenido" tabindex="-1">
 <p class="gancho">¿Te vuelves <em>un lío</em> al llevar el san?</p>
 <h1>Tu san claro: cada quien ve cuánto pone, cuándo cobra y quién ya pagó.</h1>
 </div>
@@ -918,25 +952,25 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 <div class="ronda" role="group" aria-labelledby="lbl-turno" style="--cols-cel: 5; --cols-pc: 10">
 
-<button type="button" class="puesto tap antes" data-h="0" aria-pressed="false" aria-label="Turno 1, Elena M."><span class="p-num" aria-hidden="true">01</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap antes" data-h="0" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">01</span><span class="oculto">, Elena M.</span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap antes" data-h="1" aria-pressed="false" aria-label="Turno 2, Ramón T."><span class="p-num" aria-hidden="true">02</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap antes" data-h="1" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">02</span><span class="oculto">, Ramón T.</span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap antes" data-h="2" aria-pressed="false" aria-label="Turno 3, Yudelka P."><span class="p-num" aria-hidden="true">03</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap antes" data-h="2" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">03</span><span class="oculto">, Yudelka P.</span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap antes" data-h="3" aria-pressed="false" aria-label="Turno 4, Carlos D."><span class="p-num" aria-hidden="true">04</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap antes" data-h="3" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">04</span><span class="oculto">, Carlos D.</span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap antes fin-cel" data-h="4" aria-pressed="false" aria-label="Turno 5, Marisol R."><span class="p-num" aria-hidden="true">05</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap antes fin-cel" data-h="4" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">05</span><span class="oculto">, Marisol R.</span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap antes" data-h="5" aria-pressed="false" aria-label="Turno 6, Luis F."><span class="p-num" aria-hidden="true">06</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap antes" data-h="5" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">06</span><span class="oculto">, Luis F.</span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap tu" data-h="6" aria-pressed="true" aria-label="Turno 7, tú"><span class="p-tu" aria-hidden="true">Tú</span><span class="p-num" aria-hidden="true">07</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap tu" data-h="6" aria-pressed="true"><span class="oculto">Turno </span><span class="p-num">07</span><span class="p-tu">Tú</span><span class="oculto">, </span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap despues" data-h="7" aria-pressed="false" aria-label="Turno 8, Pedro S."><span class="p-num" aria-hidden="true">08</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap despues" data-h="7" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">08</span><span class="oculto">, Pedro S.</span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap despues" data-h="8" aria-pressed="false" aria-label="Turno 9, Rosa V."><span class="p-num" aria-hidden="true">09</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap despues" data-h="8" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">09</span><span class="oculto">, Rosa V.</span><span class="p-fecha"></span></button>
 
-<button type="button" class="puesto tap despues fin-cel fin-pc" data-h="9" aria-pressed="false" aria-label="Turno 10, Miguel A."><span class="p-num" aria-hidden="true">10</span><span class="p-fecha" aria-hidden="true"></span></button>
+<button type="button" class="puesto tap despues fin-cel fin-pc" data-h="9" aria-pressed="false"><span class="oculto">Turno </span><span class="p-num">10</span><span class="oculto">, Miguel A.</span><span class="p-fecha"></span></button>
 
 </div>
 <p class="antes-que">Antes que tú cobran Elena M., Ramón T. y 4 más.</p>
@@ -1220,7 +1254,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <text class="lw lw4" x="744.3" y="270" font-family="Fraunces, Georgia, serif" font-size="50" font-weight="700" letter-spacing="-1" fill="#F2B33D">llegan!</text>
 </svg>
 </div></div><button type="button" class="peli-boton tap" aria-label="Pausar la película"><svg aria-hidden="true" class="ic-pausa" width="16" height="16" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"></rect><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"></rect></svg><svg aria-hidden="true" class="ic-seguir" width="16" height="16" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4a.7.7 0 0 0 1.06.6l8.3-5.2a.7.7 0 0 0 0-1.2l-8.3-5.2a.7.7 0 0 0-1.06.6z" fill="currentColor"></path></svg><svg aria-hidden="true" class="ic-otra" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"></path><path d="M3 3.5v5h5"></path></svg><span class="peli-boton-t">Pausar</span></button></div><div class="pzc" aria-hidden="true"><span><i class="pzq0"></i></span><span><i class="pzq1"></i></span><span><i class="pzq2"></i></span><span><i class="pzq3"></i></span><span><i class="pzq6"></i></span><span><i class="pzq7"></i></span></div></div>
-<div class="vd" data-fijo="videos"><div class="vd-cab"><h3 class="vd-t">Míralo en vídeo</h3><p class="vd-p">Tres vídeos de un minuto y uno completo, con voz y con letras.</p></div><div class="vd-escena"><video id="vd-video" controls="" playsinline="" preload="none" poster="videos/crear-un-san-v.1dace8bb.jpg" src="videos/crear-un-san-v.74c68071.mp4" aria-label="Vídeo: Cómo crear un san"></video><button type="button" id="vd-play" class="vd-play tap" aria-label="Reproducir: Cómo crear un san"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.9.9 0 0 0 1.37.77l10.9-6.8a.9.9 0 0 0 0-1.54L9.37 4.43A.9.9 0 0 0 8 5.2z" fill="currentColor"></path></svg></button><p class="vd-error" id="vd-error" role="status" hidden="">No se pudo cargar el vídeo. Revisa tu conexión y toca para intentarlo otra vez.</p></div><ul class="vd-lista"><li><button type="button" class="vd-item tap" aria-pressed="true" data-t="¿Cómo crear un san?" data-v="videos/crear-un-san-v.74c68071.mp4" data-pv="videos/crear-un-san-v.1dace8bb.jpg"><img src="videos/crear-un-san-v-mini.fa2c3acc.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">¿Cómo crear un san?</span><span class="vd-s">Paso a paso o con tu lista de Excel</span></span><span class="vd-d">1:03</span></button></li><li><button type="button" class="vd-item tap" aria-pressed="false" data-t="¿Cómo pagar tu cuota y avisar?" data-v="videos/pagar-y-avisar-v.dce21123.mp4" data-pv="videos/pagar-y-avisar-v.36fab3ef.jpg"><img src="videos/pagar-y-avisar-v-mini.8623e450.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">¿Cómo pagar tu cuota y avisar?</span><span class="vd-s">Con comprobante, y cómo te lo confirman</span></span><span class="vd-d">0:55</span></button></li><li><button type="button" class="vd-item tap" aria-pressed="false" data-t="¿Cómo guardar MiSan en tu celular?" data-v="videos/guardar-en-pantalla-v.c52f7890.mp4" data-pv="videos/guardar-en-pantalla-v.829f9271.jpg"><img src="videos/guardar-en-pantalla-v-mini.0146cd32.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">¿Cómo guardar MiSan en tu celular?</span><span class="vd-s">En Android y en iPhone</span></span><span class="vd-d">1:08</span></button></li><li><button type="button" class="vd-item tap" aria-pressed="false" data-t="¿Cómo funciona MiSan?" data-v="videos/como-funciona-v.9ac8f73b.mp4" data-pv="videos/como-funciona-v.0401e5d4.jpg" data-hv="videos/como-funciona-h.f9ccda65.mp4" data-ph="videos/como-funciona-h.4a7dadae.jpg" data-mb-v="19" data-mb-h="17"><img src="videos/como-funciona-v-mini.b9710c8a.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">¿Cómo funciona MiSan?</span><span class="vd-s">Todo, paso a paso</span></span><span class="vd-d"><span class="vd-completo">Completo</span> 5:27 · <span class="vd-peso">19 MB</span></span></button></li></ul></div>
+<div class="vd" data-fijo="videos"><div class="vd-cab"><h3 class="vd-t">Míralo en vídeo</h3><p class="vd-p">Tres vídeos de un minuto y uno completo, con voz y con letras.</p></div><div class="vd-escena"><video id="vd-video" controls="" playsinline="" preload="none" poster="videos/crear-un-san-v.1dace8bb.jpg" src="videos/crear-un-san-v.74c68071.mp4" aria-label="Vídeo: Cómo crear un san"></video><button type="button" id="vd-play" class="vd-play tap" aria-label="Reproducir: Cómo crear un san"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.9.9 0 0 0 1.37.77l10.9-6.8a.9.9 0 0 0 0-1.54L9.37 4.43A.9.9 0 0 0 8 5.2z" fill="currentColor"></path></svg></button><p class="vd-error" id="vd-error" role="status" hidden="">El vídeo no cargó. Revisa tu conexión y toca para intentarlo otra vez.</p></div><ul class="vd-lista"><li><button type="button" class="vd-item tap" aria-pressed="true" data-t="¿Cómo crear un san?" data-v="videos/crear-un-san-v.74c68071.mp4" data-pv="videos/crear-un-san-v.1dace8bb.jpg"><img src="videos/crear-un-san-v-mini.fa2c3acc.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">¿Cómo crear un san?</span><span class="vd-s">Paso a paso o con tu lista de Excel</span></span><span class="vd-d">1:03</span></button></li><li><button type="button" class="vd-item tap" aria-pressed="false" data-t="¿Cómo pagar tu cuota y avisar?" data-v="videos/pagar-y-avisar-v.dce21123.mp4" data-pv="videos/pagar-y-avisar-v.36fab3ef.jpg"><img src="videos/pagar-y-avisar-v-mini.8623e450.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">¿Cómo pagar tu cuota y avisar?</span><span class="vd-s">Con comprobante, y cómo te lo confirman</span></span><span class="vd-d">0:55</span></button></li><li><button type="button" class="vd-item tap" aria-pressed="false" data-t="¿Cómo guardar MiSan en tu celular?" data-v="videos/guardar-en-pantalla-v.c52f7890.mp4" data-pv="videos/guardar-en-pantalla-v.829f9271.jpg"><img src="videos/guardar-en-pantalla-v-mini.0146cd32.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">¿Cómo guardar MiSan en tu celular?</span><span class="vd-s">En Android y en iPhone</span></span><span class="vd-d">1:08</span></button></li><li><button type="button" class="vd-item tap" aria-pressed="false" data-t="¿Cómo funciona MiSan?" data-v="videos/como-funciona-v.9ac8f73b.mp4" data-pv="videos/como-funciona-v.0401e5d4.jpg" data-hv="videos/como-funciona-h.f9ccda65.mp4" data-ph="videos/como-funciona-h.4a7dadae.jpg" data-mb-v="19" data-mb-h="17"><img src="videos/como-funciona-v-mini.b9710c8a.jpg" alt="" width="34" height="60" loading="lazy" decoding="async"><span class="vd-txt"><span class="vd-n">¿Cómo funciona MiSan?</span><span class="vd-s">Todo, paso a paso</span></span><span class="vd-d"><span class="vd-completo">Completo</span> 5:27 · <span class="vd-peso">19 MB</span></span></button></li></ul></div>
 </div>
 </section>
 
@@ -1378,8 +1412,8 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <div class="w">
 <p class="pie-marca">MiSan. ¡Chin a chin, todos llegan!</p>
 <p>Hecho en República Dominicana · Versión de piloto</p>
-<p>MiSan no es un banco, una cooperativa ni una financiera. No guarda, no presta ni garantiza dinero: lleva las anotaciones de tu san.</p>
-<p>MISAN · Nombre comercial registrado en la ONAPI (República Dominicana), registro núm. 970506.</p>
+<p>MiSan no es un banco, una cooperativa ni una financiera: lleva las anotaciones de tu san y nunca guarda, presta ni garantiza dinero.</p>
+<p>© 2026 MiSan · MISAN es nombre comercial registrado en la ONAPI (República Dominicana), registro núm. 970506.</p>
 <nav aria-label="Enlaces del pie">
 <a href="mailto:info@misan.do">info@misan.do</a>
 <a href="/terminos/">Términos</a>
@@ -1413,7 +1447,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </nav>
 <!--idiomas:arriba--><div class="idi" role="navigation" aria-label="Idioma"><a href="/" lang="es" hreflang="es" aria-current="true"><span aria-hidden="true">ES</span><span class="idi-n">Español</span></a><i aria-hidden="true">·</i><a href="/en/" lang="en" hreflang="en"><span aria-hidden="true">EN</span><span class="idi-n">English</span></a><i aria-hidden="true">·</i><a href="/fr/" lang="fr" hreflang="fr"><span aria-hidden="true">FR</span><span class="idi-n">Français</span></a></div><!--/idiomas-->
 </header>
-<div class="hero-txt">
+<div class="hero-txt" id="contenido" tabindex="-1">
 <p class="gancho">¿Te vuelves <em>un lío</em> al llevar el san?</p>
 <h1>Tu san claro: cada quien ve cuánto pone, cuándo cobra y quién ya pagó.</h1>
 </div>
@@ -1425,7 +1459,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 </div>
 <div class="ronda" role="group" aria-labelledby="lbl-turno" style="--cols-cel: {%colsCel%}; --cols-pc: {%colsPc%}">
 <sc-for list="{%turnos%}" as="t" hint-placeholder-count="10">
-<button type="button" class="puesto tap {%t.cls%}" onClick="{%t.pick%}" aria-pressed="{%t.pressed%}" aria-label="{%t.aria%}"><sc-if value="{%t.mio%}" hint-placeholder-val="{% false %}"><span class="p-tu" aria-hidden="true">Tú</span></sc-if><span class="p-num" aria-hidden="true">{%t.num%}</span><span class="p-fecha" aria-hidden="true">{%t.fecha%}</span></button>
+<button type="button" class="puesto tap {%t.cls%}" onClick="{%t.pick%}" aria-pressed="{%t.pressed%}"><span class="oculto">Turno </span><span class="p-num">{%t.num%}</span><sc-if value="{%t.mio%}" hint-placeholder-val="{% false %}"><span class="p-tu">Tú</span></sc-if><span class="oculto">{%t.quien%}</span><span class="p-fecha">{%t.fecha%}</span></button>
 </sc-for>
 </div>
 <p class="antes-que">{%antesTxt%}</p>
@@ -1645,8 +1679,8 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
 <div class="w">
 <p class="pie-marca">MiSan. ¡Chin a chin, todos llegan!</p>
 <p>Hecho en República Dominicana · Versión de piloto</p>
-<p>MiSan no es un banco, una cooperativa ni una financiera. No guarda, no presta ni garantiza dinero: lleva las anotaciones de tu san.</p>
-<p>MISAN · Nombre comercial registrado en la ONAPI (República Dominicana), registro núm. 970506.</p>
+<p>MiSan no es un banco, una cooperativa ni una financiera: lleva las anotaciones de tu san y nunca guarda, presta ni garantiza dinero.</p>
+<p>© 2026 MiSan · MISAN es nombre comercial registrado en la ONAPI (República Dominicana), registro núm. 970506.</p>
 <nav aria-label="Enlaces del pie">
 <a href="mailto:info@misan.do">info@misan.do</a>
 <a href="/terminos/">Términos</a>
@@ -1756,7 +1790,7 @@ svg[viewBox="0 0 390 460"]{max-width:640px;margin:0 auto}
         num: dos(i), mio: mio, pressed: String(mio),
         fecha: f ? (mio ? corta(f) : corta(f)) : '',
         cls: (i < k ? 'antes' : (mio ? 'tu' : 'despues')) + (i % colsCel === 0 ? ' fin-cel' : '') + (i % colsPc === 0 ? ' fin-pc' : ''),
-        aria: (f ? tr('Turno {n}, {q}: {f}', { n: i, q: mio ? tr('tú') : nombre, f: largo(f) }) : tr('Turno {n}, {q}', { n: i, q: mio ? tr('tú') : nombre })),
+        quien: mio ? ', ' : ', ' + nombre + (f ? ', ' : ''),
         pick: (function (num) { return function () { setState({ miTurno: num }); }; })(i)
       });
     }

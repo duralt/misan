@@ -17,6 +17,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./sitios:/etc/caddy/sitios:ro
       - ../web:/srv/web:ro
+      - ../registros:/var/log/misan   # registro de accesos de app y portada (visitas.py; máximo 7 días)
       - caddy-data:/data
       - caddy-config:/config
 

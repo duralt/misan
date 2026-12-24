@@ -5,11 +5,44 @@ Escribe portada/compartir/encuesta.<8 cifras del sha256>.jpg, borra las versione
 pone ese nombre en los <meta> de portada/encuesta/index.html. Usa Playwright (chromium) y las
 fuentes de portada/fuentes/. NO es parte del sitio: el workflow de publicar debe quitarlo del paquete
 (ver LEEME.md, «Encuesta»).  Uso: python3 portada/generar_encuesta_imagen.py
+Con --iconos dibuja, en cambio, favicon.ico, icono-192.png, icono-512.png y apple-touch-icon.png a partir del SVG
+que la portada lleva en línea como favicon (necesita Pillow), y termina.
 """
-import hashlib, pathlib, re, tempfile
+import base64, hashlib, io, pathlib, re, sys, tempfile
 from playwright.sync_api import sync_playwright
 
 RAIZ = pathlib.Path(__file__).resolve().parent
+
+
+def iconos():
+    from PIL import Image
+    m = re.search(r'<link rel="icon" type="image/svg\+xml" href="data:image/svg\+xml;base64,([^"]+)"', (RAIZ / "index.html").read_text(encoding="utf-8"))
+    svg = base64.b64decode(m.group(1)).decode("utf-8")
+    entero = svg.replace(' rx="15"', "", 1)  # apple-touch-icon: iOS redondea solo; va a sangre, sin transparencia
+    assert entero != svg
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+
+        def dibuja(s, lado, transparente=True):
+            pg = b.new_page(viewport={"width": lado, "height": lado}, device_scale_factor=1)
+            pg.set_content('<body style="margin:0"><img style="display:block" width="%d" height="%d" src="data:image/svg+xml;base64,%s">'
+                           % (lado, lado, base64.b64encode(s.encode()).decode()))
+            pg.wait_for_function("document.images[0].complete")
+            im = Image.open(io.BytesIO(pg.screenshot(omit_background=transparente)))
+            pg.close()
+            return im.convert("RGBA" if transparente else "RGB")
+        for lado in (192, 512):
+            dibuja(svg, lado).save(RAIZ / ("icono-%d.png" % lado))
+        dibuja(entero, 180, False).save(RAIZ / "apple-touch-icon.png")
+        t = [dibuja(svg, n) for n in (48, 32, 16)]
+        t[0].save(RAIZ / "favicon.ico", sizes=[(48, 48), (32, 32), (16, 16)], append_images=t[1:])
+        b.close()
+
+
+if "--iconos" in sys.argv[1:]:
+    iconos()
+    sys.exit(0)
+
 FUE = RAIZ / "fuentes"
 puestos = "".join('<i class="p%s"></i>%s' % (" on" if i < 9 else (" act" if i == 9 else ""), '<b class="r%s"></b>' % (" on" if i < 9 else "") if i < 11 else "") for i in range(12))
 HTML = """<!doctype html><meta charset="utf-8"><style>

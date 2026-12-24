@@ -31,7 +31,7 @@ frente_generar_sitio pruebas "$TMP/env" > "$TMP/sitio.caddy"
 # Para probar sin certificados: el mismo sitio, pero escuchando en HTTP local
 # (y la app, en otro puerto, con su carpeta de archivos dentro de TMP en vez de /srv/web)
 sed -e "s|^localhost {|http://127.0.0.1:${PUERTO_CADDY} {|" -e "s|^app\.ejemplo\.test {|http://127.0.0.1:${PUERTO_APP} {|" -e "s|^portada\.ejemplo\.test {|http://127.0.0.1:${PUERTO_PORTADA} {|" \
-  -e "s|/srv/web/pruebas|$TMP/raiz/web/pruebas|g" "$TMP/sitio.caddy" > "$TMP/sitio_http.caddy"
+  -e "s|/srv/web/pruebas|$TMP/raiz/web/pruebas|g" -e "s|/var/log/misan|$TMP/registros|g" "$TMP/sitio.caddy" > "$TMP/sitio_http.caddy"
 printf '{\n\tadmin off\n\tauto_https off\n}\nimport %s\n' "$TMP/sitio_http.caddy" > "$TMP/Caddyfile"
 if ! "$CADDY" validate --config "$TMP/Caddyfile" --adapter caddyfile >/dev/null 2>&1; then echo "PRUEBA MAL: Caddy no valida el sitio generado"; "$CADDY" validate --config "$TMP/Caddyfile" --adapter caddyfile 2>&1 | tail -5; exit 1; fi
 echo "PRUEBA bien: Caddy valida el sitio generado ($("$CADDY" version | cut -d' ' -f1))"
@@ -181,4 +181,43 @@ chequear "portada: /android/otra-cosa sigue en 404" 404 "$(pedir "$PU/android/ot
 chequear "portada: /android sin barra sigue en 404" 404 "$(pedir "$PU/android")"
 chequear "portada: la API del frente no cambió (/rest/v1/x en el anfitrión de la API)" "ip=127.0.0.1 bytes=0" "$(pedir "http://127.0.0.1:${PUERTO_CADDY}/rest/v1/x" >/dev/null; cat "$TMP/out")"
 chequear "portada: la anon no salió en el registro de Caddy" 0 "$(grep -c "$ANON_FALSA" "$TMP/caddy.log")"
+
+# 5) 404 propio, tipos de los archivos sueltos, HSTS y registro de accesos
+HSTS="max-age=31536000; includeSubDomains"
+cab() { grep -i "^$1:" "$TMP/h" | tr -d '\r' | sed 's/^[^:]*: *//'; }
+ver() { curl -s -o "$TMP/out" -D "$TMP/h" -w '%{http_code}' "$@"; }
+chequear "404 sin 404.html publicada: vacío como antes" "404|0" "$(ver "$PU/no-existe")|$(wc -c < "$TMP/out" | tr -d ' ')"
+chequear "404 sin 404.html: conserva HSTS" "$HSTS" "$(cab Strict-Transport-Security)"
+echo '<!doctype html><title>no-encontrada</title>' > "$PT/404.html"
+for r in /no-existe /no/existe/ /falta.3fa9c2b1.css /android /android/otra-cosa /android/MiSan-9.9.9-9.apk /encuesta/api/x /robots.txt /site.webmanifest /favicon.ico; do
+  c=$(ver "$PU$r")
+  chequear "404 propio en $r (estado, página, no-cache, html, HSTS)" \
+    "404|<!doctype html><title>no-encontrada</title>|no-cache|text/html; charset=utf-8|$HSTS" \
+    "$c|$(cat "$TMP/out")|$(cab Cache-Control)|$(cab Content-Type)|$(cab Strict-Transport-Security)"
+done
+chequear "404 propio también para un POST fuera del proxy" 404 "$(pedir -X POST --data-binary x "$PU/encuesta/api/rest/v1/personas")"
+chequear "portada: 413 sigue siendo 413 (no la página 404)" 413 "$(pedir -X POST --data-binary @"$TMP/e8001" "$PU/encuesta/api/auth/v1/otp")"
+for par in "robots.txt|text/plain; charset=utf-8" "sitemap.xml|application/xml; charset=utf-8" "site.webmanifest|application/manifest+json" \
+           "favicon.ico|image/x-icon" "apple-touch-icon.png|image/png"; do
+  r="${par%%|*}"; echo x > "$PT/$r"
+  chequear "portada: /$r con su tipo" "200|${par#*|}" "$(ver "$PU/$r")|$(cab Content-Type)"
+done
+chequear "HSTS en la portada" "$HSTS" "$(ver "$PU/" >/dev/null; cab Strict-Transport-Security)"
+chequear "HSTS en la app" "$HSTS" "$(ver "$APPU/" >/dev/null; cab Strict-Transport-Security)"
+chequear "HSTS en la API" "$HSTS" "$(ver "http://127.0.0.1:${PUERTO_CADDY}/rest/v1/x" >/dev/null; cab Strict-Transport-Security)"
+
+REG="$TMP/registros/pruebas/accesos.log"
+: > "$TMP/antes"; [[ ! -f "$REG" ]] || cp "$REG" "$TMP/antes"
+curl -s -o /dev/null -A 'Navegador inventado' -H 'Referer: https://buscador.example/algo?q=secreto' -H 'Cookie: c=1' "$PU/en/?utm_source=volante&correo=nadie%40ejemplo.test"
+curl -s -o /dev/null -A 'Navegador inventado' "$PU/estilo.css"
+curl -s -o /dev/null -A 'Navegador inventado' "$APPU/"
+sleep 1
+tail -n +"$(($(wc -l < "$TMP/antes") + 1))" "$REG" > "$TMP/nuevas"
+chequear "registro: solo las 2 cargas de página (ni el css)" 2 "$(wc -l < "$TMP/nuevas" | tr -d ' ')"
+chequear "registro: portada con ruta sin parámetros, utm, referente sin ruta y agente" \
+  'portada|/en/|volante|https://buscador.example|Navegador inventado|127.0.0.1|200' \
+  "$(head -n1 "$TMP/nuevas" | jq -r '[.sitio, .ruta, .utm, (.ref|if type=="array" then .[0] else . end), (.agente|if type=="array" then .[0] else . end), .ip, .status] | map(tostring) | join("|")')"
+chequear "registro: la app se anota como app" 'app|/' "$(tail -n1 "$TMP/nuevas" | jq -r '.sitio + "|" + .ruta')"
+chequear "registro: sin parámetros, cookies ni cabeceras" 0 "$(grep -cE 'secreto|correo|nadie|Cookie|"request"|resp_headers' "$TMP/nuevas")"
+chequear "registro: ninguna carga de página salió por el registro normal de Caddy" 0 "$(grep -c 'Navegador inventado' "$TMP/caddy.log")"
 exit "$mal"

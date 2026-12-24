@@ -3,14 +3,19 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart';
 
 import 'idioma.dart';
+import 'real/fallos.dart';
+import 'real/registro_errores.dart';
 import 'tema.dart' show claveAvisos;
 import 'package:flutter/material.dart';
 
 /// Una excepción que nadie atrapó dentro de un toque no puede dejar la pantalla muda: se dice con un aviso
-/// y la pantalla sigue usable. Se encadena con lo que ya hubiera (la franja de reportar, la consola).
+/// y la pantalla sigue usable. Además se ofrece reportarla ([fallos]) y se anota sola ([registroErrores]); las
+/// dos cosas están apagadas fuera de la versión conectada. Se encadena con lo que ya hubiera (la consola).
 void instalarRedDeSeguridad() {
   final FlutterExceptionHandler? alErrorAnterior = FlutterError.onError;
   FlutterError.onError = (FlutterErrorDetails d) {
+    fallos.alExcepcion(d.exception);
+    if (!d.silent) registroErrores.anotar(d.exception, d.stack);
     _avisarFallo();
     if (alErrorAnterior != null) {
       alErrorAnterior(d);
@@ -20,6 +25,8 @@ void instalarRedDeSeguridad() {
   };
   final bool Function(Object, StackTrace)? alErrorDePlataforma = PlatformDispatcher.instance.onError;
   PlatformDispatcher.instance.onError = (Object e, StackTrace pila) {
+    fallos.alExcepcion(e);
+    registroErrores.anotar(e, pila);
     _avisarFallo();
     return alErrorDePlataforma?.call(e, pila) ?? false;
   };
