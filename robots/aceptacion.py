@@ -1685,6 +1685,10 @@ def r16():
         _ahora = codigos_de(sid)
         _pe = (g.sdb(f"personas?id=eq.{_m.get('persona_id')}&select=creado") or [{}])[0] if _m.get("persona_id") else {}
         print(f"DIAG R16 X persona puesta={bool(_m.get('persona_id'))} es la de Luis={_m.get('persona_id') == Lu.id} creada={_pe.get('creado')} sin_app={_m.get('sin_app')} estado={_m.get('estado')} mismo código={_ahora.get(luis['id']) == cods[luis['id']]} largo={len(cods[luis['id']])}", flush=True)
+        _st0, _u = u.http("GET", f"/auth/v1/admin/users/{_m.get('persona_id')}", llave=u.SERVICIO)
+        _co = str((_u or {}).get("email") or "")
+        _pp = (g.sdb(f"personas_privado?persona_id=eq.{_m.get('persona_id')}&select=telefono_validado_en") or [{}])[0]
+        print(f"DIAG R16 X dueña: {'cuenta de robot ' + _co.split('@')[0][:6] if _co.endswith('misan.test') else 'NO es de robot'} creada={(_u or {}).get('created_at')} validado={_pp.get('telefono_validado_en')}", flush=True)
         _st, _r = Lu.rpc("rechazar_invitacion", p_codigo=cods[luis["id"]])
         print(f"DIAG R16 X rpc directa: HTTP {_st} {str(_r)[:200]}", flush=True)
         av = [a for a in mis_avisos(R) if "rechaz" in str(a).lower()]
