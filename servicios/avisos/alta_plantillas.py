@@ -5,7 +5,7 @@
   python3 servicios/avisos/alta_plantillas.py --crear    # crea SOLO las que faltan (mismo name + language)
 
 Variables de entorno: WA_TOKEN, WA_WABA_ID, WA_API_VERSION (por defecto v25.0).
-Nunca borra ni edita plantillas existentes. Imprime solo nombre y estado (APPROVED/PENDING/REJECTED/falta) y, si Meta
+Nunca borra ni edita plantillas existentes. Imprime solo nombre, idioma y estado (APPROVED/PENDING/REJECTED/falta) y, si Meta
 rechaza una petición, el código y el mensaje de error de Meta. Nunca el token ni cabeceras.
 Sale con 1 si algo falla. Solo biblioteca estándar. Espera máx. 20 s por petición.
 """
@@ -135,17 +135,17 @@ def principal(argv, env, out, err):
     for p in definidas:
         clave = (p["name"], p["language"])
         if clave in estado:
-            print("%-20s %s" % (p["name"], estado[clave]), file=out)
+            print("%-20s %-2s %s" % (*clave, estado[clave]), file=out)
             continue
         if not crear:
-            print("%-20s falta" % p["name"], file=out)
+            print("%-20s %-2s falta" % clave, file=out)
             continue
         try:
             r = g.crear(version, waba, peticion_de(p))
-            print("%-20s creada (%s)" % (p["name"], r.get("status", "?") if isinstance(r, dict) else "?"), file=out)
+            print("%-20s %-2s creada (%s)" % (*clave, r.get("status", "?") if isinstance(r, dict) else "?"), file=out)
         except Fallo as e:
             fallos += 1
-            print("%-20s ERROR %s" % (p["name"], e), file=out)
+            print("%-20s %-2s ERROR %s" % (*clave, e), file=out)
     return 1 if fallos else 0
 
 

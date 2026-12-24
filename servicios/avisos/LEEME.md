@@ -11,7 +11,8 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
   Con firma buena pasa a la base: texto entrante → `wa_recibir(p_wa, p_texto, p_mensaje_id, p_usuario)` (y manda la respuesta libre que la base devuelva),
   `user_id_update` → `wa_usuario_cambio(p_anterior, p_actual)`,
   estados `delivered`/`read`/`failed` → `wa_entrega` (solo el código de error de Meta), estados de plantilla →
-  `wa_plantilla`. Meta repite eventos hasta 7 días: el servicio recuerda los ya procesados y la base es idempotente.
+  `wa_plantilla` (`es`) o `wa_plantilla_idioma` (`en`, `fr`), según `message_template_language` (solo `es`, `en`, `fr` exactos;
+  `en_US` y demás se ignoran; sin el campo, `es`). Meta repite eventos hasta 7 días: el servicio recuerda los ya procesados y la base es idempotente.
   Cada evento del lote se procesa aislado: fallo transitorio de la base (conexión, función aún sin subir) → 503 al final
   (Meta reintenta; la base ignora repetidos); excepción de negocio de una función → se anota solo el código y se sigue (200).
   Plantillas: solo los cuatro nombres de MiSan llegan a la base. Freno por remitente: 5 `codigo_invalido` en una hora y
@@ -43,9 +44,14 @@ Diseño: `docs/superpowers/specs/2026-12-14-avisos-whatsapp-design.md`.
   Registro: `consumo ok dias=N puntos=N` o `consumo fallo=<red|http_N|meta_N|forma_inesperada|base …>` (sin llaves ni ids); un fallo no tumba el servicio.
 - `GET /wa/salud` — `{"ok", "modo", "base", "ultimo_ciclo"}`. Siempre 200 si el proceso vive; `base` dice si el último
   ciclo llegó a Postgres. No sale por internet (el frente solo expone `/wa/webhook`).
-- Bucle cada 20 s: `wa_tomar(20)` → envía la plantilla (idioma `es`, parámetros con nombre) → `wa_resultado`.
+- Bucle cada 20 s: `wa_tomar_idioma(20)` → envía la plantilla (`language.code` = la columna `idioma`: `es`, `en` o `fr`; otro valor → `es`;
+  parámetros con nombre) → `wa_resultado`. Con la base vieja (no existe `wa_tomar_idioma`, SQLSTATE 42883) usa `wa_tomar` y `es`,
+  lo anota una vez y vuelve a probar la nueva en cada llamada: no hace falta reiniciar.
   Sigue tomando lotes hasta vaciar la cola. Reintentos y tope diario los decide la base. Si `wa_resultado` falla (1 s, 5 s, 20 s) el envío queda «sin anotar» en memoria: no se reenvía mientras el proceso viva y se vuelve a anotar en cada vuelta.
   Errores: `meta_<código>` (código de Meta), `http_<estado>`, `red`, `sin_id`, `destino_invalido`, `error_interno`.
+
+- **Estado por idioma.** La consulta a Meta (`fields=name,status,language`, `limit=100`; hoy son 15 plantillas) y el webhook usan la
+  misma regla. Si falta `wa_plantilla_idioma`, la consulta lo anota y sigue con las demás; en el webhook contesta 503 (Meta reintenta).
 
 ## Ajustes (variables de entorno)
 | Variable | Notas |
@@ -75,19 +81,20 @@ Ningún `POST /wa/webhook` pasa sin dejar rastro (sin datos personales; todo lo 
   lleva ` omitidas=<n>`, así no se puede llenar el disco.
 
 ## Pruebas
-`python3 -I servicios/avisos/pruebas/test_avisos.py` (y `test_consumo_contacto.py`, `test_sincronizar_plantillas.py`, `test_alta_plantillas.py`, `test_plantillas.py`) — biblioteca estándar, un Meta de mentira local y un doble de la base; no tocan internet.
+`python3 -I servicios/avisos/pruebas/test_avisos.py` (y `test_consumo_contacto.py`, `test_sincronizar_plantillas.py`, `test_alta_plantillas.py`, `test_plantillas.py`, `test_idiomas.py`) — biblioteca estándar, un Meta de mentira local y un doble de la base; no tocan internet.
 
 ## En el servidor
 Lo construye y enciende `infra/crear_entorno.sh` (perfil `avisos` del compose); ver `infra/LEEME.md`. Imagen: `python:3.13-slim` + `psycopg[binary]`.
 
 ## Plantillas de WhatsApp
 `plantillas.json` es la fuente única de las 5 plantillas (recordatorio_pago, te_toca_cobrar, pago_confirmado, pago_avisado,
-pago_avisado_org): texto, idioma `es`, categoría UTILITY, parámetros con nombre y ejemplos inventados. Las pruebas comprueban que
+pago_avisado_org), cada una en `es`, `en` y `fr` (15 entradas, mismo nombre y mismos parámetros): texto, idioma, categoría UTILITY, parámetros con nombre y ejemplos inventados. Las pruebas comprueban que
 los parámetros de cada cuerpo coinciden con las claves que la base pone en `datos` y con lo que el servicio manda a Meta.
 
-`alta_plantillas.py` las da de alta en la cuenta de Meta (solo biblioteca estándar; no borra ni edita las existentes):
+`alta_plantillas.py` las da de alta en la cuenta de Meta (solo biblioteca estándar; no borra ni edita las existentes).
+Dar de alta las de `en` y `fr` en Meta es un paso aparte, con el sí de Alexis:
 
     WA_TOKEN=… WA_WABA_ID=… python3 servicios/avisos/alta_plantillas.py           # ver (no crea nada)
     WA_TOKEN=… WA_WABA_ID=… python3 servicios/avisos/alta_plantillas.py --crear   # crea las que faltan
 
-Imprime nombre y estado; si Meta rechaza algo, su código y mensaje (nunca el token). Sale con 1 si algo falla.
+Trabaja por (nombre, idioma) e imprime nombre, idioma y estado; si Meta rechaza algo, su código y mensaje (nunca el token). Sale con 1 si algo falla.

@@ -111,7 +111,7 @@ class PruebasConsulta(Base):
             elemento("recordatorio_pago", "APPROVED"),
             elemento("te_toca_cobrar", "REJECTED"),
             elemento("plantilla_ajena", "APPROVED"),
-            elemento("pago_confirmado", "APPROVED", language="en"),
+            elemento("pago_confirmado", "APPROVED", language="en_US"),
             elemento("pago_avisado", None),
             elemento("pago_avisado_org", 5),
             {"status": "APPROVED"},

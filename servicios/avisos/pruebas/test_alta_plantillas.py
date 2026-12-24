@@ -17,7 +17,8 @@ import alta_plantillas as A  # noqa: E402
 TOKEN = "token-de-prueba-xyz"
 WABA = "9990001112223"
 DEF = json.load(open(os.path.join(AQUI, "..", "plantillas.json"), encoding="utf-8"))["plantillas"]
-NOMBRES = [p["name"] for p in DEF]
+NOMBRES = [p["name"] for p in DEF if p["language"] == "es"]
+CLAVES = [(p["name"], p["language"]) for p in DEF]
 
 
 class GraphFalso:
@@ -100,7 +101,7 @@ class PruebasVer(Base):
         self.assertIn("recordatorio_pago", txt)
         self.assertIn("APPROVED", txt)
         for n in NOMBRES[1:]:
-            self.assertRegex(txt, r"%s\s+falta" % n)
+            self.assertRegex(txt, r"%s\s+es\s+falta" % n)
 
     def test_ver_explicito_tampoco_crea(self):
         self.todo("--ver")
@@ -125,20 +126,20 @@ class PruebasVer(Base):
         cod, txt = self.todo()
         self.assertEqual(cod, 0)
         self.assertEqual(len(self.g.gets), 3)
-        self.assertRegex(txt, r"pago_avisado\s+PENDING")
-        self.assertNotRegex(txt, r"pago_avisado\s+falta")
+        self.assertRegex(txt, r"pago_avisado\s+es\s+PENDING")
+        self.assertNotRegex(txt, r"pago_avisado\s+es\s+falta")
 
     def test_otro_idioma_con_el_mismo_nombre_cuenta_como_falta(self):
         self.g.existentes = [{"name": "pago_avisado", "language": "en_US", "status": "APPROVED"}]
         _, txt = self.todo()
-        self.assertRegex(txt, r"pago_avisado\s+falta")
+        self.assertRegex(txt, r"pago_avisado\s+es\s+falta")
 
     def test_no_imprime_nada_mas_que_nombre_y_estado(self):
         self.g.existentes = [{"name": "pago_avisado", "language": "es", "status": "REJECTED", "id": "123456", "components": [{"text": "secreto"}]}]
         _, txt = self.todo()
         self.assertNotIn("123456", txt)
         self.assertNotIn("secreto", txt)
-        self.assertRegex(txt, r"pago_avisado\s+REJECTED")
+        self.assertRegex(txt, r"pago_avisado\s+es\s+REJECTED")
 
 
 class PruebasCrear(Base):
@@ -146,15 +147,16 @@ class PruebasCrear(Base):
         self.g.existentes = [{"name": n, "language": "es", "status": "APPROVED"} for n in NOMBRES[:3]]
         cod, txt = self.todo("--crear")
         self.assertEqual(cod, 0)
-        self.assertEqual([p["cuerpo"]["name"] for p in self.g.posts], NOMBRES[3:])
-        self.assertRegex(txt, r"pago_avisado\s+creada.*PENDING")
+        self.assertEqual([(p["cuerpo"]["name"], p["cuerpo"]["language"]) for p in self.g.posts], CLAVES[3:])
+        self.assertRegex(txt, r"pago_avisado\s+es\s+creada.*PENDING")
 
     def test_cuerpo_de_la_peticion(self):
         self.todo("--crear")
         p = self.g.posts[-1]
         self.assertEqual(p["ruta"], "/v25.0/%s/message_templates" % WABA)
         self.assertEqual(p["auth"], "Bearer " + TOKEN)
-        d = DEF[-1]
+        d = next(x for x in DEF if (x["name"], x["language"]) == ("pago_avisado_org", "es"))
+        p = next(x for x in self.g.posts if (x["cuerpo"]["name"], x["cuerpo"]["language"]) == ("pago_avisado_org", "es"))
         self.assertEqual(p["cuerpo"], {
             "name": "pago_avisado_org", "language": "es", "category": "UTILITY", "parameter_format": "named",
             "components": [{"type": "BODY", "text": d["cuerpo"], "example": {"body_text_named_params": [
@@ -162,15 +164,15 @@ class PruebasCrear(Base):
                 {"param_name": "recibe", "example": "Marta"}, {"param_name": "san", "example": "San de Prueba"}]}}]})
 
     def test_si_ya_estan_todas_no_crea_nada(self):
-        self.g.existentes = [{"name": n, "language": "es", "status": "APPROVED"} for n in NOMBRES]
+        self.g.existentes = [{"name": n, "language": i, "status": "APPROVED"} for n, i in CLAVES]
         cod, _ = self.todo("--crear")
         self.assertEqual((cod, self.g.posts), (0, []))
 
     def test_nunca_toca_las_existentes_aunque_esten_rechazadas(self):
         self.g.existentes = [{"name": "pago_avisado", "language": "es", "status": "REJECTED"}]
         _, txt = self.todo("--crear")
-        self.assertNotIn("pago_avisado", [p["cuerpo"]["name"] for p in self.g.posts])
-        self.assertRegex(txt, r"pago_avisado\s+REJECTED")
+        self.assertNotIn(("pago_avisado", "es"), [(p["cuerpo"]["name"], p["cuerpo"]["language"]) for p in self.g.posts])
+        self.assertRegex(txt, r"pago_avisado\s+es\s+REJECTED")
 
     def test_error_de_meta_se_muestra_con_codigo_y_mensaje_sin_token_y_sale_con_1(self):
         self.g.error_post = (400, {"error": {"message": "Invalid parameter", "code": 100, "error_user_msg": "Texto no permitido"}})
@@ -178,7 +180,7 @@ class PruebasCrear(Base):
         self.assertEqual(cod, 1)
         self.assertIn("100", txt)
         self.assertIn("Invalid parameter", txt)
-        self.assertEqual(len(self.g.posts), 5)        # sigue con las demás y al final sale con 1
+        self.assertEqual(len(self.g.posts), 15)       # sigue con las demás y al final sale con 1
 
     def test_error_que_trae_el_token_en_el_mensaje_se_tapa(self):
         self.g.error_post = (400, {"error": {"message": "mal %s mal" % TOKEN, "code": 190}})
@@ -190,6 +192,25 @@ class PruebasCrear(Base):
         cod, txt = self.todo("--ver", "--crear")
         self.assertEqual(cod, 1)
         self.assertEqual(self.g.gets, [])
+
+
+class PruebasIdiomas(Base):
+    def test_ver_y_crear_dicen_el_idioma_en_cada_linea(self):
+        self.g.existentes = [{"name": n, "language": "es", "status": "APPROVED"} for n in NOMBRES]
+        for args, resto in ((("--ver",), "falta"), (("--crear",), r"creada \(PENDING\)")):
+            _, txt = self.todo(*args)
+            lineas = txt.strip().splitlines()
+            self.assertEqual(len(lineas), 15)
+            for linea, (nombre, idioma) in zip(lineas, CLAVES):
+                self.assertRegex(linea, r"^%s\s+%s\s+%s$" % (nombre, idioma, "APPROVED" if idioma == "es" else resto))
+        self.assertEqual([(p["cuerpo"]["name"], p["cuerpo"]["language"]) for p in self.g.posts], CLAVES[5:])
+
+    def test_el_error_tambien_dice_el_idioma(self):
+        self.g.existentes = [{"name": n, "language": i, "status": "APPROVED"} for n, i in CLAVES if i != "fr"]
+        self.g.error_post = (400, {"error": {"message": "no", "code": 100}})
+        cod, txt = self.todo("--crear")
+        self.assertEqual(cod, 1)
+        self.assertRegex(txt, r"pago_avisado\s+fr\s+ERROR")
 
 
 class PruebasFallos(Base):
