@@ -161,6 +161,20 @@ chequear "portada: POST con query ?x=1 a una ruta válida pasa y conserva la rut
 chequear "portada: /encuesta/ sirve el estático" "<!doctype html><title>encuesta-estatica</title>" "$(pedir "$PU/encuesta/" >/dev/null; cat "$TMP/out")"
 chequear "portada: /encuesta/ responde 200" 200 "$(pedir "$PU/encuesta/")"
 chequear "portada: / sirve la portada" "<!doctype html><title>portada</title>" "$(pedir "$PU/" >/dev/null; cat "$TMP/out")"
+# Páginas en otros idiomas: un index.html por carpeta; sin barra redirige; el HTML no se guarda sin revalidar.
+PT="$MISAN_RAIZ/web/pruebas/portada/actual"
+for d in en fr en/encuesta fr/encuesta en/terminos fr/terminos en/privacidad fr/privacidad terminos privacidad; do
+  mkdir -p "$PT/$d"; echo "<!doctype html><title>$d</title>" > "$PT/$d/index.html"
+done
+for d in en fr en/encuesta fr/encuesta en/terminos fr/terminos en/privacidad fr/privacidad terminos privacidad encuesta ""; do
+  r="/${d:+$d/}"
+  c=$(curl -s -o "$TMP/out" -D "$TMP/p.h" -w '%{http_code}' "$PU$r")
+  esperado="${d:-portada}"; [[ "$d" != encuesta ]] || esperado="encuesta-estatica"
+  chequear "portada: $r sirve su index.html con no-cache" "200|<!doctype html><title>$esperado</title>|no-cache" "$c|$(cat "$TMP/out")|$(grep -i '^cache-control:' "$TMP/p.h" | tr -d '\r' | awk '{print $2}')"
+  [[ -n "$d" ]] || continue
+  chequear "portada: /$d sin barra redirige a /$d/" "308|$PU/$d/" "$(curl -s -o /dev/null -w '%{http_code}|%{redirect_url}' "$PU/$d")"
+done
+chequear "portada: POST /en/encuesta/api/auth/v1/otp no llega a Kong (la encuesta usa /encuesta/api/)" 0 "$(pedir -X POST --data-binary x "$PU/en/encuesta/api/auth/v1/otp" >/dev/null; grep -c 'apikey=' "$TMP/out")"
 chequear "portada: /ahora-no-existe da 404" 404 "$(pedir "$PU/no-existe.txt")"
 chequear "portada: /android/ultima.json sigue (200)" 200 "$(pedir "$PU/android/ultima.json")"
 chequear "portada: /android/otra-cosa sigue en 404" 404 "$(pedir "$PU/android/otra-cosa")"
