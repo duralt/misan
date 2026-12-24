@@ -7,6 +7,7 @@
 __API_HOST__ {
 	encode zstd gzip
 	header -Server
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 	@api path /auth/v1/* /rest/v1/* /storage/v1/*
 	@origen_ok header_regexp Origin `^(__CORS_RE__)$`
@@ -74,7 +75,7 @@ __API_HOST__ {
 			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 			X-Content-Type-Options nosniff
 			Referrer-Policy no-referrer
-			Strict-Transport-Security "max-age=31536000"
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		}
 
 		@admin_hay file {

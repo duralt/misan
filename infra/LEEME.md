@@ -13,8 +13,9 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 |---|---|
 | `instalar.sh` | Prepara el servidor: paquetes, Docker + compose, usuario de despliegue, `ufw`, fail2ban, actualizaciones de seguridad, swap 2 GB, UTC, SSH solo con llave. Idempotente. |
 | `crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin] [--wa-stdin]` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. Con `--de-prueba` (solo al crear) pone la marca `ES_DE_PRUEBA`. Guarda `AGE_PUBLICA` e instala la copia diaria en el crontab. |
-| `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias, y cuenta (sin datos personales) lo que respondió el servicio de entrada en 24 h (`lib/leer_entrada.py`; solo avisa, nunca falla). Sale con 1 si algo falla. |
-| `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone`. |
+| `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias (incluida la última subida fuera del servidor), y cuenta (sin datos personales) lo que respondió el servicio de entrada en 24 h (`lib/leer_entrada.py`; solo avisa, nunca falla). Sale con 1 si algo falla. |
+| `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone` (al subir bien deja `subida_fuera.txt`). |
+| `visitas.py <entorno> [--hoy] [--seco]` | Resume el registro de accesos (visitas sin cookies ni terceros) y lo manda a la base. Ver «Visitas». Prueba: `bash infra/pruebas/probar_visitas.sh`. |
 | `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
 | `llaves_para_ci.sh <entorno> [--app\|--base\|--pruebas]` | Imprime `CLAVE=valor`. `--app` (defecto): URL y anon. `--base`: solo la URL de Postgres (migraciones; vale en entorno real). `--pruebas`: las cuatro, **solo si existe la marca `ES_DE_PRUEBA`**. Único script que imprime secretos. |
 | `borrar_entorno.sh <entorno> --si-borra-todo` | Borra un entorno **de prueba** (stack, volúmenes, carpeta, copias locales y tarea diaria). Se niega sin la marca. |
@@ -93,7 +94,7 @@ La app web se sirve desde el mismo servidor con Caddy, en un nombre propio (p. e
 2. **Instalar** con los dos nombres: `APP_HOST=misan.do APP_ALIAS=www.misan.do bash crear_entorno.sh <entorno> api.misan.do`. Esto también deja `SITE_URL=https://misan.do/`, `ADDITIONAL_REDIRECT_URLS=https://misan.do/**` y `CORS_ORIGINS=https://misan.do` (la API deja de aceptar el origen de la maqueta; para sumar orígenes, `CORS_ORIGINS=…` explícito se SUMA al de la app). Se puede repetir después para añadir o cambiar los nombres. En pruebas: `app.<ip-con-guiones>.sslip.io`.
 3. **Publicar la app**: `bash desplegar_app.sh <entorno> build-web.tar.gz` (la app queda en `web/<entorno>/app`) (el contenido de `build/web` comprimido; trae `index.html`, `flutter_bootstrap.js` y `ahora.json` en la raíz). Valida el paquete (sin rutas absolutas, `..` ni enlaces; con tope de peso), lo deja en `app/versiones/<sha>-<fecha>/`, cambia el enlace `app/actual` de golpe y guarda las últimas 5. No reinicia nada. `--volver` regresa a la anterior (repetido, vuelve a la nueva). Hasta que haya una versión, `https://misan.do` responde 503 «MiSan se está preparando».
 
-`www.misan.do` redirige con 308 a `misan.do` conservando la ruta. Caché: `no-cache` para `/`, `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`, `ahora.json`, `manifest.json` y `version*.json`; un año e `immutable` para `main.*.dart.js`; una hora para lo demás. Cabeceras: `nosniff`, `Referrer-Policy`, HSTS de un año y `frame-ancestors 'none'` (sin una política de contenido más estricta: rompería CanvasKit de Flutter). `llaves_para_ci.sh --app` añade `MISAN_APP_URL`; `salud.sh` revisa `https://<APP_HOST>/ahora.json`.
+`www.misan.do` redirige con 308 a `misan.do` conservando la ruta. Caché: `no-cache` para `/`, `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`, `ahora.json`, `manifest.json` y `version*.json`; un año e `immutable` para `main.*.dart.js`; una hora para lo demás. Cabeceras: `nosniff`, `Referrer-Policy`, HSTS de un año con `includeSubDomains` (app, API y portada) y `frame-ancestors 'none'` (sin una política de contenido más estricta: rompería CanvasKit de Flutter). `llaves_para_ci.sh --app` añade `MISAN_APP_URL`; `salud.sh` revisa `https://<APP_HOST>/ahora.json`.
 
 Por comprobar (lo valida el ensayo): el `import sitios/*.caddy` con `caddy validate`.
 
@@ -108,6 +109,22 @@ Nombres finales: **real** (entorno piloto): app `app.misan.do`, API `api.misan.d
 - **Portada** (opcional, `PORTADA_HOST`/`PORTADA_ALIAS`): `bash desplegar_portada.sh <entorno> portada.tar.gz` (solo hacen falta `index.html` y `ahora.json`; mismas validaciones, versiones y `--volver` que la app). HTML (también las carpetas, como `/en/` o `/encuesta/`) y `ahora.json` sin caché, nombres con huella (`algo.3fa9c2b1.css`) un año, lo demás una hora. **Mientras no haya portada publicada**, `misan.do` redirige con 302 a la app conservando ruta y parámetros. La portada no habla con la API (sin CORS), salvo el proxy de la encuesta (siguiente punto).
 - **Pasar «pruebas» del diseño viejo al nuevo** (datos intactos): `APP_HOST=qa.misan.do bash crear_entorno.sh pruebas api-qa.misan.do` (después de `git pull`). Mueve `pruebas/app` a `web/pruebas/app`, cambia el servicio `caddy` por `plantillas`, retira el Caddy propio (copiando sus certificados al frente) y arranca el frente; corte de unos segundos, una sola vez. Cambiar `API_HOST`/`APP_HOST` es lo mismo: repetir con los nombres nuevos (las sesiones abiertas se pierden, se entra con código). Las URL viejas `*.sslip.io` dejan de servirse.
 - **Estado**: `salud.sh <entorno>` mira solo ese entorno y el frente. Copias nocturnas, `ES_DE_PRUEBA`, `llaves_para_ci.sh` y las negativas del entorno real siguen siendo por entorno.
+
+## Portada: 404 propio y archivos sueltos
+
+- Todo 404 de la portada sirve la `404.html` publicada (en la raíz del paquete) con estado 404 y `Cache-Control: no-cache`; sin ese archivo, el 404 vacío de siempre. Los demás errores (413, 502) no cambian.
+- `robots.txt`, `sitemap.xml`, `site.webmanifest`, `favicon.ico` y `apple-touch-icon.png` salen con su tipo si vienen en el paquete.
+
+## Copias fuera del servidor
+
+Con destino (`/opt/misan/<entorno>/rclone_destino.txt`), `copia.sh` deja la fecha de la última subida buena en `subida_fuera.txt` y `salud.sh` dice `OK copias fuera del servidor: la última hace N h`; con más de 36 h, FALLA. Recién puesto el destino y sin ninguna subida, AVISO durante 36 h. Sin destino: `AVISO copias: solo en este servidor (falta el destino de fuera)`, no falla.
+
+## Visitas (sin cookies ni terceros)
+
+- **Registro.** El frente anota solo las cargas de página (GET de `/`, rutas en `/` o `.html` en la portada; `/` en la app) en `/opt/misan/registros/<entorno>/accesos.log` (JSON): hora, estado, sitio, ruta sin parámetros, `utm_source`, sitio que refiere (sin ruta), agente e IP. La API no se anota. Gira cada día (04:00 UTC) y nada dura más de 7 días (`roll_keep_for` y la poda de `visitas.py`). La carpeta es 750 (solo el usuario de despliegue).
+- **Resumen.** Crontab `# misan-visitas:<entorno>`, 04:17 UTC (00:17 en Santo Domingo): `visitas.py <entorno>` cuenta AYER (con `--hoy`, también hoy; `--seco` solo imprime), solo respuestas 200, sin robots ni herramientas ni agentes con `misan`, y llama `anotar_visitas(p_filas)` con la llave de servicio por Kong en 127.0.0.1. `personas` sale de una huella con sal que no se guarda; la IP no sale del servidor. Si la función aún no existe, avisa y termina bien. Registro: `<entorno>/visitas.log` (una o dos líneas al día).
+- **Pruebas propias:** un robot que imite un teléfono real se cuenta como persona en su entorno; para excluirlo, su agente debe llevar `misan`.
+- **A un entorno que ya existe:** «Servidor · instalar». Recrea una vez el contenedor del frente (unos segundos de corte) para montar la carpeta de registros.
 
 ## Encuesta pública (proxy del mismo origen en la portada)
 

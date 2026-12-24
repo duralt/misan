@@ -131,6 +131,8 @@ fi
 # El frente (Caddy único de la máquina): sus archivos se pisan en cada corrida; «sitios/» no.
 install -d -m 755 "$FRENTE" "$FRENTE/sitios" "$FRENTE_WEB" "$FRENTE_WEB/$ENTORNO"
 cp -a "$AQUI/frente/." "$FRENTE/"
+# Registro de accesos del frente (visitas.py). Lleva direcciones IP: solo lo abre la persona de despliegue.
+install -d -m 750 "$RAIZ_MISAN/registros" "$RAIZ_MISAN/registros/$ENTORNO"
 # Diseño viejo: la app vivía en <entorno>/app; ahora en web/<entorno>/app (es lo que ve el frente).
 if [[ -d "$DIR/app" && ! -L "$DIR/app" && ! -e "$FRENTE_WEB/$ENTORNO/app" ]]; then
   mv "$DIR/app" "$FRENTE_WEB/$ENTORNO/app"
@@ -419,7 +421,7 @@ dec "  destinatarios de las copias: $(grep -c . "$DIR/age_publica.txt") (llave d
 SCRIPTS_FIJOS="$RAIZ_MISAN/infra"
 if [[ "$AQUI" != "$SCRIPTS_FIJOS" ]]; then
   install -d -m 750 "$SCRIPTS_FIJOS" "$SCRIPTS_FIJOS/lib"
-  cp -a "$AQUI"/*.sh "$SCRIPTS_FIJOS/"
+  cp -a "$AQUI"/*.sh "$AQUI/visitas.py" "$SCRIPTS_FIJOS/"
   cp -a "$AQUI/lib/comun.sh" "$AQUI/lib/frente.sh" "$SCRIPTS_FIJOS/lib/"
 fi
 
@@ -435,6 +437,12 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
     otras=$(crontab -l 2>/dev/null | grep -vE "${marca_cron}\$" || true)
     { [[ -n "$otras" ]] && printf '%s\n' "$otras"; printf '%s\n' "$linea_cron"; } | crontab -
     dec "  copia diaria instalada en el crontab de $(id -un): 07:30 UTC, registro en $DIR/copia.log"
+    # Visitas: resumen de ayer a las 04:17 UTC (00:17 en Santo Domingo).
+    marca_visitas="# misan-visitas:${ENTORNO}"
+    linea_visitas="17 4 * * * ${extra_env}python3 -I ${SCRIPTS_FIJOS}/visitas.py ${ENTORNO} >> ${DIR}/visitas.log 2>&1 ${marca_visitas}"
+    otras=$(crontab -l 2>/dev/null | grep -vE "${marca_visitas}\$" || true)
+    { [[ -n "$otras" ]] && printf '%s\n' "$otras"; printf '%s\n' "$linea_visitas"; } | crontab -
+    dec "  resumen de visitas instalado en el crontab: 04:17 UTC, registro en $DIR/visitas.log"
   else
     dec "  AVISO: no hay «crontab» (paquete cron): la copia diaria NO quedó instalada (instalar.sh lo instala)"
   fi
@@ -446,7 +454,10 @@ bash "$AQUI/assetlinks.sh" "$ENTORNO" || true
 # Dueño de los archivos: la persona de despliegue (si esto corre como root)
 if [[ "$(id -u)" == "0" && "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
   usuario="${USUARIO_DESPLIEGUE:-misan}"
-  if id "$usuario" >/dev/null 2>&1; then chown -R "$usuario:$usuario" "$DIR" "$FRENTE" "$FRENTE_WEB/$ENTORNO"; fi
+  if id "$usuario" >/dev/null 2>&1; then
+    chown -R "$usuario:$usuario" "$DIR" "$FRENTE" "$FRENTE_WEB/$ENTORNO" "$RAIZ_MISAN/registros/$ENTORNO"
+    chown "$usuario:$usuario" "$RAIZ_MISAN/registros"
+  fi
 fi
 
 # Sitios de este entorno para el frente (API, app y portada). No llevan secretos.
@@ -518,6 +529,7 @@ elif ! frente_corriendo; then
   cp -p "$FRENTE/sitios/${ENTORNO}.caddy" "$FRENTE/sitios/${ENTORNO}.caddy.anterior"
   frente_aplicar "$ENTORNO" || fallar "el frente no arrancó"
 else
+  frente_al_dia || fallar "no se pudo actualizar el contenedor del frente"
   dec "  frente: los sitios de «$ENTORNO» no cambiaron"
 fi
 

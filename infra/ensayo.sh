@@ -458,7 +458,7 @@ fase_comprobar() {
   local fallos_s=""
   [[ "$(cabecera_de X-Content-Type-Options "$TMP/app_s.txt")" == "nosniff" ]] || fallos_s+=" X-Content-Type-Options"
   [[ "$(cabecera_de Referrer-Policy "$TMP/app_s.txt")" == "strict-origin-when-cross-origin" ]] || fallos_s+=" Referrer-Policy"
-  [[ "$(cabecera_de Strict-Transport-Security "$TMP/app_s.txt")" == "max-age=31536000" ]] || fallos_s+=" Strict-Transport-Security"
+  [[ "$(cabecera_de Strict-Transport-Security "$TMP/app_s.txt")" == "max-age=31536000; includeSubDomains" ]] || fallos_s+=" Strict-Transport-Security"
   [[ "$(cabecera_de Content-Security-Policy "$TMP/app_s.txt")" == "frame-ancestors 'none'" ]] || fallos_s+=" Content-Security-Policy"
   if [[ -z "$fallos_s" ]]; then bien "app: cabeceras de seguridad (nosniff, Referrer-Policy, HSTS, frame-ancestors) correctas"
   else mal "app: cabeceras de seguridad que no coinciden:$fallos_s"; fi
@@ -510,6 +510,12 @@ PY
     fi
   done
   [[ ! -e "$RAIZ_MISAN/$ENTORNO/fuera.txt" && ! -e /tmp/fuera_abs.txt ]] || mal "app: se escribió un archivo fuera de la carpeta de la app"
+
+  "${app_curl[@]}" -o /dev/null -A 'Mozilla/5.0 (ensayo) Firefox/1' "$ua/" 2>/dev/null
+  sleep 1
+  sal=$(python3 -I "$AQUI/visitas.py" "$ENTORNO" --hoy 2>&1); rc=$?
+  if (( rc == 0 )) && grep -qE '^(visitas anotadas: [1-9]|AVISO: la base todavía no tiene)' <<< "$sal"; then bien "visitas.py contra la base: $(tail -n 1 <<< "$sal")"
+  else mal "visitas.py contra la base: salida $rc: $(tail -n 2 <<< "$sal" | tr '\n' ' ')"; fi
 
   sal=$(bash "$AQUI/llaves_para_ci.sh" "$ENTORNO" --app 2>&1)
   if grep -qxF "MISAN_APP_URL=${ua}" <<< "$sal"; then bien "llaves_para_ci --app incluye MISAN_APP_URL=$ua"
@@ -781,6 +787,13 @@ PY
   else
     mal "la tarea nocturna de copia NO quedó en el crontab"
   fi
+  if grep -qE "^17 4 \* \* \* .*visitas\.py ${ENTORNO} .*# misan-visitas:${ENTORNO}\$" <<< "$cron_actual" && [[ -f "$RAIZ_MISAN/infra/visitas.py" ]]; then
+    bien "tarea diaria de visitas instalada en el crontab (04:17 UTC) con su script fijo"
+  else
+    mal "la tarea diaria de visitas NO quedó instalada"
+  fi
+  if sal=$(env -u MISAN_RAIZ bash "$AQUI/pruebas/probar_visitas.sh" 2>&1); then bien "visitas.py con un registro inventado (probar_visitas.sh)"
+  else mal "probar_visitas.sh falló: $(grep 'PRUEBA MAL' <<< "$sal" | head -n 3 | cut -c1-200 | tr '\n' ' ')"; fi
   if [[ -x "$RAIZ_MISAN/infra/copia_nocturna.sh" ]]; then bien "scripts fijos para la tarea nocturna en $RAIZ_MISAN/infra"
   else mal "no están los scripts fijos en $RAIZ_MISAN/infra"; fi
 }
@@ -824,6 +837,32 @@ fase_copia() {
   else mal "la copia no se abre con ambas llaves (servidor: «${h1:0:5}», añadida: «${h2:0:5}»)"; fi
   rm -rf "$tmpk"
 
+  # 2b) Copias fuera del servidor: la marca y lo que dice salud.sh (con un rclone de mentira)
+  salud_copias() { sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$ENTORNO" 2>&1); rc=$?; }
+  salud_copias
+  if (( rc == 0 )) && grep -q '^AVISO  copias: solo en este servidor (falta el destino de fuera)$' <<< "$sal"; then bien "salud: sin destino de fuera avisa y no falla"
+  else mal "salud sin destino de fuera: salida $rc o sin el AVISO"; fi
+  local falso; falso=$(mktemp -d)
+  printf '#!/bin/sh\nexit 1\n' > "$falso/rclone"; chmod +x "$falso/rclone"
+  sleep 1
+  PATH="$falso:$PATH" COPIA_RCLONE_DESTINO=mentira:copias bash "$AQUI/copia.sh" "$ENTORNO" >/dev/null 2>&1; rc=$?
+  if (( rc == 2 )) && [[ ! -e "$DIR/subida_fuera.txt" ]]; then bien "copia.sh: si la subida falla no deja marca (salida 2)"
+  else mal "copia.sh con subida fallida: salida $rc o dejó marca"; fi
+  printf '#!/bin/sh\nexit 0\n' > "$falso/rclone"
+  sleep 1
+  PATH="$falso:$PATH" COPIA_RCLONE_DESTINO=mentira:copias bash "$AQUI/copia.sh" "$ENTORNO" >/dev/null 2>&1; rc=$?
+  if (( rc == 0 )) && date -d "$(cat "$DIR/subida_fuera.txt" 2>/dev/null)" >/dev/null 2>&1 && [[ -s "$DIR/subida_fuera.txt" ]]; then bien "copia.sh: al subir bien deja la marca con fecha"
+  else mal "copia.sh con subida buena no dejó la marca (salida $rc)"; fi
+  echo 'mentira:copias' > "$DIR/rclone_destino.txt"
+  salud_copias
+  if (( rc == 0 )) && grep -q '^OK     copias fuera del servidor: la última hace 0 h$' <<< "$sal"; then bien "salud: con destino y subida reciente, OK"
+  else mal "salud con subida reciente: salida $rc o sin el OK"; fi
+  date -u -d '37 hours ago' +%Y-%m-%dT%H:%M:%SZ > "$DIR/subida_fuera.txt"
+  salud_copias
+  if (( rc == 1 )) && grep -q '^FALLA  copias fuera del servidor: la última hace 37 h' <<< "$sal"; then bien "salud: última subida de hace 37 h -> falla"
+  else mal "salud con subida vieja: salida $rc o sin la FALLA"; fi
+  rm -rf "$falso" "$DIR/rclone_destino.txt" "$DIR/subida_fuera.txt"
+
   # 3) La prueba completa de restauración
   sal=$(bash "$AQUI/probar_restauracion.sh" "$ENTORNO" 2>&1); rc=$?
   printf '%s\n' "$sal" | tapar | sed 's/^/  prueba: /'
@@ -850,6 +889,12 @@ fase_dos() {
   local rcurl=(curl -ksS --max-time 15 --resolve "${API_HOST_ENSAYO}:443:127.0.0.1" --resolve "${API2}:443:127.0.0.1"
     --resolve "${APP2}:443:127.0.0.1" --resolve "${POR2}:443:127.0.0.1" --resolve "${ALI2}:443:127.0.0.1")
 
+  # 0) Como en un servidor ya instalado: un frente sin el volumen de registros lo gana al volver a correr crear_entorno.sh
+  montajes_frente() { docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' "$(docker compose --project-directory "$FRENTE" -f "$FRENTE/compose.yml" ps -q caddy)" 2>/dev/null; }
+  sed -i '/:\/var\/log\/misan/d' "$FRENTE/compose.yml"
+  docker compose --project-directory "$FRENTE" -f "$FRENTE/compose.yml" up -d --wait >/dev/null 2>&1
+  [[ "$(montajes_frente)" != *"/var/log/misan"* ]] || mal "no se pudo dejar el frente como el de antes"
+
   # 1) Levantar el segundo entorno (real: sin --de-prueba) con app y portada
   if APP_HOST="$APP2" PORTADA_HOST="$POR2" PORTADA_ALIAS="$ALI2" bash "$AQUI/crear_entorno.sh" "$E2" "$API2"; then
     bien "crear_entorno.sh levantó un segundo entorno (real) con el primero ya en marcha"
@@ -858,6 +903,8 @@ fase_dos() {
     volcar_frente
     return
   fi
+  [[ "$(montajes_frente)" == *"/var/log/misan"* ]] && bien "frente ya instalado: se recreó con el volumen del registro de accesos" \
+    || mal "frente ya instalado: no ganó el volumen del registro de accesos"
   ENVF2="$DIR2/.env"
   ANON2=$(leer_env "$ENVF2" ANON_KEY)
   [[ -f "$DIR2/ES_DE_PRUEBA" ]] && mal "el segundo entorno tiene la marca ES_DE_PRUEBA y no debería"
@@ -923,6 +970,9 @@ fase_dos() {
   }
   armar_portada p1111111 PORTADA-UNO "$TMP/por1.tgz"
   armar_portada p2222222 PORTADA-DOS "$TMP/por2.tgz"
+  rm -rf "$pk"; mkdir -p "$pk"
+  echo '<html>app</html>' > "$pk/index.html"; echo b > "$pk/flutter_bootstrap.js"; echo '{"version":"1.0.0+1","sha":"v1111111"}' > "$pk/ahora.json"
+  tar -czf "$TMP/uno_app.tgz" -C "$pk" .
 
   # app sin versión: 503; un paquete de portada (sin flutter_bootstrap.js) NO vale como app
   cuerpo=$("${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${APP2}/" 2>/dev/null || true)
@@ -1005,7 +1055,7 @@ fase_dos() {
     [[ "$obtenido" == "$esperado" ]] && bien "portada: Cache-Control de $ruta = $esperado" || mal "portada: Cache-Control de $ruta es «${obtenido:-ninguno}» (se esperaba «$esperado»)"
   done
   "${rcurl[@]}" -o /dev/null -D "$TMP/ps.txt" -H "Origin: https://${APP2}" "https://${POR2}/" 2>/dev/null
-  if [[ "$(cabecera_de X-Content-Type-Options "$TMP/ps.txt")" == "nosniff" && "$(cabecera_de Strict-Transport-Security "$TMP/ps.txt")" == "max-age=31536000" \
+  if [[ "$(cabecera_de X-Content-Type-Options "$TMP/ps.txt")" == "nosniff" && "$(cabecera_de Strict-Transport-Security "$TMP/ps.txt")" == "max-age=31536000; includeSubDomains" \
         && "$(cabecera_de Content-Security-Policy "$TMP/ps.txt")" == "frame-ancestors 'none'" && -z "$(cabecera_de Access-Control-Allow-Origin "$TMP/ps.txt")" ]]; then
     bien "portada: cabeceras de seguridad y sin CORS (no habla con la API)"
   else
@@ -1021,6 +1071,54 @@ fase_dos() {
   bash "$AQUI/desplegar_portada.sh" "$E2" --volver >/dev/null 2>&1 || mal "portada: --volver falló"
   [[ "$(ver_portada)" == "p1111111" ]] && bien "portada: --volver regresó a la versión 1" || mal "portada: tras --volver, ahora.json no trae p1111111"
   comprobar_android "con portada publicada"
+
+  # 6b) 404 propio, tipos de los archivos sueltos y visitas
+  local HSTS="max-age=31536000; includeSubDomains"
+  pedir_p() { c=$("${rcurl[@]}" -o "$TMP/r.out" -D "$TMP/r.txt" -w '%{http_code}' "$@" 2>/dev/null || true); }
+  pedir_p "https://${POR2}/no-existe"
+  [[ "$c" == "404" && ! -s "$TMP/r.out" && "$(cabecera_de Strict-Transport-Security "$TMP/r.txt")" == "$HSTS" ]] && bien "portada sin 404.html: 404 vacío como antes" \
+    || mal "portada sin 404.html: «$c» o con cuerpo o sin HSTS"
+  armar_portada p3333333 PORTADA-TRES "$TMP/por3.tgz"
+  echo 'PAGINA-NO-ENCONTRADA' > "$pk/404.html"
+  local f4
+  for f4 in robots.txt sitemap.xml site.webmanifest favicon.ico apple-touch-icon.png; do echo x > "$pk/$f4"; done
+  tar -czf "$TMP/por3.tgz" -C "$pk" .
+  bash "$AQUI/desplegar_portada.sh" "$E2" "$TMP/por3.tgz" >/dev/null 2>&1 || mal "no se pudo publicar la portada con 404.html"
+  for ruta in /no-existe /no/existe/ /falta.3fa9c2b1.css /android /android/MiSan-9.9.9-9.apk /encuesta/api/x; do
+    pedir_p "https://${POR2}${ruta}"
+    if [[ "$c" == "404" && "$(cat "$TMP/r.out")" == "PAGINA-NO-ENCONTRADA" && "$(cabecera_de Cache-Control "$TMP/r.txt")" == "no-cache" \
+          && "$(cabecera_de Content-Type "$TMP/r.txt")" == "text/html; charset=utf-8" && "$(cabecera_de Strict-Transport-Security "$TMP/r.txt")" == "$HSTS" ]]; then
+      bien "portada: $ruta -> 404 con la 404.html, no-cache y HSTS"
+    else mal "portada: $ruta -> «$c» / «$(cabecera_de Cache-Control "$TMP/r.txt")» / «$(cabecera_de Content-Type "$TMP/r.txt")»"; fi
+  done
+  head -c 8001 /dev/zero > "$TMP/grande"
+  pedir_p -X POST --data-binary @"$TMP/grande" "https://${POR2}/encuesta/api/auth/v1/otp"
+  [[ "$c" == "413" ]] && bien "portada: un cuerpo pasado de tamaño sigue dando 413" || mal "portada: cuerpo de 8001 B dio $c (se esperaba 413)"
+  for par in "robots.txt|text/plain; charset=utf-8" "sitemap.xml|application/xml; charset=utf-8" "site.webmanifest|application/manifest+json" \
+             "favicon.ico|image/x-icon" "apple-touch-icon.png|image/png"; do
+    pedir_p "https://${POR2}/${par%%|*}"
+    [[ "$c" == "200" && "$(cabecera_de Content-Type "$TMP/r.txt")" == "${par#*|}" ]] && bien "portada: /${par%%|*} -> ${par#*|}" \
+      || mal "portada: /${par%%|*} -> «$c» «$(cabecera_de Content-Type "$TMP/r.txt")»"
+  done
+  pedir_p "https://${API2}/"
+  [[ "$(cabecera_de Strict-Transport-Security "$TMP/r.txt")" == "$HSTS" ]] && bien "api: HSTS con includeSubDomains" || mal "api: sin HSTS con includeSubDomains"
+
+  bash "$AQUI/desplegar_app.sh" "$E2" "$TMP/uno_app.tgz" >/dev/null 2>&1 || mal "visitas: no se pudo publicar la app"
+  local NAV='Mozilla/5.0 (ensayo) Firefox/1' REG2="$RAIZ_MISAN/registros/ensayo-dos/accesos.log"
+  "${rcurl[@]}" -o /dev/null -A "$NAV" -H 'Referer: https://buscador.example/x?q=secreto' "https://${POR2}/?utm_source=volante&correo=secreto" 2>/dev/null
+  "${rcurl[@]}" -o /dev/null -A "$NAV" "https://${POR2}/estilo.css" 2>/dev/null
+  "${rcurl[@]}" -o /dev/null -A "$NAV" "https://${APP2}/" 2>/dev/null
+  sleep 2
+  if [[ -r "$REG2" && "$(grep -c '(ensayo)' "$REG2")" == "2" && "$(grep -cE 'secreto|estilo|"request"|resp_headers' "$REG2")" == "0" ]]; then
+    bien "registro de accesos: legible, solo las cargas de página y sin parámetros ni cabeceras"
+  else mal "registro de accesos inesperado: $(tail -n 3 "$REG2" 2>&1 | cut -c1-300 | tr '\n' ' ')"; fi
+  sal=$(python3 -I "$AQUI/visitas.py" "$E2" --hoy --seco 2>&1)
+  obtenido=$(jq -r '[.[] | select(.visitas == 1 and .personas == 1) | "\(.sitio) \(.ruta) \(.idioma) \(.origen)"] | sort | join(",")' <<< "$sal" 2>/dev/null)
+  [[ "$obtenido" == "app / es directo,portada / es volante" ]] && bien "visitas.py lee el registro real de Caddy: $obtenido" \
+    || mal "visitas.py sobre el registro real dio «${obtenido:-nada}»"
+  sal=$(python3 -I "$AQUI/visitas.py" "$E2" --hoy 2>&1); rc=$?
+  if (( rc == 0 )) && grep -q '^AVISO: la base todavía no tiene anotar_visitas' <<< "$sal"; then bien "visitas.py sin la función en la base: avisa y termina bien"
+  else mal "visitas.py sin la función en la base: salida $rc: $(tail -n 2 <<< "$sal" | tr '\n' ' ')"; fi
 
   # 7) salud por entorno (con el otro presente) y el frente
   sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$E2" 2>&1); rc=$?
@@ -1149,7 +1247,7 @@ fase_apagar() {
       || mal "no se pudo bajar el segundo entorno del ensayo"
     local cron_actual
     cron_actual=$(crontab -l 2>/dev/null || true)
-    { grep -vE "# misan-copia:ensayo-dos\$" <<< "$cron_actual" || true; } | crontab - 2>/dev/null
+    { grep -vE "# misan-(copia|visitas):ensayo-dos\$" <<< "$cron_actual" || true; } | crontab - 2>/dev/null
     rm -rf -- "${RAIZ_MISAN:?}/ensayo-dos" "${FRENTE_WEB:?}/ensayo-dos" "${FRENTE:?}/sitios/ensayo-dos.caddy"
     echo "  apagar: segundo entorno del ensayo borrado"
   fi
@@ -1158,6 +1256,7 @@ fase_apagar() {
     [[ "$FRENTE" == */misan/frente ]] && rm -rf -- "${FRENTE:?}"
     [[ "$FRENTE_WEB" == */misan/web ]] && rm -rf -- "${FRENTE_WEB:?}"
   fi
+  [[ "$RAIZ_MISAN" == */misan ]] && rm -rf -- "${RAIZ_MISAN:?}/registros"
   [[ "$RAIZ_MISAN" == */misan ]] && rm -rf -- "${RAIZ_MISAN:?}/firma"   # la firma de ENSAYO (en el servidor real vive en /opt/misan/firma y nadie la borra)
   rmdir "$RAIZ_MISAN/infra/lib" "$RAIZ_MISAN/infra" 2>/dev/null
   [[ "$RAIZ_MISAN" == */misan ]] && rm -rf -- "${RAIZ_MISAN:?}/infra"
