@@ -58,7 +58,7 @@ class EstadoSesion extends ChangeNotifier {
     aviso = null;
     _poner(cargandoNuevo: true, limpiarError: true);
     try {
-      await servidor.pedirCodigo(limpio);
+      await servidor.pedirCodigo(limpio, idioma: idiomaEnUso.value.codigo);
       correoPedido = limpio;
       _poner(cargandoNuevo: false);
       return true;

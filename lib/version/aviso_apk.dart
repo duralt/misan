@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../enlaces.dart';
 import '../idioma.dart';
 import '../servidor/modo.dart';
 import '../tema.dart';
@@ -340,7 +341,7 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     final Uri? u = _notas;
     if (u == null) return;
     try {
-      await _abrirNotas(u);
+      await _abrirNotas(enlaceMisan(u));
     } catch (_) {}
   }
 
@@ -350,7 +351,8 @@ class AvisoApk extends ChangeNotifier with WidgetsBindingObserver {
     if (url == null) return;
     bool abierta;
     try {
-      abierta = await _abrir(url);
+      // Sin .apk directo, «url» puede ser la página: en el idioma en uso.
+      abierta = await _abrir(enlaceMisan(url));
     } catch (_) {
       abierta = false;
     }

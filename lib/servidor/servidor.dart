@@ -63,7 +63,7 @@ abstract class Servidor {
   Stream<SesionReal?> get cambiosDeSesion;
 
   /// Manda el código por correo; crea la cuenta si no existe.
-  Future<void> pedirCodigo(String correo);
+  Future<void> pedirCodigo(String correo, {String? idioma});
 
   /// Entra con el código de 6 cifras que llegó al correo.
   Future<SesionReal> entrarConCodigo(String correo, String codigo);
