@@ -93,7 +93,7 @@ def entorno_admin():
 
 
 def codigo_correo(R):
-    """El código de 6 dígitos que llegaría al correo de una cuenta robot, pedido a GoTrue con la llave de servicio (sin leer correos)."""
+    """El código (6 u 8 cifras) que llegaría al correo de una cuenta robot, pedido a GoTrue con la llave de servicio (sin leer correos)."""
     st, r = u.http("POST", "/auth/v1/admin/generate_link", {"type": "magiclink", "email": R.correo}, llave=u.SERVICIO)
     cod = r.get("email_otp") if isinstance(r, dict) else None
     if st >= 300 or not cod:
@@ -117,7 +117,8 @@ def entrar_admin(p, R, quien):
     cod = codigo_correo(R)
     with _ui(p, f"{quien}: escribir el código del correo"):
         p.fill("#in-codigo", cod)
-        p.click("#f-codigo button[type=submit]")
+        if len(cod) < 8:   # con 8 cifras el panel entra solo
+            p.click("#f-codigo button[type=submit]")
     ve(p, "#v-mfa-alta", f"{quien}: debe salir el alta del segundo paso (QR y clave)")
     clave = ""
     for _ in range(20):

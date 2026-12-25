@@ -371,32 +371,58 @@
   }
 
   /* Campos de código: el input real sigue ahí (teclado, pegar, autorrelleno); las casillas son solo dibujo. */
+  /* El código del correo puede ser de 6 u 8 cifras; el del segundo paso (aplicación de autenticación) es de 6. */
+  var LARGOS_CORREO = [6, 8];
+  var verificandoCorreo = false;
+  function largosDe(inp) { return inp.id === 'in-codigo' ? LARGOS_CORREO : [6]; }
+  function largoValido(inp, n) { return largosDe(inp).indexOf(n) >= 0; }
+  /* click() sobre un botón apagado no hace nada: así no se envía dos veces. */
+  function enviarCodigoCorreo() { $('f-codigo').querySelector('button[type="submit"]').click(); }
   function pintarCodigo(inp) {
+    var largos = largosDe(inp), maximo = largos[largos.length - 1];
     var v = inp.value, cas = inp.parentNode.querySelector('.codigo-casillas');
     while (cas.firstChild) { cas.removeChild(cas.firstChild); }
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < maximo; i++) {
       var c = document.createElement('i');
       if (i < v.length) { c.textContent = v.charAt(i); } else { c.className = 'vacia' + (i === v.length ? ' toca' : ''); }
       cas.appendChild(c);
     }
     var b = document.querySelector('.codigo-pegar[data-para="' + inp.id + '"]');
     if (b) { b.hidden = v.length >= 6; }
+    inp.setAttribute('data-previo', v);
+    if (inp.id === 'in-codigo') {
+      inp.form.querySelector('button[type="submit"]').disabled = verificandoCorreo || !largoValido(inp, v.length);
+    }
   }
   function enlazarCodigos() {
     CAMPOS_CODIGO.forEach(function (k) {
       var inp = $(k), err = inp.closest('form').querySelector('.error').id;
-      inp.addEventListener('input', function () {
-        var l = inp.value.replace(/\D/g, '').slice(0, 6);
+      var correo = k === 'in-codigo', maximo = largosDe(inp)[largosDe(inp).length - 1];
+      inp.addEventListener('input', function (ev) {
+        var antes = inp.getAttribute('data-previo');
+        var l = inp.value.replace(/\D/g, '').slice(0, maximo);
         if (l !== inp.value) { inp.value = l; }
         inp.removeAttribute('aria-invalid');
         pintarCodigo(inp);
+        /* Se envía solo al completar las 8, o si el teclado rellena el código entero de una vez. */
+        var relleno = ev.inputType === 'insertReplacementText' || ev.inputType === 'insertFromPaste';
+        if (correo && l !== antes && (l.length === maximo || (relleno && largoValido(inp, l.length)))) { enviarCodigoCorreo(); }
       });
+      if (correo) {
+        inp.addEventListener('paste', function (ev) {
+          var d = String((ev.clipboardData && ev.clipboardData.getData('text')) || '').replace(/\D/g, '');
+          if (!largoValido(inp, d.length)) { return; }
+          ev.preventDefault();
+          inp.value = d; inp.removeAttribute('aria-invalid'); pintarCodigo(inp); enviarCodigoCorreo();
+        });
+      }
       document.querySelector('.codigo-pegar[data-para="' + k + '"]').addEventListener('click', function () {
         var leer = navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject();
         leer.then(function (t) {
           var d = String(t || '').replace(/\D/g, '');
-          if (d.length !== 6) { msg(err, 'No hay un código copiado.'); inp.focus(); return; }
+          if (!largoValido(inp, d.length)) { msg(err, 'No hay un código copiado.'); inp.focus(); return; }
           msg(err, ''); inp.value = d; pintarCodigo(inp); inp.focus();
+          if (correo) { enviarCodigoCorreo(); }
         }, function () { msg(err, 'No pude leer lo copiado. Pégalo con el teclado.'); inp.focus(); });
       });
       pintarCodigo(inp);
@@ -456,12 +482,12 @@
       var t = $('in-codigo').value.replace(/\s+/g, '');
       msg('codigo-error', '');
       if (!t) { msg('codigo-error', 'Escribe el código que te llegó.'); return; }
-      var b = ev.target.querySelector('button[type="submit"]'); b.disabled = true;
+      var b = ev.target.querySelector('button[type="submit"]'); b.disabled = true; verificandoCorreo = true;
       sb.auth.verifyOtp({ email: correoActual, token: t, type: 'email' }).then(function (r) {
         if (r.error) { msg('codigo-error', 'El código no es correcto o ya venció. Pide otro con el botón «Enviarme otro código».'); return; }
         return trasSesion();
       }, function () { msg('codigo-error', 'No hay conexión con el servidor. Revisa tu internet.'); })
-        .then(function () { b.disabled = false; });
+        .then(function () { verificandoCorreo = false; pintarCodigo($('in-codigo')); });
     });
     $('codigo-otro').addEventListener('click', function () { clearInterval(tReenvio); irA('v-correo'); });
     $('f-mfa-alta').addEventListener('submit', function (ev) { ev.preventDefault(); verificarSegundoPaso('mfa-alta-error', 'in-mfa-alta', ev.target); });
