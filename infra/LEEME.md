@@ -13,9 +13,10 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 |---|---|
 | `instalar.sh` | Prepara el servidor: paquetes, Docker + compose, usuario de despliegue, `ufw`, fail2ban, actualizaciones de seguridad, swap 2 GB, UTC, SSH solo con llave. Idempotente. |
 | `crear_entorno.sh <entorno> <API_HOST> [--de-prueba] [--smtp-stdin] [--wa-stdin]` | Crea `/opt/misan/<entorno>/`, genera secretos, escribe `.env` (600) y levanta el stack. Si el `.env` ya existe no regenera nada. Con `--de-prueba` (solo al crear) pone la marca `ES_DE_PRUEBA`. Guarda `AGE_PUBLICA` e instala la copia diaria en el crontab. |
-| `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias (incluida la última subida fuera del servidor), y cuenta (sin datos personales) lo que respondió el servicio de entrada en 24 h (`lib/leer_entrada.py`; solo avisa, nunca falla). Sale con 1 si algo falla. |
+| `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias (incluida la última subida fuera del servidor), y cuenta (sin datos personales) lo que respondió el servicio de entrada en 24 h (`lib/leer_entrada.py`; solo avisa, nunca falla). Dice si el vigilante corre y tiene destinatario. Sale con 1 si algo falla. |
 | `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone` (al subir bien deja `subida_fuera.txt`). |
 | `copias_fuera.sh poner\|probar\|estado\|quitar <entorno>` | Manda las copias a un bucket S3 (llaves por la entrada estándar). Ver «Copias fuera del servidor». |
+| `vigilante.sh correr\|poner-correo\|estado\|probar <entorno>` | Vigilante cada 5 min dentro del servidor, con aviso por correo. Ver «Vigilante». Prueba: `bash infra/pruebas/probar_vigilante.sh`. |
 | `visitas.py <entorno> [--hoy] [--seco]` | Resume el registro de accesos (visitas sin cookies ni terceros) y lo manda a la base. Ver «Visitas». Prueba: `bash infra/pruebas/probar_visitas.sh`. |
 | `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
 | `llaves_para_ci.sh <entorno> [--app\|--base\|--pruebas]` | Imprime `CLAVE=valor`. `--app` (defecto): URL y anon. `--base`: solo la URL de Postgres (migraciones; vale en entorno real). `--pruebas`: las cuatro, **solo si existe la marca `ES_DE_PRUEBA`**. Único script que imprime secretos. |
@@ -169,6 +170,25 @@ Pruebas con datos inventados (piden `rclone` y `age`): `bash infra/pruebas/proba
 - **Resumen.** Crontab `# misan-visitas:<entorno>`, 04:17 UTC (00:17 en Santo Domingo): `visitas.py <entorno>` cuenta AYER (con `--hoy`, también hoy; `--seco` solo imprime), solo respuestas 200, sin robots ni herramientas ni agentes con `misan`, y llama `anotar_visitas(p_filas)` con la llave de servicio por Kong en 127.0.0.1. `personas` sale de una huella con sal que no se guarda; la IP no sale del servidor. Si la función aún no existe, avisa y termina bien. Registro: `<entorno>/visitas.log` (una o dos líneas al día).
 - **Pruebas propias:** un robot que imite un teléfono real se cuenta como persona en su entorno; para excluirlo, su agente debe llevar `misan`.
 - **A un entorno que ya existe:** «Servidor · instalar». Recrea una vez el contenedor del frente (unos segundos de corte) para montar la carpeta de registros.
+
+## Vigilante (avisos en minutos)
+
+La comprobación que lanza GitHub «cada 30 min» corre en la práctica cada varias horas. `vigilante.sh` corre **en el servidor cada 5 minutos**.
+
+- **Se instala solo** con `crear_entorno.sh` («Servidor · instalar») en el entorno `piloto`; en otro, con `VIGILANTE=1 bash infra/crear_entorno.sh …`. Crontab `# misan-vigilante:<entorno>`, corre la copia fija de `/opt/misan/infra/`.
+- **Qué mira** (menos de 20 s): la app (`/ahora.json`, si hay versión publicada) y la API (`/auth/v1/health`) responden 200 por su nombre público pasando por Caddy (`--resolve` a 127.0.0.1, sin depender del DNS); `db`, `auth`, `rest`, `storage`, `kong` y `plantillas` en marcha y sanos; `select 1` en la base; disco por debajo del 90 %; al menos 300 MB de memoria disponible; copia nocturna de 30 h como mucho. No sustituye a `salud.sh`.
+- **Cuándo escribe**: al segundo fallo seguido (unos 10 min; un parpadeo no avisa), un recordatorio cada 6 h mientras siga mal y un «ya volvió» al recuperarse. El asunto dice qué falló. Si el correo no sale, lo reintenta en la pasada siguiente.
+- **Correo**: el SMTP del `.env` del entorno (el de los códigos), con `lib/vigilante_correo.py` (biblioteca estándar). Destinatario en `<entorno>/alerta_correo.txt` (600); sin él solo guarda el estado. `salud.sh` lo avisa.
+- **Archivos**: `<entorno>/vigilante_estado` (último resultado) y `<entorno>/vigilante.log` (solo cambios, envíos y causas de fallo al enviar).
+- **Límite**: si se cae el servidor entero (o su salida de red o el proveedor de correo), no puede avisar. La comprobación desde GitHub sigue haciendo falta.
+
+Órdenes (los scripts están en `~/infra` del usuario `misan`); la dirección entra por la entrada estándar, nunca como argumento:
+
+```
+printf '%s\n' "$ALERTA_CORREO" | ssh servidor 'bash ~/infra/vigilante.sh poner-correo piloto'
+ssh servidor 'bash ~/infra/vigilante.sh estado piloto'
+ssh servidor 'bash ~/infra/vigilante.sh probar piloto'
+```
 
 ## Encuesta pública (proxy del mismo origen en la portada)
 

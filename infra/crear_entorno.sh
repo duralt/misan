@@ -13,6 +13,7 @@
 # - Crea la llave age DEL SERVIDOR (age_servidor.key) y la mete como destinatario de las copias;
 #   AGE_PUBLICA=age1… (varias separadas por espacios) se valida y se AÑADE a age_publica.txt.
 # - Deja instalada (sin root) la copia diaria 07:30 UTC en el crontab del usuario que lo corre.
+# - En el entorno «piloto» (o con VIGILANTE=1) instala además vigilante.sh cada 5 minutos.
 #
 # - Avisos de WhatsApp (servicio «avisos»): si trae el código del servicio (servicios/avisos/ del repo, o una
 #   carpeta avisos/ junto a este script), lo copia a <entorno>/avisos, lo construye y lo enciende (perfil «avisos»).
@@ -422,7 +423,7 @@ SCRIPTS_FIJOS="$RAIZ_MISAN/infra"
 if [[ "$AQUI" != "$SCRIPTS_FIJOS" ]]; then
   install -d -m 750 "$SCRIPTS_FIJOS" "$SCRIPTS_FIJOS/lib"
   cp -a "$AQUI"/*.sh "$AQUI/visitas.py" "$SCRIPTS_FIJOS/"
-  cp -a "$AQUI/lib/comun.sh" "$AQUI/lib/frente.sh" "$SCRIPTS_FIJOS/lib/"
+  cp -a "$AQUI/lib/comun.sh" "$AQUI/lib/frente.sh" "$AQUI/lib/vigilante_correo.py" "$SCRIPTS_FIJOS/lib/"
 fi
 
 # Copia diaria 07:30 UTC en el crontab del usuario que corre esto (sin root, idempotente)
@@ -443,6 +444,18 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
     otras=$(crontab -l 2>/dev/null | grep -vE "${marca_visitas}\$" || true)
     { [[ -n "$otras" ]] && printf '%s\n' "$otras"; printf '%s\n' "$linea_visitas"; } | crontab -
     dec "  resumen de visitas instalado en el crontab: 04:17 UTC, registro en $DIR/visitas.log"
+    # Vigilante cada 5 min: el entorno piloto; en otro, solo si se pide con VIGILANTE=1.
+    if [[ "$ENTORNO" == "piloto" || "${VIGILANTE:-0}" == "1" ]]; then
+      marca_vigilante="# misan-vigilante:${ENTORNO}"
+      env_vigilante="$extra_env"
+      [[ "${VIGILANTE_SIN_VERIFICAR:-0}" != "1" ]] || env_vigilante+="VIGILANTE_SIN_VERIFICAR=1 "   # solo ensayo
+      linea_vigilante="*/5 * * * * ${env_vigilante}/bin/bash ${SCRIPTS_FIJOS}/vigilante.sh correr ${ENTORNO} >> ${DIR}/vigilante.log 2>&1 ${marca_vigilante}"
+      otras=$(crontab -l 2>/dev/null | grep -vE "${marca_vigilante}\$" || true)
+      { [[ -n "$otras" ]] && printf '%s\n' "$otras"; printf '%s\n' "$linea_vigilante"; } | crontab -
+      touch "$DIR/vigilante_instalado"
+      VIGILANTE_INSTALADO=1
+      dec "  vigilante instalado en el crontab: cada 5 min (alertas: bash $AQUI/vigilante.sh poner-correo ${ENTORNO})"
+    fi
   else
     dec "  AVISO: no hay «crontab» (paquete cron): la copia diaria NO quedó instalada (instalar.sh lo instala)"
   fi
@@ -531,6 +544,14 @@ elif ! frente_corriendo; then
 else
   frente_al_dia || fallar "no se pudo actualizar el contenedor del frente"
   dec "  frente: los sitios de «$ENTORNO» no cambiaron"
+fi
+
+# Primera pasada del vigilante ya con todo en marcha: así salud.sh no espera 5 min por ella.
+if [[ "${VIGILANTE_INSTALADO:-0}" == "1" ]]; then
+  bash "$SCRIPTS_FIJOS/vigilante.sh" correr "$ENTORNO" >> "$DIR/vigilante.log" 2>&1 || dec "  AVISO: la primera pasada del vigilante no terminó"
+  if [[ "$(id -u)" == "0" ]] && id "${USUARIO_DESPLIEGUE:-misan}" >/dev/null 2>&1; then
+    chown -f "${USUARIO_DESPLIEGUE:-misan}:" "$DIR"/vigilante_estado "$DIR"/vigilante.log "$DIR"/.vigilante.candado || true
+  fi
 fi
 
 # Registro de las imágenes que quedaron corriendo (identificadores, no secretos)

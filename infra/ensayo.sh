@@ -145,6 +145,9 @@ fase_levantar() {
     mal "caddy validate rechazó el Caddyfile: $(printf '%s' "$salida" | tail -n 8 | tr '\n' ' ')"
   fi
 
+  # El vigilante en el entorno de ensayo (por defecto solo va en «piloto»); el certificado aquí es el interno de Caddy.
+  export VIGILANTE=1 VIGILANTE_SIN_VERIFICAR=1
+
   # 3) Levantar de verdad
   if ! command -v crontab >/dev/null 2>&1; then
     sudo apt-get install -y -q cron >/dev/null 2>&1 || mal "no hay crontab y no se pudo instalar cron"
@@ -799,9 +802,56 @@ PY
   else mal "probar_visitas.sh falló: $(grep 'PRUEBA MAL' <<< "$sal" | head -n 3 | cut -c1-200 | tr '\n' ' ')"; fi
   if [[ -x "$RAIZ_MISAN/infra/copia_nocturna.sh" ]]; then bien "scripts fijos para la tarea nocturna en $RAIZ_MISAN/infra"
   else mal "no están los scripts fijos en $RAIZ_MISAN/infra"; fi
+  probar_vigilante_real
 }
 
 # =====================================================================
+# Vigilante contra el stack real del ensayo: tarea instalada, «bien», y «mal» al parar un servicio (sin destinatario).
+# Las transiciones y los correos (SMTP de mentira) van en pruebas/probar_vigilante.sh.
+probar_vigilante_real() {
+  local sal cron_actual estado="$DIR/vigilante_estado"
+  cron_actual=$(crontab -l 2>/dev/null || true)
+  if grep -qE "^\*/5 \* \* \* \* .*vigilante\.sh correr ${ENTORNO} .*# misan-vigilante:${ENTORNO}\$" <<< "$cron_actual" \
+     && [[ -f "$RAIZ_MISAN/infra/vigilante.sh" && -f "$RAIZ_MISAN/infra/lib/vigilante_correo.py" ]]; then
+    bien "vigilante instalado en el crontab cada 5 min con sus scripts fijos"
+  else mal "el vigilante NO quedó instalado"; fi
+  vigilar() { VIGILANTE_SIN_VERIFICAR=1 bash "$RAIZ_MISAN/infra/vigilante.sh" correr "$ENTORNO" >/dev/null 2>&1; }
+  # «comprobar» reinició auth y Docker lo da por «starting» hasta su siguiente comprobación
+  esperar_sano() { # servicio
+    for _ in $(seq 1 60); do
+      [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q "$1")" 2>/dev/null)" == "healthy" ]] && return 0
+      sleep 2
+    done
+  }
+  esperar_sano auth
+  local t0=$SECONDS
+  vigilar || mal "vigilante.sh correr salió con error sin destinatario"
+  local tardo=$((SECONDS - t0))
+  if [[ "$(leer_env "$estado" RESULTADO)" == "bien" ]] && (( tardo < 20 )); then bien "vigilante: stack sano = bien, en ${tardo} s y sin destinatario no falla"
+  else mal "vigilante con el stack sano: $(leer_env "$estado" RESULTADO) ($(leer_env "$estado" DETALLE)) en ${tardo} s"; fi
+  compose stop storage >/dev/null 2>&1
+  vigilar; vigilar
+  if [[ "$(leer_env "$estado" RESULTADO)" == "mal" && "$(leer_env "$estado" DETALLE)" == *"el contenedor storage"* ]]; then
+    bien "vigilante: con storage parado dice «$(leer_env "$estado" DETALLE)»"
+  else mal "vigilante no detectó storage parado: $(leer_env "$estado" DETALLE)"; fi
+  compose start storage >/dev/null 2>&1
+  esperar_sano storage
+  vigilar
+  if [[ "$(leer_env "$estado" RESULTADO)" == "bien" ]]; then bien "vigilante: con storage de vuelta = bien"
+  else mal "vigilante tras recuperar storage: $(leer_env "$estado" DETALLE)"; fi
+  sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$ENTORNO" 2>&1)
+  if grep -qE '^AVISO  vigilante: corre cada 5 min .*no hay destinatario' <<< "$sal"; then bien "salud.sh avisa que el vigilante no tiene destinatario"
+  else mal "salud.sh no dijo lo esperado del vigilante: $(grep vigilante <<< "$sal" | head -n 2 | tr '\n' ' ')"; fi
+  echo 'alerta-ensayo@example.com' | bash "$AQUI/vigilante.sh" poner-correo "$ENTORNO" >/dev/null 2>&1
+  sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$ENTORNO" 2>&1)
+  if grep -qE '^OK     vigilante: corre cada 5 min, último hace [0-9]+ min$' <<< "$sal" && [[ "$sal" != *alerta-ensayo* ]]; then bien "salud.sh: vigilante OK, sin mostrar el destinatario"
+  else mal "salud.sh con destinatario: $(grep vigilante <<< "$sal" | head -n 2 | tr '\n' ' ')"; fi
+  rm -f -- "${DIR:?}/alerta_correo.txt"
+  if sal=$(env -u MISAN_RAIZ -u MISAN_COPIAS -u VIGILANTE -u VIGILANTE_SIN_VERIFICAR bash "$AQUI/pruebas/probar_vigilante.sh" 2>&1); then
+    bien "vigilante: avisos y recuperación con SMTP de mentira (probar_vigilante.sh, $(grep -c 'PRUEBA bien' <<< "$sal") comprobaciones)"
+  else mal "probar_vigilante.sh falló: $(grep 'PRUEBA MAL' <<< "$sal" | head -n 3 | cut -c1-200 | tr '\n' ' ')"; fi
+}
+
 fase_copia() {
   requiere docker python3 || return
   cargar_entorno

@@ -323,6 +323,23 @@ else
   fi
 fi
 
+# 8) Vigilante (vigilante.sh cada 5 min). Solo donde se instaló (y siempre en «piloto»). Nunca imprime el destinatario.
+cron_v=$(crontab -l 2>/dev/null || true)
+if [[ "$ENTORNO" == "piloto" || -f "$DIR/vigilante_instalado" ]]; then
+  ultima_v=$(leer_env "$DIR/vigilante_estado" ULTIMA 2>/dev/null || true)
+  if ! grep -qE "# misan-vigilante:${ENTORNO}\$" <<< "$cron_v"; then
+    falla "vigilante: no está su tarea cada 5 min en el crontab de $(id -un) (corre crear_entorno.sh)"
+  elif [[ ! "$ultima_v" =~ ^[0-9]+$ ]]; then
+    if (( $(date +%s) - $(stat -c %Y "$DIR/vigilante_instalado" 2>/dev/null || echo 0) <= 20 * 60 )); then aviso "vigilante: recién instalado, todavía no ha corrido"
+    else falla "vigilante: instalado pero nunca ha corrido (mira $DIR/vigilante.log)"; fi
+  else
+    min_v=$(( ($(date +%s) - ultima_v) / 60 ))
+    if (( min_v > 20 )); then falla "vigilante: lleva $min_v min sin correr (mira $DIR/vigilante.log)"
+    elif [[ ! -s "$DIR/alerta_correo.txt" ]]; then aviso "vigilante: corre cada 5 min (último hace $min_v min) pero no hay destinatario de alertas (vigilante.sh poner-correo $ENTORNO)"
+    else ok "vigilante: corre cada 5 min, último hace $min_v min"; fi
+  fi
+fi
+
 # Anotar el resultado en la base (tolerante y en silencio; no cambia la salida ni el código de salida).
 if (( FALLAS > 0 )); then ESTADO_S=falla; elif (( AVISOS > 0 )); then ESTADO_S=aviso; else ESTADO_S=bien; fi
 anotar_salud "$ESTADO_S" "$(printf '{"entorno":"%s","fallas":%d,"avisos":%d}' "$ENTORNO" "$FALLAS" "$AVISOS")" || true
