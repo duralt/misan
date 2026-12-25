@@ -1,4 +1,4 @@
--- Topes de subida por persona, segundo factor en las funciones de administración, correo de soporte y permisos de ayudas internas.
+-- Topes de subida por persona, correo de soporte y permisos de ayudas internas.
 
 -- ===== 1. Subidas: topes por persona (día de Santo Domingo) y de espacio guardado =====
 -- Como los demás topes: se le puede subir a una cuenta concreta en topes_personas.
@@ -52,84 +52,7 @@ create trigger misan_topes_al_subir after insert on storage.objects
 create trigger misan_topes_al_reemplazar after update of bucket_id, name, metadata on storage.objects
   for each row execute function public.topar_archivo();
 
--- ===== 2. El panel exige segundo factor =====
-create function public.admin_exigir_segundo_paso() returns void language plpgsql stable security definer set search_path = '' as $$
-begin
-  if coalesce(auth.jwt() ->> 'aal', 'aal1') <> 'aal2' then raise exception 'falta_segundo_paso'; end if;
-end $$;
-revoke all on function public.admin_exigir_segundo_paso() from public, anon, authenticated;
-
-create or replace function public.marcar_reporte(p_reporte uuid, p_estado text) returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  perform public.quien();
-  if not public.soy_admin() then raise exception 'Solo para quien administra MiSan'; end if;
-  perform public.admin_exigir_segundo_paso();
-  if p_estado is null or p_estado not in ('abierto', 'visto', 'resuelto') then raise exception 'Estado de reporte no válido'; end if;
-  update public.reportes set estado = p_estado where id = p_reporte;
-  if not found then raise exception 'Ese reporte no existe'; end if;
-end $$;
-
-create or replace function public.reportes_para_revisar(p_estado text DEFAULT 'abierto'::text, p_limite integer DEFAULT 100, p_origen text DEFAULT NULL::text, p_con_prueba boolean DEFAULT false)
- RETURNS TABLE(id uuid, creado timestamp with time zone, texto text, pantalla text, version text, estado text, de_nombre text, detalle text, origen text, de_prueba boolean)
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-begin
-  perform public.quien();
-  if not public.soy_admin() then raise exception 'Solo para quien administra MiSan'; end if;
-  perform public.admin_exigir_segundo_paso();
-  if p_estado is not null and p_estado not in ('abierto', 'visto', 'resuelto') then raise exception 'Estado de reporte no válido'; end if;
-  if p_origen is not null and p_origen not in ('persona', 'error') then raise exception 'Origen de reporte no válido'; end if;
-  return query
-    select r.id, r.creado, r.texto, r.pantalla, r.version, r.estado,
-           nullif(trim(coalesce(pe.nombre, '') || ' ' || coalesce(pe.apellido, '')), ''), r.detalle, r.origen,
-           r.de_prueba
-      from public.reportes r left join public.personas pe on pe.id = r.persona_id
-     where (p_estado is null or r.estado = p_estado)
-       and (p_origen is null or r.origen = p_origen)
-       and (coalesce(p_con_prueba, false) or not r.de_prueba)
-     order by r.creado desc, r.id
-     limit greatest(1, least(coalesce(p_limite, 100), 500));
-end $function$;
-
-create or replace function public.opiniones_para_revisar(p_limite integer DEFAULT 200, p_con_prueba boolean DEFAULT false)
- RETURNS TABLE(creado timestamp with time zone, puntaje smallint, comentario text, momento text, version text, de_nombre text, de_prueba boolean)
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-begin
-  perform public.quien();
-  if not public.soy_admin() then raise exception 'Solo para quien administra MiSan'; end if;
-  perform public.admin_exigir_segundo_paso();
-  return query
-    select o.creado, o.puntaje, o.comentario, o.momento, o.version,
-           nullif(trim(coalesce(pe.nombre, '') || ' ' || coalesce(pe.apellido, '')), ''), o.de_prueba
-      from public.opiniones o left join public.personas pe on pe.id = o.persona_id
-     where coalesce(p_con_prueba, false) or not o.de_prueba
-     order by o.creado desc, o.id
-     limit greatest(1, least(coalesce(p_limite, 200), 1000));
-end $function$;
-
-create or replace function public.resumen_opiniones(p_con_prueba boolean DEFAULT false)
- RETURNS TABLE(cuantas integer, promedio numeric, con_1 integer, con_2 integer, con_3 integer, con_4 integer, con_5 integer)
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-begin
-  perform public.quien();
-  if not public.soy_admin() then raise exception 'Solo para quien administra MiSan'; end if;
-  perform public.admin_exigir_segundo_paso();
-  return query
-    select count(*)::int, round(avg(o.puntaje), 2), (count(*) filter (where o.puntaje = 1))::int, (count(*) filter (where o.puntaje = 2))::int,
-           (count(*) filter (where o.puntaje = 3))::int, (count(*) filter (where o.puntaje = 4))::int, (count(*) filter (where o.puntaje = 5))::int
-      from public.opiniones o where coalesce(p_con_prueba, false) or not o.de_prueba;
-end $function$;
-
--- ===== 3. El correo de la ficha es siempre el de la cuenta =====
+-- ===== 2. El correo de la ficha es siempre el de la cuenta =====
 revoke update (correo) on public.personas_privado from authenticated;
 update public.personas_privado pp set correo = u.email from auth.users u
  where u.id = pp.persona_id and pp.correo is distinct from u.email;
@@ -143,5 +66,5 @@ revoke all on function public.copiar_correo() from public, anon, authenticated;
 create trigger correo_cambiado after update of email on auth.users
   for each row when (old.email is distinct from new.email) execute function public.copiar_correo();
 
--- ===== 4. Ayudas internas: solo las usan otras funciones =====
+-- ===== 3. Ayudas internas: solo las usan otras funciones =====
 revoke execute on function public.quien_corto(uuid), public.san_nombre(uuid), public.cuota_en(uuid, text) from authenticated;
