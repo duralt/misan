@@ -1,0 +1,53 @@
+# El vigilante corre dentro del servidor cada 5 minutos y avisa por correo si la app deja de responder.
+# La dirección de aviso vive solo como secreto (ALERTA_CORREO) y viaja por la entrada estándar: no se imprime.
+name: Servidor · vigilante
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'estado (solo mira) · poner-correo (guarda la dirección del secreto) · probar (manda un correo de prueba)'
+        type: choice
+        options: [estado, poner-correo, probar]
+        default: estado
+      entorno:
+        type: choice
+        options: [piloto, pruebas]
+        default: piloto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor-vigilante
+  cancel-in-progress: false
+
+jobs:
+  vigilante:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Vigilante
+        env:
+          ACCION: ${{ inputs.accion }}
+          ENTORNO: ${{ inputs.entorno }}
+          ALERTA_CORREO: ${{ secrets.ALERTA_CORREO }}
+        run: |
+          set -euo pipefail
+          case "$ENTORNO" in piloto|pruebas) ;; *) echo "entorno no válido"; exit 2;; esac
+          ssh servidor 'test -f ~/infra/vigilante.sh' || { echo "::error::VIGILANTE: falta en el servidor (corre «Servidor · instalar» primero)"; exit 1; }
+          if [ "$ACCION" = poner-correo ]; then
+            if [ -z "$ALERTA_CORREO" ]; then echo "::error::VIGILANTE: falta el secreto ALERTA_CORREO"; exit 1; fi
+            printf '%s\n' "$ALERTA_CORREO" | ssh servidor "bash ~/infra/vigilante.sh poner-correo $ENTORNO" >/dev/null
+            ssh servidor "bash ~/infra/vigilante.sh probar $ENTORNO" >/dev/null && echo "::notice::VIGILANTE «$ENTORNO»: dirección guardada y correo de prueba enviado"
+          elif [ "$ACCION" = probar ]; then
+            ssh servidor "bash ~/infra/vigilante.sh probar $ENTORNO" >/dev/null && echo "::notice::VIGILANTE «$ENTORNO»: correo de prueba enviado"
+          fi
+          ssh servidor "bash ~/infra/vigilante.sh estado $ENTORNO" 2>&1 | grep -v '@' | head -6 | while read -r l; do [ -n "$l" ] && echo "::notice::VIGILANTE «$ENTORNO»: $l"; done || true

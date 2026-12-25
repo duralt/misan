@@ -35,8 +35,8 @@ class ErrorDeServidor implements Exception {
   /// persona puede arreglar; falso si es un fallo (5xx, permisos, tipos, respuestas raras).
   final bool esRegla;
 
-  /// Verdadero cuando la puerta del servidor frenó por pedir demasiado seguido (HTTP 429): nunca es un fallo
-  /// que se ofrezca reportar, ni repetido.
+  /// Verdadero cuando el servidor frenó por pedir demasiado seguido (HTTP 429) o por un tope de subidas: nunca es
+  /// un fallo que se ofrezca reportar, ni repetido.
   final bool frenado;
 
   /// Qué función del servidor falló y con qué código, si se sabe (para reportar el fallo).

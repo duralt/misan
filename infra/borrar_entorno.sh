@@ -57,6 +57,11 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
     { grep -vE "# misan-visitas:${ENTORNO}\$" <<< "$cron_actual" || true; } | crontab -
     echo "Borrado: tarea diaria de visitas de «$ENTORNO» (crontab)"
   fi
+  cron_actual=$(crontab -l 2>/dev/null || true)
+  if command -v crontab >/dev/null 2>&1 && grep -qE "# misan-vigilante:${ENTORNO}\$" <<< "$cron_actual"; then
+    { grep -vE "# misan-vigilante:${ENTORNO}\$" <<< "$cron_actual" || true; } | crontab -
+    echo "Borrado: vigilante de «$ENTORNO» (crontab)"
+  fi
 fi
 
 if [[ -d "$DIR" ]]; then

@@ -172,7 +172,7 @@ void main() {
   testWidgets('las novedades de la tarjeta de la APK salen traducidas', (WidgetTester tester) async {
     _poner(Idioma.en);
     // Una línea de las novedades de la versión en curso: las de versiones pasadas salen de los catálogos.
-    const String linea = 'En la web, la página ahora avisa al navegador en qué idioma estás usando MiSan.';
+    const String linea = 'Tu cuenta, mejor protegida.';
     final AvisoApk a = AvisoApk()
       ..usarParaPruebas(
         direccion: 'https://ejemplo.test/android/ultima.json',

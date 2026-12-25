@@ -40,6 +40,7 @@ __API_HOST__ {
 			max_size 512KB
 		}
 
+__AUTH_ESTRICTA__
 		# Las peticiones de comprobación previa (preflight) las contesta Caddy.
 		handle @preflight {
 			header {
