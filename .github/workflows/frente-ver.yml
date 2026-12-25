@@ -1,0 +1,22 @@
+name: Frente · ver desde fuera (solo lectura)
+# Comprueba desde fuera que la app real solo deja pasar las rutas de entrada que usa y que la portada responde como debe.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Mirar
+        run: |
+          c() { curl -s -o /dev/null -m 20 -w '%{http_code}' "$@"; }
+          a=$(c -X POST https://api.misan.do/auth/v1/signup -H 'content-type: application/json' -d '{}')
+          b=$(c -X POST 'https://api.misan.do/auth/v1/token?grant_type=password' -H 'content-type: application/json' -d '{}')
+          r=$(c -X POST https://api.misan.do/auth/v1/recover -H 'content-type: application/json' -d '{}')
+          o=$(c -X POST https://api.misan.do/auth/v1/otp -H 'content-type: application/json' -d '{}')
+          n=$(c https://misan.do/no-existe-xyz); t=$(c https://misan.do/robots.txt); s=$(c https://misan.do/sitemap.xml); f=$(c https://misan.do/fr/); p=$(c https://app.misan.do/)
+          h=$(curl -sI -m 20 https://misan.do/ | grep -i '^strict-transport' | tr -d '\r')
+          echo "::notice::FRENTE real: alta $a · contraseña $b · recuperar $r · pedir código (vacío) $o"
+          echo "::notice::FRENTE portada: inexistente $n · robots $t · sitemap $s · /fr/ $f · app $p · $h"
