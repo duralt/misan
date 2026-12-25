@@ -754,8 +754,11 @@ PY
   if [[ -f "$DIR/ES_DE_PRUEBA" ]]; then bien "marca ES_DE_PRUEBA presente en «$ENTORNO»"; else mal "falta la marca ES_DE_PRUEBA en «$ENTORNO» (levantar debía crearla)"; fi
   if [[ -f "$DIR/age_servidor.key" && "$(stat -c %a "$DIR/age_servidor.key")" == "600" ]]; then bien "llave age del servidor creada con permisos 600"
   else mal "falta age_servidor.key o no tiene permisos 600"; fi
-  if [[ "$(grep -c . "$DIR/age_publica.txt" 2>/dev/null || true)" == "1" ]]; then bien "age_publica.txt tiene solo la llave del servidor (entorno sin AGE_PUBLICA)"
-  else mal "age_publica.txt debería tener 1 destinatario en un entorno sin AGE_PUBLICA"; fi
+  # La del servidor más las guardadas en el repositorio (age_publicas.txt, una por línea).
+  local esperadas=1
+  [[ -f "$(dirname "${BASH_SOURCE[0]}")/age_publicas.txt" ]] && esperadas=$(( 1 + $(grep -cE '^age1' "$(dirname "${BASH_SOURCE[0]}")/age_publicas.txt" || true) ))
+  if [[ "$(grep -c . "$DIR/age_publica.txt" 2>/dev/null || true)" == "$esperadas" ]]; then bien "age_publica.txt tiene la llave del servidor y las del repositorio ($esperadas en total, sin AGE_PUBLICA)"
+  else mal "age_publica.txt debería tener $esperadas destinatario(s) en un entorno sin AGE_PUBLICA"; fi
   # Si el entorno sirve la app (APP_HOST), --app y --pruebas añaden al final MISAN_APP_URL, que es pública.
   local con_app=""
   if [[ -n "$(leer_env "$DIR/.env" APP_HOST || true)" ]]; then con_app="MISAN_APP_URL "; fi
