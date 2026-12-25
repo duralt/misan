@@ -85,7 +85,7 @@ void main() {
     await tester.enterText(find.byType(TextField), correo);
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '123456');
+    await teclearCodigo(tester, '123456');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();

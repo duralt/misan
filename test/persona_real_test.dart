@@ -147,7 +147,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '123456');
+    await teclearCodigo(tester, '123456');
     await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
@@ -196,7 +196,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '123456');
+    await teclearCodigo(tester, '123456');
     await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();

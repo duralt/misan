@@ -44,7 +44,7 @@ void main() {
         StackTrace.fromString('#0 f (ana@ejemplo.com)\n#1 g (main.dart:10:3)'));
     expect(f.llamadas, <String>['rpc:anotar_error_app']);
     final Map<String, Object?> d = f.datosRpc.single.$2;
-    expect(d['p_version'], '0.45.3+161');
+    expect(d['p_version'], '0.45.4+162');
     expect(d['p_plataforma'], 'web');
     expect(d['p_ruta'], '/u');
     expect(d['p_mensaje'], 'StateError: Bad state: [correo] [teléfono] [monto] [monto] [teléfono]');

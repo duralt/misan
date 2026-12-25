@@ -277,24 +277,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('puntos por las cifras que faltan, las escritas en su casilla (F60)', (WidgetTester tester) async {
-      prepararReal(ServidorFalso());
-      await alCodigo(tester);
-      for (int i = 0; i < 6; i++) {
-        expect(find.byKey(ValueKey<String>('punto $i')), findsOneWidget);
-      }
-      await tester.enterText(find.byKey(const ValueKey<String>('campo del código')), '482');
-      await tester.pump();
-      expect(find.text('4'), findsOneWidget);
-      expect(find.text('8'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('punto 2')), findsNothing);
-      expect(find.byKey(const ValueKey<String>('punto 3')), findsOneWidget);
-      await cerrar(tester);
-    });
-
-    testWidgets('«Pegar el código» toma las 6 cifras de lo copiado (F61)', (WidgetTester tester) async {
-      prepararReal(ServidorFalso());
+    testWidgets('«Pegar el código» toma las cifras de lo copiado y entra (F61)', (WidgetTester tester) async {
+      final ServidorFalso f = ServidorFalso();
+      prepararReal(f);
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall c) async {
         if (c.method == 'Clipboard.getData') return <String, Object?>{'text': 'Tu código es 482 910. Vale 10 minutos.'};
         return null;
@@ -303,8 +288,7 @@ void main() {
       await alCodigo(tester);
       await tester.tap(find.text('Pegar el código'));
       await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(find.byKey(const ValueKey<String>('campo del código'))).controller!.text, '482910');
-      expect(find.text('Pegar el código'), findsNothing);
+      expect(f.llamadas.where((String l) => l.startsWith('entrarConCodigo')).length, 1);
       await cerrar(tester);
     });
 

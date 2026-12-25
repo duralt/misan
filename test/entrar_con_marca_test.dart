@@ -214,7 +214,7 @@ void main() {
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(find.text('Pedir otro código en 60 s'), findsOneWidget);
     expect(find.text('MiSan'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '999999');
+    await teclearCodigo(tester, '999999');
     await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();

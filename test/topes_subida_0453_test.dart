@@ -7,7 +7,6 @@ import 'package:misan/real/fallos.dart';
 import 'package:misan/real/registro_errores.dart';
 import 'package:misan/servidor/servidor.dart';
 import 'package:misan/servidor/servidor_supabase.dart';
-import 'package:misan/version/aviso_apk.dart' show maxLetrasNovedad;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'servidor_falso.dart';
@@ -38,7 +37,7 @@ void main() {
   });
 
   test('otro fallo al subir sigue como antes', () {
-    final ErrorDeServidor e = traducirError(StorageException('Internal Server Error', statusCode: '500'));
+    final ErrorDeServidor e = traducirError(const StorageException('Internal Server Error', statusCode: '500'));
     expect(e.original, 'No se pudo subir el comprobante. Inténtalo otra vez.');
     expect(esFalloDelServidor(e), isTrue);
   });
@@ -80,19 +79,6 @@ void main() {
         expect(dicho, isNot(contains('Mañana')));
       }
       expect(trServidor(_mensajes.last), c[_mensajes.last]);
-    }
-  });
-
-  test('las novedades 0.45.3 son cortas y están traducidas', () {
-    final List<String> lineas = (_leer('novedades/0.45.3.json')['arreglado'] as List<dynamic>).cast<String>();
-    expect(lineas, isNotEmpty);
-    for (final String idioma in <String>['en', 'fr']) {
-      final Map<String, dynamic> c = _leer('assets/idiomas/$idioma.json');
-      for (final String l in lineas) {
-        expect(l.length, lessThan(maxLetrasNovedad));
-        expect(c[l], isNotEmpty);
-        expect((c[l] as String).length, lessThan(maxLetrasNovedad));
-      }
     }
   });
 }

@@ -7,6 +7,7 @@ import '../datos.dart';
 import '../idioma.dart';
 import '../paises.dart';
 import '../tema.dart';
+import '../widgets/codigo_correo.dart';
 import '../widgets/foto_perfil.dart';
 import '../widgets/campo_celular.dart';
 import '../widgets/entrada.dart';
@@ -110,7 +111,7 @@ class _EstadoRegistroCorreo extends State<PantallaRegistroCorreo> {
       total: estado.registro.totalPasos,
       progreso: !widget.entrar,
       titulo: tr('Tu correo'),
-      detalle: tr('Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.'),
+      detalle: tr('Te enviaremos un código para confirmar que el correo es tuyo.'),
       boton: tr('Enviarme el código'),
       alBoton: _valido ? _enviar : null,
       hijos: <Widget>[
@@ -234,6 +235,7 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
   static const Duration _vida = Duration(minutes: 10);
 
   late final TextEditingController _codigo;
+  final CapturaDeCodigo _captura = CapturaDeCodigo();
   final FocusNode _foco = FocusNode();
   Timer? _reloj;
   Timer? _vence;
@@ -359,6 +361,9 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
     }
   }
 
+  /// El código del correo trae 6 u 8 cifras; el del celular, 6.
+  bool _completo(bool deCorreo) => deCorreo ? codigoDeCorreoCompleto(_codigo.text) : _codigo.text.length == 6;
+
   Widget _caja(int i) {
     final ThemeData t = Theme.of(context);
     final ColorScheme c = t.colorScheme;
@@ -403,8 +408,23 @@ class _EstadoRegistroCodigo extends State<PantallaRegistroCodigo> {
           : tr('Escribe el código que te llegó al {telefonoCodigo}', {'telefonoCodigo': telefonoCodigo}),
       detalle: deCorreo ? tr('Lo mandamos a tu correo.') : tr('Lo mandamos por {canalCodigo}.', {'canalCodigo': r.canalCodigo}),
       boton: tr('Verificar código'),
-      alBoton: _codigo.text.length == 6 && !sinIntentos && !_vencido ? _verificar : null,
+      alBoton: _completo(deCorreo) && !sinIntentos && !_vencido ? _verificar : null,
       hijos: <Widget>[
+        if (deCorreo)
+          CampoCodigoCorreo(
+            controlador: _codigo,
+            captura: _captura,
+            foco: _foco,
+            decoracion: campoRegistro(context, tr('Código'), error: _error != null),
+            alEnviar: () {
+              if (_completo(true) && !sinIntentos && !_vencido) _verificar();
+            },
+            alCambiar: () {
+              setState(() => _error = null);
+              if (_captura.enviarYa(_codigo.text) && !sinIntentos && !_vencido) _verificar();
+            },
+          )
+        else
         Semantics(
           label: tr('Código de 6 dígitos'),
           textField: true,

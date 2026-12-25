@@ -63,7 +63,7 @@ void main() {
       expect(find.text('Revisa tu correo'), findsOneWidget);
       expect(tester.getSemantics(find.text('Revisa tu correo')),
           containsSemantics(isHeader: true, label: 'Revisa tu correo'));
-      expect(find.text('Te enviamos un código de 6 cifras a'), findsOneWidget);
+      expect(find.text('Te enviamos un código a'), findsOneWidget);
       expect(find.text('ana@ejemplo.com'), findsOneWidget);
       expect(find.text('Cambiar'), findsOneWidget);
       expect(find.text('Código'), findsOneWidget);
@@ -75,7 +75,7 @@ void main() {
       final TextField campo = tester.widget<TextField>(find.byKey(const ValueKey<String>('campo del código')));
       expect(campo.keyboardType, TextInputType.number);
       expect(campo.autofillHints, contains(AutofillHints.oneTimeCode));
-      expect(campo.maxLength, 6);
+      expect(campo.maxLength, 8);
       h.dispose();
       await cerrar(tester);
     });
