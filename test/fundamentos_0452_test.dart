@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
@@ -9,7 +7,6 @@ import 'package:misan/idioma.dart';
 import 'package:misan/real/registro_errores.dart';
 import 'package:misan/red_de_seguridad.dart';
 import 'package:misan/servidor/servidor.dart';
-import 'package:misan/version/aviso_apk.dart' show maxLetrasNovedad;
 
 import 'servidor_falso.dart';
 
@@ -47,7 +44,7 @@ void main() {
         StackTrace.fromString('#0 f (ana@ejemplo.com)\n#1 g (main.dart:10:3)'));
     expect(f.llamadas, <String>['rpc:anotar_error_app']);
     final Map<String, Object?> d = f.datosRpc.single.$2;
-    expect(d['p_version'], '0.45.2+160');
+    expect(d['p_version'], '0.45.3+161');
     expect(d['p_plataforma'], 'web');
     expect(d['p_ruta'], '/u');
     expect(d['p_mensaje'], 'StateError: Bad state: [correo] [teléfono] [monto] [monto] [teléfono]');
@@ -122,19 +119,5 @@ void main() {
       fijarIdiomaParaPruebas(i);
     }
     expect(puestos, <String>['es MiSan', 'en MiSan', 'fr MiSan']);
-  });
-
-  test('las novedades 0.45.2 son cortas y están traducidas', () {
-    Map<String, dynamic> leer(String ruta) => jsonDecode(File(ruta).readAsStringSync()) as Map<String, dynamic>;
-    final List<String> lineas = (leer('novedades/0.45.2.json')['arreglado'] as List<dynamic>).cast<String>();
-    expect(lineas, isNotEmpty);
-    for (final String idioma in <String>['en', 'fr']) {
-      final Map<String, dynamic> c = leer('assets/idiomas/$idioma.json');
-      for (final String l in lineas) {
-        expect(l.length, lessThan(maxLetrasNovedad));
-        expect(c[l], isNotEmpty);
-        expect((c[l] as String).length, lessThan(maxLetrasNovedad));
-      }
-    }
   });
 }

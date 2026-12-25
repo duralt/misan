@@ -173,6 +173,17 @@ const String _falloDelServidor = 'No pudimos enviar el código. Inténtalo en un
 ErrorDeServidor _frenado() =>
     ErrorDeServidor('Vas muy rápido. Espera un momento e inténtalo otra vez.', frenado: true);
 
+/// Lo que dice la base cuando una subida choca con un tope. En español: [ErrorDeServidor] lo traduce al mostrarlo.
+final RegExp _topeAlSubir = RegExp(
+    r'Llegaste al tope de hoy \([^()]*\)\. Mañana puedes seguir\.|Llenaste tu espacio para fotos y comprobantes\.');
+
+/// Lo que se cuenta en los topes de subida del día: va dentro del mensaje del servidor y se traduce con él.
+const List<String> topesDeSubidaDelDia = <String>[ // idiomas: claves
+  '60 fotos y comprobantes',
+  '15 MB en fotos y comprobantes',
+];
+// idiomas: dentro
+
 /// Traduce lo que lance la librería a un [ErrorDeServidor] en español.
 /// Los códigos son los de Supabase Auth (gotrue `ErrorCode`) y los de PostgREST.
 /// [haySesion]: si en ese momento hay una sesión abierta; sin ella, un «sin permiso» es sesión terminada.
@@ -229,6 +240,9 @@ ErrorDeServidor traducirError(Object e, {bool haySesion = true}) {
     return ErrorDeServidor(e.message, esRegla: e.code == 'P0001', codigo: e.code);
   }
   if (e is StorageException) {
+    // Un tope de subidas no es un fallo: se dice lo que manda la base, venga con el estado que venga.
+    final String? tope = _topeAlSubir.firstMatch(e.message)?.group(0);
+    if (tope != null) return ErrorDeServidor(tope, frenado: true, codigo: e.statusCode);
     final String estado = e.statusCode ?? '';
     if (estado == '429') return _frenado();
     if (!haySesion && (estado == '401' || estado == '403')) {
