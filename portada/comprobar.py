@@ -79,7 +79,7 @@ disco = set(os.listdir(VID)) if os.path.isdir(VID) else set()
 exige(any(r.endswith(".mp4") for r in refs), "falta: algún vídeo en «Cómo funciona»")
 for r in sorted(refs - disco):
     fallos.append("la página nombra videos/%s y ese archivo no existe" % r)
-for r in sorted(disco - refs):
+for r in sorted(disco - refs - {"subtitulos"}):
     fallos.append("sobra en portada/videos: %s (la página no lo usa)" % r)
 for r in sorted(refs & disco):
     exige(re.search(r"\.[0-9a-f]{8}\.(mp4|jpg)$", r), "sin huella de 8 cifras en el nombre: " + r)
@@ -88,6 +88,37 @@ for r in sorted(refs & disco):
 exige('preload="none"' in vis, 'el reproductor debe llevar preload="none" (nada se descarga hasta tocar)')
 exige("VIDEO_URL" not in h, "no debe estar: VIDEO_URL")
 exige("Míralo en vídeo" in texto, "falta: Míralo en vídeo")
+
+# Subtítulos: lo que la página nombra existe, empieza por WEBVTT, y en/fr tienen las mismas pistas y tiempos que es.
+SUB = os.path.join(VID, "subtitulos")
+srefs = set()
+for d, _, fs in os.walk(os.path.dirname(RUTA)):
+    for f in fs:
+        if f == "index.html":
+            with open(os.path.join(d, f), encoding="utf-8") as a:
+                srefs |= set(re.findall(r"videos/subtitulos/([^\"'\s)]+)", a.read()))
+sdisco = set(os.listdir(SUB)) if os.path.isdir(SUB) else set()
+exige(srefs, "faltan los subtítulos de los vídeos")
+for r in sorted(srefs - sdisco):
+    fallos.append("la página nombra videos/subtitulos/%s y ese archivo no existe" % r)
+for r in sorted(sdisco - srefs):
+    fallos.append("sobra en portada/videos/subtitulos: %s (ninguna página lo usa)" % r)
+tiempos = {}
+for r in sorted(sdisco):
+    with open(os.path.join(SUB, r), encoding="utf-8-sig") as a:
+        t = a.read().replace("\r\n", "\n")
+    exige(t.split("\n", 1)[0].split(" ")[0] == "WEBVTT", "no empieza por WEBVTT: videos/subtitulos/" + r)
+    pistas = [c.split("\n") for c in re.split(r"\n{2,}", t.strip())[1:]]
+    exige(pistas and all(len(c) > 1 and " --> " in c[0] for c in pistas), "pista sin tiempos o sin texto: videos/subtitulos/" + r)
+    exige(all(len(c) <= 3 and all(len(x) <= 40 for x in c[1:]) for c in pistas), "pista de más de 2 líneas o de 40 letras: videos/subtitulos/" + r)
+    m = re.fullmatch(r"([a-z0-9-]+)\.(es|en|fr)\.[0-9a-f]{8}\.vtt", r)
+    exige(m, "nombre de subtítulos sin idioma o sin huella: " + r)
+    if m:
+        tiempos.setdefault(m.group(1), {})[m.group(2)] = [c[0].split(" --> ") for c in pistas]
+for nombre, t in sorted(tiempos.items()):
+    exige(set(t) == {"es", "en", "fr"}, "subtítulos de %s: faltan idiomas (hay %s)" % (nombre, ", ".join(sorted(t))))
+    for i in ("en", "fr"):
+        exige(t.get(i) == t.get("es"), "subtítulos de %s: el %s no tiene las mismas pistas y tiempos que el español" % (nombre, i))
 
 # Fuentes propias: lo que la página nombra existe, lleva huella y en la carpeta no sobra nada (más las licencias).
 FUE = os.path.join(os.path.dirname(RUTA), "fuentes")

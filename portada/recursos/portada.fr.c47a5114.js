@@ -537,6 +537,37 @@
   var pc = window.matchMedia ? matchMedia('(min-width:1024px)') : { matches: false };
   var quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   var fallo = false;
+  /* Subtítulos: solo los vídeos con data-sub-*. En /en/ y /fr/ salen encendidos (los vídeos están en español); en la página
+     en español quedan apagados, porque el vídeo ya lleva sus letras dentro de la imagen. */
+  var idioma = (document.documentElement.lang || 'es').slice(0, 2), actual = null;
+  var idiomas = [['es', 'Español'], ['en', 'English'], ['fr', 'Français']];
+  /* encima de las letras de la imagen (vertical) o debajo de ellas, en su mitad izquierda (horizontal) */
+  function coloca(pista) {
+    var h = v.classList.contains('vd-h');
+    [].forEach.call(pista.cues || [], function (c) {
+      c.snapToLines = false;
+      c.line = h ? 90.5 : 82.5;
+      if (h) { c.position = 29; c.size = 54; }
+    });
+  }
+  function subtitulos(it) {
+    [].slice.call(v.querySelectorAll('track')).forEach(function (x) { x.track.mode = 'disabled'; v.removeChild(x); });
+    idiomas.forEach(function (i) {
+      var url = it.getAttribute('data-sub-' + i[0]);
+      if (!url) return;
+      var p = document.createElement('track');
+      p.kind = 'subtitles';
+      p.srclang = i[0];
+      p.label = i[1];
+      p.default = i[0] === idioma && idioma !== 'es';
+      p.addEventListener('load', function () { coloca(p.track); });
+      p.src = url;
+      v.appendChild(p);
+      /* pasar antes por «hidden» marca la pista como decidida aquí: así el navegador no enciende otra por su cuenta */
+      p.track.mode = 'hidden';
+      p.track.mode = p.default ? 'showing' : 'disabled';
+    });
+  }
   v.controls = false; /* con JS, la carátula sale limpia: los controles aparecen al reproducir */
   function aviso(si) { fallo = si; if (err) err.hidden = !si; if (si) { b.hidden = false; v.controls = false; } }
   function tocar() {
@@ -553,6 +584,7 @@
     items.forEach(function (x) { x.setAttribute('aria-pressed', x === it ? 'true' : 'false'); });
     v.classList.toggle('vd-h', !!h);
     if (v.getAttribute('src') !== src) { v.pause(); aviso(false); v.setAttribute('poster', caratula); v.setAttribute('src', src); v.load(); b.hidden = false; }
+    if (it !== actual) { actual = it; subtitulos(it); }
     v.setAttribute('aria-label', tr('Vidéo en espagnol : {t}', { t: t }));
     b.setAttribute('aria-label', tr('Lire : {t}', { t: t }));
     if (reproducir) {

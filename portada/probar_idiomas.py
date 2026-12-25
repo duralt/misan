@@ -213,6 +213,30 @@ def calculadora(b):
         ctx.close()
 
 
+def subtitulos(b):
+    """En /fr/ y /en/ la pista de ese idioma sale encendida; en español, apagada; sin subtítulos, ninguna pista."""
+    PISTAS = "()=>[...document.getElementById('vd-video').textTracks].map(t=>[t.language,t.mode,t.cues?t.cues.length:0])"
+    for i in LOC:
+        ctx, pg = abre(b, traducir.ruta(i, ""), i)
+        pg.locator('.vd-item[data-hv]').click()
+        pg.wait_for_timeout(600)
+        t = pg.evaluate(PISTAS)
+        exige([x[0] for x in t] == ["es", "en", "fr"], "%s: pistas de «cómo funciona»: %s" % (i, t))
+        encendidas = [x for x in t if x[1] == "showing"]
+        if i == "es":
+            exige(not encendidas and all(x[1] == "disabled" for x in t), "es: los subtítulos deben estar apagados: %s" % t)
+        else:
+            exige([x[0] for x in encendidas] == [i] and encendidas[0][2] == 96, "%s: debe salir encendida solo su pista, con 96 entradas: %s" % (i, t))
+        pg.locator('.vd-item:not([data-sub-es])').first.click()
+        pg.wait_for_timeout(300)
+        exige(pg.evaluate(PISTAS) == [] and pg.locator("#vd-video track").count() == 0, "%s: un vídeo sin subtítulos no lleva pistas" % i)
+        pg.locator('.vd-item[data-sub-es]').first.click()
+        pg.wait_for_timeout(600)
+        t = pg.evaluate(PISTAS)
+        exige(len(t) == 3 and [x[0] for x in t if x[1] == "showing"] == ([] if i == "es" else [i]), "%s: al volver a «crear un san»: %s" % (i, t))
+        ctx.close()
+
+
 def aviso(b):
     for i, t in (("en", "Read this page in English"), ("fr", "Lire cette page en français")):
         for pag in ("", "encuesta/"):
@@ -357,7 +381,7 @@ def buscadores(b):
 
 with sync_playwright() as pw:
     nav = pw.chromium.launch()
-    paginas(nav), coherencia(nav), liviana(nav), primera_vista(nav), calculadora(nav), aviso(nav), accesible(nav), buscadores(nav)
+    paginas(nav), coherencia(nav), liviana(nav), primera_vista(nav), calculadora(nav), subtitulos(nav), aviso(nav), accesible(nav), buscadores(nav)
     nav.close()
     letra_grande(pw)
 for f in fallos:
