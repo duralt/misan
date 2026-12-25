@@ -961,8 +961,10 @@ fase_copia() {
   AGE_PUBLICA="$pubk" MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" >/dev/null 2>&1
   AGE_PUBLICA="$pubk" MISAN_SIN_DOCKER=1 bash "$AQUI/crear_entorno.sh" "$ENTORNO" "$API_HOST_ENSAYO" >/dev/null 2>&1
   n=$(grep -c . "$DIR/age_publica.txt" || true)
-  if [[ "$n" == "2" ]]; then bien "AGE_PUBLICA se añade sin duplicar (2 destinatarios tras añadirla dos veces)"
-  else mal "age_publica.txt tiene $n destinatario(s); se esperaban 2"; fi
+  local del_repo=0
+  [[ -f "$AQUI/age_publicas.txt" ]] && del_repo=$(grep -cE '^age1' "$AQUI/age_publicas.txt" || true)
+  if [[ "$n" == "$(( 2 + del_repo ))" ]]; then bien "AGE_PUBLICA se añade sin duplicar ($n destinatarios tras añadirla dos veces)"
+  else mal "age_publica.txt tiene $n destinatario(s); se esperaban $(( 2 + del_repo ))"; fi
   sleep 1
   bash "$AQUI/copia_nocturna.sh" "$ENTORNO" || mal "la copia nocturna con dos destinatarios falló"
   dir=$(find "$MISAN_COPIAS/$ENTORNO" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}Z' | sort | tail -n 1)
