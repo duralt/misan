@@ -7,6 +7,7 @@ import '../../idioma.dart';
 import '../../real/correo_sugerido.dart';
 import '../../real/sesion_real.dart';
 import '../../tema.dart';
+import '../../widgets/codigo_correo.dart';
 import '../../widgets/cerrar_hoja.dart' show cerrarUnaVez;
 import '../../widgets/registro.dart';
 import 'marco_entrar.dart';
@@ -50,7 +51,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
         return MarcoEntrar(
           aviso: sesionReal.aviso,
           titulo: tr('Entra con tu correo'),
-          detalle: tr('Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.'),
+          detalle: tr('Te enviaremos un código para confirmar que el correo es tuyo.'),
           boton: tr('Enviarme el código'),
           alBoton: sesionReal.cargando ? null : _enviar,
           ocupado: sesionReal.cargando,
@@ -92,7 +93,7 @@ class _EstadoEntrarReal extends State<PantallaEntrarReal> {
 }
 
 /// «Revisa tu correo» (0.38.1, maqueta `docs/maquetas/0381/entrar-codigo.png`): título corto; «Te enviamos un código
-/// de 6 cifras a» en texto normal; el correo en su propia línea, en negrita y siempre en una línea, con «Cambiar»;
+/// a» en texto normal; el correo en su propia línea, en negrita y siempre en una línea, con «Cambiar»;
 /// el campo «Código» con cifras grandes; «Entrar»; y la ayuda para pedir otro código.
 class PantallaCodigoReal extends StatefulWidget {
   const PantallaCodigoReal({super.key});
@@ -106,6 +107,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
   static const int espera = 60;
 
   final TextEditingController _codigo = TextEditingController();
+  final CapturaDeCodigo _captura = CapturaDeCodigo();
   Timer? _reloj;
   int _segundos = espera;
 
@@ -136,28 +138,29 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
     });
   }
 
-  bool get _completo => _codigo.text.length == 6;
+  bool get _completo => codigoDeCorreoCompleto(_codigo.text);
 
   Future<void> _entrar() async {
-    if (!_completo) return;
+    if (!_completo || sesionReal.cargando) return;
     final bool ok = await sesionReal.entrar(_codigo.text);
     // Si falló, la persona sigue aquí con el mensaje del servidor; si entró, VigilaSesion la lleva a Inicio.
     if (!ok && mounted) _codigo.clear();
   }
 
-  /// «Pegar el código» (0.41.1, F61): toma las primeras 6 cifras de lo copiado (los correos traen el código con
-  /// espacios o con texto alrededor).
+  /// «Pegar el código» (0.41.1, F61): toma el código de lo copiado (los correos lo traen con espacios o con texto
+  /// alrededor) y entra.
   Future<void> _pegar() async {
     final ClipboardData? d = await Clipboard.getData(Clipboard.kTextPlain);
-    final String cifras = (d?.text ?? '').replaceAll(RegExp(r'\D'), '');
     if (!mounted) return;
-    if (cifras.length < 6) {
-      avisar(context, tr('Lo copiado no tiene un código de 6 cifras.'));
+    final String? cifras = codigoDeCorreoEn(d?.text ?? '');
+    if (cifras == null) {
+      avisar(context, tr('Lo copiado no tiene un código.'));
       return;
     }
     sesionReal.olvidarError();
-    _codigo.value = TextEditingValue(text: cifras.substring(0, 6), selection: const TextSelection.collapsed(offset: 6));
+    _codigo.value = TextEditingValue(text: cifras, selection: TextSelection.collapsed(offset: cifras.length));
     setState(() {});
+    await _entrar();
   }
 
   Future<void> _otro() async {
@@ -196,7 +199,7 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
           cuerpo: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text(tr('Te enviamos un código de 6 cifras a'), style: estiloDetalleEntrar(context)),
+              Text(tr('Te enviamos un código a'), style: estiloDetalleEntrar(context)),
               Row(
                 children: <Widget>[
                   Expanded(child: CorreoEnUnaLinea(correo)),
@@ -226,43 +229,17 @@ class _EstadoCodigoReal extends State<PantallaCodigoReal> {
             const SizedBox(height: 6),
             Semantics(
               label: tr('Código'),
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  TextField(
-                    key: const ValueKey<String>('campo del código'),
-                    controller: _codigo,
-                    autofocus: true,
-                    maxLength: 6,
-                    keyboardType: TextInputType.number,
-                    autofillHints: const <String>[AutofillHints.oneTimeCode],
-                    inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                    textAlign: TextAlign.center,
-                    // Las cifras y los puntos los pinta [_CifrasDelCodigo]; el campo solo recibe lo que se teclea o se pega.
-                    style: t.textTheme.bodyLarge!.copyWith(
-                      fontSize: 28,
-                      height: 1.2,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0x00000000),
-                    ),
-                    cursorColor: const Color(0x00000000),
-                    decoration: campoEntrar(context, null, error: error != null)
-                        .copyWith(counterText: '', contentPadding: const EdgeInsets.fromLTRB(18, 16, 18, 16)),
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (String _) {
-                      if (_completo && !sesionReal.cargando) _entrar();
-                    },
-                    onChanged: (String _) {
-                      sesionReal.olvidarError();
-                      setState(() {});
-                    },
-                  ),
-                  Positioned.fill(
-                    child: ExcludeSemantics(
-                      child: IgnorePointer(child: _CifrasDelCodigo(cifras: _codigo.text)),
-                    ),
-                  ),
-                ],
+              child: CampoCodigoCorreo(
+                controlador: _codigo,
+                captura: _captura,
+                color: entrarTinta,
+                decoracion: campoEntrar(context, null, error: error != null),
+                alEnviar: _entrar,
+                alCambiar: () {
+                  sesionReal.olvidarError();
+                  setState(() {});
+                  if (_captura.enviarYa(_codigo.text)) _entrar();
+                },
               ),
             ),
             if (_codigo.text.length < 6)
@@ -356,49 +333,6 @@ class CorreoEnUnaLinea extends StatelessWidget {
           semanticsLabel: correo,
         );
       },
-    );
-  }
-}
-
-/// Las 6 casillas del código (0.41.1, F60, maqueta 0381): la cifra escrita en tinta y un punto suave por cada una que
-/// falta, centradas. La siguiente casilla lleva el punto en rojo.
-class _CifrasDelCodigo extends StatelessWidget {
-  const _CifrasDelCodigo({required this.cifras});
-
-  final String cifras;
-
-  @override
-  Widget build(BuildContext context) {
-    final TextStyle estilo = Theme.of(context).textTheme.bodyLarge!.copyWith(
-          fontSize: 28,
-          height: 1.2,
-          fontWeight: FontWeight.w600,
-          color: entrarTinta,
-          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-        );
-    return Center(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (int i = 0; i < 6; i++)
-            SizedBox(
-              width: 34,
-              child: Center(
-                child: i < cifras.length
-                    ? Text(cifras[i], style: estilo)
-                    : Container(
-                        key: ValueKey<String>('punto $i'),
-                        width: i == cifras.length ? 10 : 8,
-                        height: i == cifras.length ? 10 : 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i == cifras.length ? entrarContornoCampo : entrarContornoCampo.withValues(alpha: 0.7),
-                        ),
-                      ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

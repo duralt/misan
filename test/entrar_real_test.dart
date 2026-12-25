@@ -54,7 +54,7 @@ void main() {
     await pedirCorreo(tester, 'ana@ejemplo.com');
     expect(find.text('Revisa tu correo'), findsOneWidget);
     expect(find.text('ana@ejemplo.com'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '123456');
+    await teclearCodigo(tester, '123456');
     await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
@@ -70,7 +70,7 @@ void main() {
     prepararReal(f);
     await abrir(tester);
     await pedirCorreo(tester, 'ana@ejemplo.com');
-    await tester.enterText(find.byType(TextField), '999999');
+    await teclearCodigo(tester, '999999');
     await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
@@ -133,7 +133,7 @@ void main() {
     await abrir(tester);
     await pedirCorreo(tester, 'ana@ejemplo.com');
     f.demora = const Duration(milliseconds: 100);
-    await tester.enterText(find.byType(TextField), '999999');
+    await teclearCodigo(tester, '999999');
     await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pump();

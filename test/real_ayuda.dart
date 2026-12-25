@@ -155,3 +155,12 @@ void ponerSanDeEjemplo(ServidorFalso f, {String nombre = 'San de ejemplo'}) {
     filaCobro('c-4', 'f-2', 'm-4', 0.5),
   ];
 }
+
+/// Teclea [codigo] cifra por cifra, como una persona. `enterText` con todo de una vez cuenta como pegarlo, y eso
+/// envía solo.
+Future<void> teclearCodigo(WidgetTester tester, String codigo) async {
+  for (int i = 1; i <= codigo.length; i++) {
+    await tester.enterText(find.byType(TextField), codigo.substring(0, i));
+    await tester.pump();
+  }
+}

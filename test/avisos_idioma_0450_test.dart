@@ -172,7 +172,7 @@ void main() {
   testWidgets('las novedades de la tarjeta de la APK salen traducidas', (WidgetTester tester) async {
     _poner(Idioma.en);
     // Una línea de las novedades de la versión en curso: las de versiones pasadas salen de los catálogos.
-    const String linea = 'Tu cuenta, mejor protegida.';
+    const String linea = 'El código del correo puede tener más cifras: escríbelo o pégalo completo.';
     final AvisoApk a = AvisoApk()
       ..usarParaPruebas(
         direccion: 'https://ejemplo.test/android/ultima.json',

@@ -28,6 +28,8 @@ import 'package:misan/widgets/teclado.dart';
 import 'package:misan/widgets/marca.dart';
 import 'package:misan/version/version.dart';
 
+import 'real_ayuda.dart' show teclearCodigo;
+
 void main() {
   // Lo que se asigna, las plantillas, las respuestas y Plus viven en el estado compartido:
   // cada prueba empieza limpia.
@@ -192,7 +194,7 @@ void main() {
     await tester.tap(find.text('Enviarme el código'));
     await tester.pumpAndSettle();
     expect(find.text('Escribe el código que te llegó a y•••@gmail.com'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '123456');
+    await teclearCodigo(tester, '123456');
     await tester.pump();
     await tester.tap(find.text('Verificar código'));
     await tester.pumpAndSettle();
@@ -966,7 +968,7 @@ void main() {
 
   /// De la hoja de demostración al código del celular.
   Future<void> escribirCodigo(WidgetTester tester) async {
-    await tester.enterText(find.byType(TextField), '123456');
+    await teclearCodigo(tester, '123456');
     await tester.pump();
     await tester.tap(find.text('Verificar código'));
     await tester.pumpAndSettle();
@@ -1057,7 +1059,7 @@ void main() {
     await tester.tap(find.text('Seguir con mi correo'));
     await tester.pumpAndSettle();
     expect(find.text('Paso 2 de 7'), findsOneWidget);
-    expect(find.text('Te enviaremos un código de 6 cifras para confirmar que el correo es tuyo.'),
+    expect(find.text('Te enviaremos un código para confirmar que el correo es tuyo.'),
         findsOneWidget);
     await tester.enterText(find.byType(TextField), 'yokasta@gmail.com');
     await tester.pump();
