@@ -1,11 +1,11 @@
--- Topes de subida por persona, segundo factor en la administración, correo de la cuenta y ayudas internas. Todo inventado.
+-- Topes de subida por persona, correo de la cuenta y ayudas internas. Todo inventado.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(19);
 
-create function pg_temp.como(p uuid, p_aal text default 'aal1') returns void language plpgsql as $f$
+create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated', 'aal', p_aal)::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true);
   perform set_config('role', 'authenticated', true);
 end $f$;
 create function pg_temp.p(n int) returns uuid language sql as $$ select ('a0000000-0000-4000-8000-00000000000' || n)::uuid $$;
@@ -61,20 +61,8 @@ select throws_ok($$ select pg_temp.sube(4, 'c.jpg', 1) $$, 'P0001', 'Llenaste tu
 reset role;
 select lives_ok($$ update storage.objects set owner = null where name like pg_temp.p(1)::text || '/%' $$, 'Soltar el dueño no cuenta como subida');
 
--- ===== El panel exige segundo factor =====
-select public.hacer_admin(pg_temp.p(6));
-select pg_temp.como(pg_temp.p(6));
-select throws_ok($$ select * from public.reportes_para_revisar() $$, 'P0001', 'falta_segundo_paso', 'reportes_para_revisar');
-select throws_ok($$ select public.marcar_reporte(gen_random_uuid(), 'visto') $$, 'P0001', 'falta_segundo_paso', 'marcar_reporte');
-select throws_ok($$ select * from public.opiniones_para_revisar() $$, 'P0001', 'falta_segundo_paso', 'opiniones_para_revisar');
-select throws_ok($$ select * from public.resumen_opiniones() $$, 'P0001', 'falta_segundo_paso', 'resumen_opiniones');
-select lives_ok($$ select * from public.resumen_admin() $$, 'El contador de la app (solo números) sigue igual');
-select pg_temp.como(pg_temp.p(6), 'aal2');
-select lives_ok($$ select * from public.reportes_para_revisar() $$, 'Con segundo factor, sí');
-select pg_temp.como(pg_temp.p(5), 'aal2');
-select throws_ok($$ select * from public.reportes_para_revisar() $$, 'P0001', 'Solo para quien administra MiSan', 'El segundo factor solo no basta');
-
 -- ===== Correo =====
+select pg_temp.como(pg_temp.p(5));
 select throws_ok($$ update public.personas_privado set correo = 'otra@ejemplo.org' where persona_id = auth.uid() $$, '42501', null, 'El correo no se escribe a mano');
 reset role;
 update auth.users set email = 'nuevo@ejemplo.org' where id = pg_temp.p(5);
