@@ -39,8 +39,8 @@ jobs:
           if [ "$VOLVER" = "true" ]; then echo "Se vuelve a la versión anterior; no se publica nada nuevo."; exit 0; fi
           if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::Hay que escribir el commit de main que se revisó: 40 letras y números"; exit 1; fi
       # Las herramientas (.github/scripts) salen siempre de main; la portada, del commit pedido, en _sitio/.
-      - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: ${{ !inputs.volver }}
         with:
           ref: ${{ inputs.commit }}

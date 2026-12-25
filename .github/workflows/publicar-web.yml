@@ -21,8 +21,8 @@ jobs:
   compilar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -120,8 +120,8 @@ jobs:
         run: echo "::warning::No se pudo leer la clave pública; se publica solo la maqueta."
       # La app conectada al servidor propio ya NO se publica aquí: la sirve el propio servidor en su dominio
       # (flujo «Servidor · publicar app»). GitHub Pages queda solo para la maqueta (/misan/) y la beta (/misan/beta/).
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: build/web
 
@@ -133,4 +133,4 @@ jobs:
       url: ${{ steps.desplegar.outputs.page_url }}
     steps:
       - id: desplegar
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

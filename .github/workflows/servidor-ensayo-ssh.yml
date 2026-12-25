@@ -27,12 +27,12 @@ jobs:
       INFRA_DIR: _infra/infra
       SALUD_SIN_PUBLICO: '1'
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.rama }}
           path: _infra
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         with:
           version: 3.5.0
       - name: Hacer de esta máquina un servidor de ensayo

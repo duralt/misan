@@ -47,7 +47,7 @@ jobs:
     env:
       SUPABASE_PROJECT_ID: zvmtwchkghmzlstgussj
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Leer las llaves
         if: ${{ inputs.destino != 'servidor' }}
         env:
@@ -113,7 +113,7 @@ jobs:
       # Capturas de las pantallas nuevas del san por números (R26). Solo llevan datos inventados del robot.
       - name: Guardar las capturas del san por números
         if: ${{ always() && hashFiles('robots/capturas-0420/*.png') != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: capturas-0420-${{ strategy.job-index }}
           path: robots/capturas-0420/
@@ -121,7 +121,7 @@ jobs:
       # Capturas del recorrido de escritorio (R22). Solo llevan datos inventados del robot.
       - name: Guardar las capturas de escritorio
         if: ${{ always() && hashFiles('robots/capturas-escritorio/*.png') != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: capturas-escritorio-${{ strategy.job-index }}
           path: robots/capturas-escritorio/

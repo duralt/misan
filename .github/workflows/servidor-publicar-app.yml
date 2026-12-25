@@ -44,8 +44,8 @@ jobs:
           if [ -n "$COMMIT" ] && ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::El commit va completo: 40 letras y números"; exit 1; fi
           if [ "$ENTORNO" = "piloto" ] && [ -z "$COMMIT" ]; then echo "::error::En piloto hay que escribir el commit de main que se revisó"; exit 1; fi
       # Las herramientas (.github/scripts) salen siempre de main; la app, del commit pedido, en _app/.
-      - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: ${{ !inputs.volver }}
         with:
           ref: ${{ inputs.commit || 'main' }}
@@ -88,7 +88,7 @@ jobs:
           set -euo pipefail
           ssh servidor "bash ~/infra/desplegar_app.sh $ENTORNO --volver"
           ssh servidor "bash ~/infra/desplegar_app.sh $ENTORNO --estado"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         if: ${{ !inputs.volver }}
         with:
           channel: stable

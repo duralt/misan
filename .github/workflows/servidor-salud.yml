@@ -31,7 +31,7 @@ jobs:
         id: hay
         run: |
           if [ -z "$VPS_HOST" ]; then echo "Todavía no hay servidor configurado."; echo "si=0" >> "$GITHUB_OUTPUT"; else echo "si=1" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.hay.outputs.si == '1'
       - name: Conectar con el servidor
         if: steps.hay.outputs.si == '1'
