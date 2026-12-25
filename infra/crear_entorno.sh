@@ -438,6 +438,17 @@ if [[ -n "${AGE_PUBLICA:-}" ]]; then
   done
   for _l in "${_llaves_age[@]}"; do agregar_destinatario "$_l"; done
 fi
+# Llaves públicas guardadas en el propio repositorio (una por línea; las privadas las guarda el dueño fuera del servidor).
+# Son públicas: sirven solo para cifrar. Así una copia que salga del servidor puede abrirse aunque el servidor se pierda.
+_aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "$_aqui/age_publicas.txt" ]]; then
+  while IFS= read -r _l; do
+    _l="${_l%%#*}"; _l="${_l//[[:space:]]/}"
+    [[ -z "$_l" ]] && continue
+    [[ "$_l" =~ ^age1[a-z0-9]{50,}$ ]] || fallar "age_publicas.txt tiene una línea que no es una llave pública de age"
+    agregar_destinatario "$_l"
+  done < "$_aqui/age_publicas.txt"
+fi
 chmod 644 "$DIR/age_publica.txt"
 dec "  destinatarios de las copias: $(grep -c . "$DIR/age_publica.txt") (llave del servidor + las de AGE_PUBLICA)"
 

@@ -1,0 +1,2 @@
+# Llaves públicas de fuera para las copias (la privada la guarda el dueño, fuera del servidor).
+age1fanffm7g3nk4cq3wrlxvndgnh9qptuqa3xg33n8h5jetmek5mdkqp0xy3a  # dueño, 25 dic 2026
