@@ -15,7 +15,7 @@ PIDS=""
 # shellcheck disable=SC2154  # «p» es la variable del bucle dentro del trap
 trap 'for p in $PIDS; do kill "$p" 2>/dev/null; done; rm -rf "$TMP"' EXIT
 mal=0
-PUERTO_CADDY=18480; PUERTO_KONG_FALSO=19480; PUERTO_APP=18482; PUERTO_PORTADA=18483
+PUERTO_CADDY=18480; PUERTO_KONG_FALSO=19480; PUERTO_APP=18482; PUERTO_PORTADA=18483; PUERTO_ESTRICTO=18484
 ANON_FALSA='anon-de-mentira.sin-valor.inventada'
 
 # El sitio de verdad, generado con las mismas funciones que usa crear_entorno.sh
@@ -27,12 +27,18 @@ source "$INFRA/lib/comun.sh"
 # shellcheck source=../lib/frente.sh
 source "$INFRA/lib/frente.sh"
 printf "API_HOST='localhost'\nPUERTO_KONG='%s'\nPUERTO_AVISOS='19481'\nCORS_ORIGINS_RE='https://app\\\\.ejemplo\\\\.test'\nAPP_HOST='app.ejemplo.test'\nPORTADA_HOST='portada.ejemplo.test'\nANON_KEY='%s'\n" "$PUERTO_KONG_FALSO" "$ANON_FALSA" > "$TMP/env"
+cp "$INFRA"/frente/auth_estricta.plantilla "$MISAN_RAIZ/frente/"
+: > "$TMP/ES_DE_PRUEBA"   # este primer sitio es de un entorno de prueba: pasa toda la API de entrada
 frente_generar_sitio pruebas "$TMP/env" > "$TMP/sitio.caddy"
+# El mismo entorno SIN la marca (real): solo las rutas de entrada que usa la app
+mkdir -p "$TMP/real"
+printf "API_HOST='localhost'\nPUERTO_KONG='%s'\nPUERTO_AVISOS='19481'\nCORS_ORIGINS_RE='https://app\\\\.ejemplo\\\\.test'\n" "$PUERTO_KONG_FALSO" > "$TMP/real/env"
+frente_generar_sitio real "$TMP/real/env" | sed -e "s|^localhost {|http://127.0.0.1:${PUERTO_ESTRICTO} {|" -e "s|/srv/web/real|$TMP/raiz/web/real|g" > "$TMP/sitio_estricto.caddy"
 # Para probar sin certificados: el mismo sitio, pero escuchando en HTTP local
 # (y la app, en otro puerto, con su carpeta de archivos dentro de TMP en vez de /srv/web)
 sed -e "s|^localhost {|http://127.0.0.1:${PUERTO_CADDY} {|" -e "s|^app\.ejemplo\.test {|http://127.0.0.1:${PUERTO_APP} {|" -e "s|^portada\.ejemplo\.test {|http://127.0.0.1:${PUERTO_PORTADA} {|" \
   -e "s|/srv/web/pruebas|$TMP/raiz/web/pruebas|g" -e "s|/var/log/misan|$TMP/registros|g" "$TMP/sitio.caddy" > "$TMP/sitio_http.caddy"
-printf '{\n\tadmin off\n\tauto_https off\n}\nimport %s\n' "$TMP/sitio_http.caddy" > "$TMP/Caddyfile"
+printf '{\n\tadmin off\n\tauto_https off\n}\nimport %s\nimport %s\n' "$TMP/sitio_http.caddy" "$TMP/sitio_estricto.caddy" > "$TMP/Caddyfile"
 if ! "$CADDY" validate --config "$TMP/Caddyfile" --adapter caddyfile >/dev/null 2>&1; then echo "PRUEBA MAL: Caddy no valida el sitio generado"; "$CADDY" validate --config "$TMP/Caddyfile" --adapter caddyfile 2>&1 | tail -5; exit 1; fi
 echo "PRUEBA bien: Caddy valida el sitio generado ($("$CADDY" version | cut -d' ' -f1))"
 
@@ -48,13 +54,15 @@ class H(http.server.BaseHTTPRequestHandler):
         except Exception:
             cuerpo = b""
         b = ("ip=%s bytes=%d" % (self.headers.get("X-Misan-Ip"), len(cuerpo))).encode()
-        if self.path.startswith(("/rest/v1/rpc/", "/auth/v1/otp", "/auth/v1/verify", "/rest/v1/personas", "/auth/v1/token")):
+        if self.headers.get("X-Eco") is not None:
+            b = ("%s %s" % (self.command, self.path)).encode()
+        if self.path.startswith(("/rest/v1/rpc/", "/auth/v1/otp", "/auth/v1/verify", "/rest/v1/personas", "/auth/v1/token")) and self.headers.get("X-Eco") is None:
             b = ("%s %s|apikey=%s|auth=%s|ip=%s|cookie=%s|bytes=%d" % (self.command, self.path, self.headers.get("apikey"), self.headers.get("Authorization"), self.headers.get("X-Misan-Ip"), self.headers.get("Cookie"), len(cuerpo))).encode()
         try:
             self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
         except Exception:
             pass
-    do_GET = do_POST = do_PUT = _r
+    do_GET = do_POST = do_PUT = do_DELETE = _r
     def log_message(self, *a): pass
 http.server.ThreadingHTTPServer(("127.0.0.1", ${PUERTO_KONG_FALSO}), H).serve_forever()
 PY
@@ -220,4 +228,29 @@ chequear "registro: portada con ruta sin parámetros, utm, referente sin ruta y 
 chequear "registro: la app se anota como app" 'app|/' "$(tail -n1 "$TMP/nuevas" | jq -r '.sitio + "|" + .ruta')"
 chequear "registro: sin parámetros, cookies ni cabeceras" 0 "$(grep -cE 'secreto|correo|nadie|Cookie|"request"|resp_headers' "$TMP/nuevas")"
 chequear "registro: ninguna carga de página salió por el registro normal de Caddy" 0 "$(grep -c 'Navegador inventado' "$TMP/caddy.log")"
+
+# 5) Entorno real (sin ES_DE_PRUEBA): de /auth/v1 solo lo que usa la app
+EU="http://127.0.0.1:${PUERTO_ESTRICTO}"
+eco() { curl -s -o "$TMP/out" -w '%{http_code}' -H 'X-Eco: 1' --path-as-is "$@"; }
+UUID=11111111-2222-3333-4444-555555555555
+for par in "POST /auth/v1/otp" "POST /auth/v1/verify" "POST /auth/v1/token?grant_type=refresh_token" "POST /auth/v1/logout?scope=local" \
+  "GET /auth/v1/user" "GET /auth/v1/health" "POST /auth/v1/factors" "DELETE /auth/v1/factors/$UUID" \
+  "POST /auth/v1/factors/$UUID/challenge" "POST /auth/v1/factors/$UUID/verify" "POST /rest/v1/rpc/x" "POST /storage/v1/object/fotos/x"; do
+  read -r m r <<< "$par"
+  chequear "real: $par pasa" "200 $par" "$(eco -X "$m" "$EU$r") $(cat "$TMP/out")"
+done
+for par in "POST /auth/v1/signup" "POST /auth/v1/token?grant_type=password" "POST /auth/v1/token" \
+  "POST /auth/v1/token?grant_type=refresh_token&grant_type=password" "POST /auth/v1/token?grant_type=password&grant_type=refresh_token" \
+  "POST /auth/v1/recover" "PUT /auth/v1/user" "POST /auth/v1/magiclink" "POST /auth/v1/resend" "GET /auth/v1/admin/users" \
+  "POST /auth/v1/SIGNUP" "POST /Auth/v1/signup" "POST //auth/v1/signup" "POST /auth/v1/%73ignup" "POST /rest/v1/..%2f..%2fauth/v1/signup"; do
+  read -r m r <<< "$par"
+  chequear "real: $par queda fuera" 404 "$(eco -X "$m" "$EU$r")"
+done
+chequear "real: refresco con cuerpo de formulario queda fuera" 404 "$(eco -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data 'grant_type=password' "$EU/auth/v1/token?grant_type=refresh_token")"
+chequear "real: una ruta rara sale hacia Kong ya limpia" "200 POST /auth/v1/otp" "$(eco -X POST "$EU/auth/v1/signup/..%2fotp") $(cat "$TMP/out")"
+for par in "POST /auth/v1/signup" "POST /auth/v1/token?grant_type=password" "POST /auth/v1/recover" "PUT /auth/v1/user"; do
+  read -r m r <<< "$par"
+  chequear "pruebas: $par sigue pasando" 200 "$(eco -X "$m" "http://127.0.0.1:${PUERTO_CADDY}$r")"
+done
+
 exit "$mal"

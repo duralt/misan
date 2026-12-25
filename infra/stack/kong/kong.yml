@@ -245,6 +245,39 @@ services:
 ### - El orden de Kong: key-auth (1250) y acl (950) corren ANTES (910): un envío sin llave recibe 401 sin gastar
 ###   cupo; el cupo se gasta con las peticiones que traen una llave válida (la de la app es pública) o no la piden.
 plugins:
+  # LÍMITES DE ENTRADA por visitante (X-Misan-Ip), en ventanas que empiezan con la primera petición:
+  #  - verificar código: RATE_LIMIT_VERIFY cada 5 min;
+  #  - pedir código (o cualquier ruta que mande un correo): RATE_LIMIT_OTP cada 5 min y LIMITE_CODIGO_HORA por hora;
+  #  - subir archivos al almacén: LIMITE_SUBIDAS_5MIN cada 5 min.
+  # Sin la cabecera (llamadas locales al servidor, que no pasan por Caddy) no se cuenta.
+  - name: pre-function
+    config:
+      access:
+        - |
+          local ip = kong.request.get_header("x-misan-ip")
+          local metodo = kong.request.get_method()
+          if not ip or ip == "" or metodo == "OPTIONS" then return end
+          local ruta = kong.request.get_path():lower()
+          local dicc = ngx.shared.kong_rate_limiting_counters
+          local function pasa(nombre, maximo, segundos)
+            local n = dicc:incr("misan:" .. nombre .. ":" .. ip, 1, 0, segundos)
+            return not n or n <= maximo
+          end
+          local function frenar()
+            return kong.response.exit(429, { code = 429, error_code = "over_request_rate_limit", msg = "Request rate limit reached" })
+          end
+          local function empieza(prefijo) return ruta:sub(1, #prefijo) == prefijo end
+          if empieza("/auth/v1/verify") then
+            if not pasa("verificar", tonumber("$RATE_LIMIT_VERIFY") or 30, 300) then return frenar() end
+          elseif (metodo == "POST" and (empieza("/auth/v1/otp") or empieza("/auth/v1/magiclink") or empieza("/auth/v1/signup")
+              or empieza("/auth/v1/recover") or empieza("/auth/v1/resend")))
+              or empieza("/auth/v1/reauthenticate") or (metodo == "PUT" and empieza("/auth/v1/user")) then
+            if not pasa("codigo5", tonumber("$RATE_LIMIT_OTP") or 15, 300) then return frenar() end
+            if not pasa("codigoh", tonumber("$LIMITE_CODIGO_HORA") or 45, 3600) then return frenar() end
+          elseif empieza("/storage/v1/") and (metodo == "POST" or metodo == "PUT" or metodo == "PATCH")
+              and not empieza("/storage/v1/object/sign/") and not empieza("/storage/v1/object/list/") then
+            if not pasa("subidas", tonumber("$LIMITE_SUBIDAS_5MIN") or 60, 300) then return frenar() end
+          end
   - name: rate-limiting
     config:
       minute: $LIMITE_IP_MINUTO

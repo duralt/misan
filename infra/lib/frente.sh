@@ -25,7 +25,11 @@ frente_generar_sitio() { # <entorno> <archivo .env>
   app_host=$(leer_env "$envf" APP_HOST || true); app_alias=$(leer_env "$envf" APP_ALIAS || true)
   portada=$(leer_env "$envf" PORTADA_HOST || true); portada_alias=$(leer_env "$envf" PORTADA_ALIAS || true)
 
+  # Sin la marca ES_DE_PRUEBA (entorno real) la API solo deja pasar las rutas de entrada que usa la app.
+  local estricta=""
+  [[ -f "$(dirname "$envf")/ES_DE_PRUEBA" ]] || estricta=$(cat "$FRENTE/auth_estricta.plantilla")
   t=$(cat "$FRENTE/api.plantilla")
+  t="${t//__AUTH_ESTRICTA__/"$estricta"}"
   t="${t//__ENTORNO__/$ent}"; t="${t//__API_HOST__/$api_host}"; t="${t//__PUERTO_KONG__/$puerto}"; t="${t//__PUERTO_AVISOS__/${puerto_avisos:-8090}}"; t="${t//__CORS_RE__/$re}"
   printf '%s\n' "$t"
 

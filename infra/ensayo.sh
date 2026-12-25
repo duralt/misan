@@ -119,8 +119,6 @@ fase_levantar() {
     sudo apt-get install -y -q age >/dev/null 2>&1 || { mal "no se pudo instalar age (hace falta para la llave del servidor)"; return; }
   fi
   export SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_SENDER="misan@ensayo.invalid"
-  # Límites bajos SOLO para el ensayo (los de verdad son 150/150/1500 por IP cada 5 min)
-  export RATE_LIMIT_VERIFY=5 RATE_LIMIT_OTP=5
   # La puerta: crear_entorno.sh corre comprobar_puerta.sh. En el ensayo no hay dominio ni certificado: se salta solo la parte por
   # HTTPS público; el límite por visitante de Kong (127.0.0.1) sí se prueba con el Kong real.
   export PUERTA_SIN_PUBLICO=1
@@ -224,17 +222,17 @@ esperar_correo() { # correo N
 
 # Comprueba asunto y cuerpo del correo de $TMP/msg.json en un idioma. Deja el código en $CODIGO_CORREO.
 revisar_correo() { # es|en|fr etiqueta
-  local asunto html texto pre titulo frase otras o
+  local asunto html texto pre titulo frase otras o vence
   CODIGO_CORREO=""
   asunto=$(jq -r '.Subject // ""' "$TMP/msg.json")
   html=$(jq -r '.HTML // ""' "$TMP/msg.json")
   texto=$(jq -r '.Text // ""' "$TMP/msg.json")
   case "$1" in
-    en) pre="Your MiSan code: "; titulo="Your code to sign in to MiSan"; frase="Each time you ask to sign in"
+    en) vence="expires in 10 minutes"; pre="Your MiSan code: "; titulo="Your code to sign in to MiSan"; frase="Each time you ask to sign in"
         otras=("Tu código" "Votre code" "Escríbelo") ;;
-    fr) pre=$'Votre code MiSan\u00a0: '; titulo="Votre code pour vous connecter à MiSan"; frase="À chaque demande de connexion"
+    fr) vence="expire dans 10 minutes"; pre=$'Votre code MiSan\u00a0: '; titulo="Votre code pour vous connecter à MiSan"; frase="À chaque demande de connexion"
         otras=("Tu código" "Your code" "Escríbelo") ;;
-    *)  pre="Tu código de MiSan: "; titulo="Tu código para entrar a MiSan"; frase="Cada vez que pides entrar"
+    *)  vence="Vence en 10 minutos"; pre="Tu código de MiSan: "; titulo="Tu código para entrar a MiSan"; frase="Cada vez que pides entrar"
         otras=("Your code" "Votre code") ;;
   esac
   if [[ "${asunto:0:${#pre}}" == "$pre" && "${asunto:${#pre}}" =~ ^[0-9]{6}$ ]]; then
@@ -247,6 +245,7 @@ revisar_correo() { # es|en|fr etiqueta
   [[ "$html" == *"<html lang=\"$1\">"* ]] || fallos+=" html-lang"
   [[ "$html" == *"<title>$titulo</title>"* ]] || fallos+=" title"
   [[ "$html" == *"$frase"* ]] || fallos+=" cuerpo"
+  [[ "$html" == *"$vence"* ]] || fallos+=" vencimiento"
   [[ -n "$CODIGO_CORREO" && "$html" == *">$CODIGO_CORREO</td>"* ]] || fallos+=" código"
   for o in "${otras[@]}"; do [[ "$html$texto" != *"$o"* ]] || fallos+=" mezcla:«$o»"; done
   [[ "$html" != *"{{"* ]] || fallos+=" plantilla-sin-pintar"
@@ -308,6 +307,73 @@ probar_asunto_viejo() {
      && "$(compose exec -T auth printenv GOTRUE_MAILER_SUBJECTS_CONFIRMATION 2>/dev/null)" == "$(leer_env "$ENVF" ASUNTO_CODIGO)" ]]; then
     bien "asunto: llega entero al contenedor de auth (mismas comillas y «\$»)"
   else mal "asunto: el contenedor de auth no tiene el valor del .env"; fi
+}
+
+# Un entorno ya instalado: los valores que venían por defecto pasan a los nuevos una vez; uno puesto a mano se queda.
+probar_ajustes_viejos() {
+  local raiz="$TMP/ajustes" envf k
+  envf="$raiz/seco/.env"
+  seco() { MISAN_RAIZ="$raiz" MISAN_SIN_DOCKER=1 APP_HOST='' APP_ALIAS='' bash "$AQUI/crear_entorno.sh" seco seco.localhost --de-prueba >/dev/null 2>&1; }
+  valores() { local r=""; for k in MAILER_OTP_EXP RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_EMAIL_SENT; do r+="$(leer_env "$envf" "$k") "; done; printf '%s' "${r% }"; }
+  seco || { mal "ajustes: crear_entorno.sh en seco falló"; return; }
+  sed -i '/^AJUSTES_ENTRADA=/d; /^LIMITE_CODIGO_HORA=/d; /^LIMITE_SUBIDAS_5MIN=/d; /^OTP_LONGITUD=/d' "$envf"
+  poner_env "$envf" MAILER_OTP_EXP 3600; poner_env "$envf" RATE_LIMIT_VERIFY 150; poner_env "$envf" RATE_LIMIT_OTP 77; poner_env "$envf" RATE_LIMIT_EMAIL_SENT 120
+  seco
+  if [[ "$(valores)" == "600 30 77 300" && "$(leer_env "$envf" LIMITE_CODIGO_HORA) $(leer_env "$envf" LIMITE_SUBIDAS_5MIN)" == "45 60" ]]; then
+    bien "entorno ya instalado: los valores viejos pasan a los nuevos y el puesto a mano se respeta"
+  else mal "entorno ya instalado: quedó «$(valores)» (se esperaba 600 30 77 300)"; fi
+  poner_env "$envf" RATE_LIMIT_VERIFY 150
+  seco
+  [[ "$(leer_env "$envf" RATE_LIMIT_VERIFY)" == "150" ]] && bien "entorno ya instalado: el cambio de valores se hace una sola vez" \
+    || mal "entorno ya instalado: la segunda corrida volvió a cambiar un valor"
+}
+
+# Límites de entrada en un entorno REAL (el segundo del ensayo), por HTTPS y por Kong de verdad. Usa rcurl de fase_dos.
+probar_entrada_real() { # anon-real dir-real api-real portada anon-prueba
+  local anon="$1" dir="$2" api="https://$3" enc="https://$4/encuesta/api" anon_p="$5" c k par m r codigos
+  dc2() { docker compose --project-directory "$dir" --env-file "$dir/.env" -f "$dir/compose.yml" "$@"; }
+  llamar() { # anon MÉTODO url [opciones] -> código
+    local a="$1" met="$2" url="$3"; shift 3
+    cab_llave "$a" | "${rcurl[@]}" --config - -o "$TMP/lim.out" -D "$TMP/lim.cab" -w '%{http_code}' -X "$met" -H 'Content-Type: application/json' "$@" "$url" 2>/dev/null || true
+  }
+  dc2 restart kong >/dev/null 2>&1
+  for _ in $(seq 1 60); do [[ "$(llamar "$anon" GET "$api/auth/v1/health")" == "200" ]] && break; sleep 1; done
+
+  for par in "POST /auth/v1/signup" "POST /auth/v1/token?grant_type=password" "POST /auth/v1/recover" "PUT /auth/v1/user"; do
+    read -r m r <<< "$par"
+    c=$(llamar "$anon" "$m" "$api$r" -d '{}')
+    if [[ "$c" == "404" ]]; then bien "real: $par no pasa (404)"; else mal "real: $par dio $c (se esperaba 404)"; fi
+    c=$(llamar "$anon_p" "$m" "https://${API_HOST_ENSAYO}$r" -d '{}')
+    if [[ "$c" != "404" && "$c" != "429" && "$c" != "000" && -n "$c" ]]; then bien "pruebas: $par sigue llegando a la entrada ($c)"; else mal "pruebas: $par dio $c"; fi
+  done
+  c=$(llamar "$anon" POST "$api/auth/v1/token?grant_type=refresh_token" -d '{"refresh_token":"inventado"}')
+  [[ "$c" == "400" ]] && bien "real: refrescar la sesión llega a la entrada (400 con un token inventado)" || mal "real: refrescar la sesión dio $c"
+  c=$(llamar "$anon" GET "$api/auth/v1/user")
+  [[ "$c" != "404" && "$c" != "000" ]] && bien "real: GET /auth/v1/user llega a la entrada ($c)" || mal "real: GET /auth/v1/user dio $c"
+
+  codigos=""
+  for k in $(seq 1 31); do codigos+="$(llamar "$anon" POST "$api/auth/v1/verify" -d '{"type":"email","email":"nadie@example.com","token":"000000"}') "; done
+  if [[ "$(tr ' ' '\n' <<< "$codigos" | grep -n '^429$' | head -n1)" == "31:429" ]]; then bien "verificar código: 30 intentos pasan y el 31 recibe 429"
+  else mal "verificar código: códigos ${codigos}"; fi
+  if [[ "$(llamar "$anon" POST "$api/auth/v1/verify" -H "Origin: https://app.dos.localhost" -d '{}')" == "429" \
+        && "$(cabecera_de Access-Control-Allow-Origin "$TMP/lim.cab")" == "https://app.dos.localhost" ]]; then bien "el 429 lleva CORS (la app puede mostrar el aviso)"
+  else mal "el 429 no lleva CORS"; fi
+
+  # Pedir código ({} no manda ningún correo): 15 cada 5 min, contando juntas la API y la encuesta
+  codigos=""
+  for k in $(seq 1 14); do codigos+="$(llamar "$anon" POST "$api/auth/v1/otp" -d '{}') "; done
+  codigos+="$(llamar "$anon" POST "$enc/auth/v1/otp" -d '{}') "
+  codigos+="$(llamar "$anon" POST "$enc/auth/v1/otp" -d '{}') "
+  codigos+="$(llamar "$anon" POST "$api/auth/v1/otp" -d '{}') "
+  if [[ "$(tr ' ' '\n' <<< "$codigos" | grep -n '^429$' | head -n1)" == "16:429" && "$codigos" == *"429 429 " ]]; then bien "pedir código: 15 pasan (API y encuesta juntas) y la 16 recibe 429"
+  else mal "pedir código: códigos ${codigos}"; fi
+
+  codigos=""
+  for k in $(seq 1 61); do codigos+="$(llamar "$anon" POST "$api/storage/v1/object/fotos/limite-$k" -d '{}') "; done
+  if [[ "$(tr ' ' '\n' <<< "$codigos" | grep -n '^429$' | head -n1)" == "61:429" ]]; then bien "almacén: 60 subidas pasan y la 61 recibe 429"
+  else mal "almacén: códigos ${codigos}"; fi
+  c=$(llamar "$anon" GET "$api/storage/v1/status")
+  [[ "$c" == "200" ]] && bien "almacén: leer no gasta el cupo de subidas" || mal "almacén: leer tras el tope dio $c"
 }
 
 cabecera_de() { # NOMBRE archivo-de-cabeceras -> valor (sin CR)
@@ -732,6 +798,14 @@ PY
   fi
 
 
+  # ---- Código por correo: vence en 10 min, 6 cifras y cupo global de correos ----
+  local var val
+  for par in GOTRUE_MAILER_OTP_EXP=600 GOTRUE_MAILER_OTP_LENGTH=6 GOTRUE_RATE_LIMIT_VERIFY=30 GOTRUE_RATE_LIMIT_OTP=15 GOTRUE_RATE_LIMIT_EMAIL_SENT=300; do
+    var="${par%%=*}"; val=$(compose exec -T auth printenv "$var" 2>/dev/null | tr -d '\r')
+    if [[ "$val" == "${par#*=}" ]]; then bien "auth: $par"; else mal "auth: $var es «$val» (se esperaba ${par#*=})"; fi
+  done
+  probar_ajustes_viejos
+
   # ---- h) Límites de GoTrue por persona (cabecera X-Misan-Ip) ----
   avisos=$(compose logs --no-color auth 2>&1 | tapar | grep -iE 'RATE_LIMIT_(HEADER|VERIFY|OTP|TOKEN_REFRESH)' | grep -iE 'unknown|unrecogni|ignor|not set|invalid|deprecat|unused|unsupported' || true)
   if [[ -n "$avisos" ]]; then
@@ -773,15 +847,15 @@ PY
   pb=$(primera_429 "$ra")
   rb=$(peticiones "198.51.100.8" "$BASE")
   pc=$(primera_429 "$rb")
-  if (( pb > 0 )) && (( pc != 1 )); then
+  if (( pb == 31 )) && (( pc == 31 )); then
     bien "límite por persona: la IP .7 llegó al 429 en la n.º $pb y la .8, justo después, empezó libre (primer 429 en la n.º $pc; 0 = ninguno)"
   else
-    mal "límite por persona: .7 primer 429 en la n.º $pb y .8 en la n.º $pc (se esperaba 429 en .7 y que .8 no empezara en 429; códigos .7: ${ra}) (¿GOTRUE_RATE_LIMIT_HEADER no se aplicó?)"
+    mal "límite por persona: .7 primer 429 en la n.º $pb y .8 en la n.º $pc (se esperaba el primer 429 en la n.º 31 para cada una; códigos .7: ${ra}) (¿GOTRUE_RATE_LIMIT_HEADER no se aplicó?)"
     volcar_logs auth
   fi
-  # Entorno limpio: los cubos viven en la memoria de auth; reiniciarlo los vacía
-  compose restart auth >/dev/null 2>&1
-  for _ in $(seq 1 30); do
+  # Entorno limpio: los contadores viven en la memoria de auth y de Kong; reiniciarlos los vacía
+  compose restart auth kong >/dev/null 2>&1
+  for _ in $(seq 1 60); do
     [[ "$(cab_llave "$ANON" | curl --config - -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE/auth/v1/health" 2>/dev/null || true)" == "200" ]] && break
     sleep 1
   done
@@ -824,6 +898,7 @@ probar_vigilante_real() {
     done
   }
   esperar_sano auth
+  esperar_sano kong
   local t0=$SECONDS
   vigilar || mal "vigilante.sh correr salió con error sin destinatario"
   local tardo=$((SECONDS - t0))
@@ -1214,6 +1289,7 @@ fase_dos() {
   else mal "visitas.py sin la función en la base: salida $rc: $(tail -n 2 <<< "$sal" | tr '\n' ' ')"; fi
 
   # 7) salud por entorno (con el otro presente) y el frente
+  probar_entrada_real "$ANON2" "$DIR2" "$API2" "$POR2" "$ANON1"
   sal=$(SALUD_SIN_PUBLICO=1 bash "$AQUI/salud.sh" "$E2" 2>&1); rc=$?
   if grep -q '^INFO   firma android: lista$' <<< "$sal" && grep -q '^INFO   apk: 1.0.0+5$' <<< "$sal"; then bien "salud.sh informa «firma android: lista» y «apk: 1.0.0+5»"
   else mal "salud.sh no informó la firma y el APK como se esperaba"; fi

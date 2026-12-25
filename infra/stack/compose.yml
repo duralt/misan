@@ -86,7 +86,17 @@ services:
       KONG_DNS_ORDER: LAST,A,CNAME
       KONG_DNS_NOT_FOUND_TTL: "1"
       KONG_DNS_VALID_TTL: "5"
-      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth,request-termination,ip-restriction,post-function,rate-limiting
+      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth,request-termination,ip-restriction,pre-function,post-function,rate-limiting
+      # El código Lua de kong.yml usa un contador en memoria (ngx.shared), que la caja de arena no deja ver. Sin API de
+      # administración (sin base de datos) el único Lua que corre es el de ese archivo.
+      KONG_UNTRUSTED_LUA: "on"
+      # Límites de entrada por visitante (kong.yml, pre-function). Los pone crear_entorno.sh.
+      RATE_LIMIT_VERIFY: ${RATE_LIMIT_VERIFY:-30}
+      RATE_LIMIT_OTP: ${RATE_LIMIT_OTP:-15}
+      LIMITE_CODIGO_HORA: ${LIMITE_CODIGO_HORA:-45}
+      LIMITE_SUBIDAS_5MIN: ${LIMITE_SUBIDAS_5MIN:-60}
+      # Cambia cuando cambia kong.yml o su arranque: así compose recrea Kong y lo nuevo entra en un entorno ya instalado.
+      KONG_CONFIG_SUMA: ${KONG_CONFIG_SUMA:-}
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
       # Registro de acceso con la cabecera X-Misan-Ip (la dirección real del visitante, que pone Caddy). Queda solo
@@ -159,6 +169,8 @@ services:
 
       # Código por correo (OTP)
       GOTRUE_MAILER_OTP_EXP: ${MAILER_OTP_EXP}
+      # Cifras del código. Cambiarlo pide cambiar también la app, el panel y la encuesta (ver LEEME).
+      GOTRUE_MAILER_OTP_LENGTH: ${OTP_LONGITUD:-6}
       GOTRUE_SMTP_MAX_FREQUENCY: ${SMTP_MAX_FREQUENCY}
       GOTRUE_RATE_LIMIT_EMAIL_SENT: ${RATE_LIMIT_EMAIL_SENT}
 
