@@ -62,6 +62,7 @@ reset role;
 select lives_ok($$ update storage.objects set owner = null where name like pg_temp.p(1)::text || '/%' $$, 'Soltar el dueño no cuenta como subida');
 
 -- ===== Correo =====
+select pg_temp.como(pg_temp.p(5));
 select throws_ok($$ update public.personas_privado set correo = 'otra@ejemplo.org' where persona_id = auth.uid() $$, '42501', null, 'El correo no se escribe a mano');
 reset role;
 update auth.users set email = 'nuevo@ejemplo.org' where id = pg_temp.p(5);
