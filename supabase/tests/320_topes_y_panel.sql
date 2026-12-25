@@ -12,8 +12,8 @@ create function pg_temp.p(n int) returns uuid language sql as $$ select ('a00000
 create function pg_temp.sube(n int, nombre text, tam int default 1000, caja text default 'capturas') returns void language sql as $$
   insert into storage.objects (bucket_id, name, owner, metadata)
   values (caja, pg_temp.p(n)::text || '/' || nombre, pg_temp.p(n), jsonb_build_object('size', tam)) $$;
-create function pg_temp.cuenta(n int, t text) returns integer language sql security definer as $$
-  select coalesce((select d.n from public.topes_diarios d where d.persona_id = pg_temp.p(n) and d.tipo = t
+create function pg_temp.cuenta(quien int, t text) returns integer language sql security definer as $$
+  select coalesce((select d.n from public.topes_diarios d where d.persona_id = pg_temp.p(quien) and d.tipo = t
                       and d.dia = (now() at time zone 'America/Santo_Domingo')::date), 0) $$;
 
 -- ===== Valores =====
