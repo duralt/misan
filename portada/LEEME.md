@@ -53,6 +53,10 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   nombres llevan una huella de 8 cifras (`nombre.3fa9c2b1.mp4`) para que el servidor los guarde en caché un año: si
   cambias un archivo, cambia su nombre. Las carátulas (720×1280 y miniatura 180×320) son un cuadro real de la app
   sacado del propio vídeo.
+- **Subtítulos** (`videos/subtitulos/nombre.<es|en|fr>.<huella>.vtt`): solo «crear un san» y «cómo funciona» (vertical y
+  horizontal comparten voz). El botón del vídeo los nombra con `data-sub-es/en/fr`. En `/en/` y `/fr/` salen encendidos; en
+  español, apagados (la imagen ya lleva letras). Se editan y `traducir.py` les pone la huella; `comprobar.py` exige en
+  en/fr las mismas pistas y tiempos que en es, 2 líneas y 40 letras como mucho. Los demás vídeos no tienen guion revisado.
 - **Fuentes** (`portada/fuentes/`, con huella y sus licencias OFL): Fraunces normal (peso 500–800, opsz 144 y SOFT 50
   fijos) e itálica 600, recortadas al juego latino; IBM Plex Sans 400–700 tal cual, en woff2.
 - **Registro propio de la portada (modo Persuadir)**, distinto del de la app (DESIGN.md): Fraunces con SOFT 50 en
@@ -99,7 +103,6 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   `@media (max-width:19.9em)`: con la letra normal, a 320 px o más, nunca entra.
 - **Zonas táctiles de 44 px** a menos de 1024 px: relleno en los enlaces dentro de un texto, `::before` en el pie y el selector de idioma.
 - Los puestos de la ronda no llevan `aria-label`: su nombre es su contenido («Turno 07 Tú, 15 abr»), con «Turno» y el nombre en `.oculto`.
-- **Subtítulos:** los vídeos no tienen pistas WebVTT porque su guion no está en el repositorio.
 
 ## Encuesta pública (`portada/encuesta/`, se sirve en `https://misan.do/encuesta/`)
 

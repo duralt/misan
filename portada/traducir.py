@@ -51,7 +51,7 @@ NOMBRES = ("Elena M.|Ramón T.|Yudelka P.|Carlos D.|Marisol R.|Luis F.|Ana G.|Pe
 FIJOS = set(NOMBRES) | {"MiSan", LEMA, "¡Chin", "a", "chin,", "todos", "llegan!", "9+", "© 2026 MiSan"}
 # Literales del JS que no son texto para la persona.
 JS_FIJOS = {"use strict", "Content-Type", "IntersectionObserver", "AbortError", "Backspace", "ArrowLeft", "ArrowRight", "INPUT", "Change", "Click",
-            "Bearer ", "ENCUESTA_DEMASIADAS", "ENCUESTA_LLENA", "RD$", "RD$—", "POST", "Authorization"}
+            "Español", "English", "Français", "Bearer ", "ENCUESTA_DEMASIADAS", "ENCUESTA_LLENA", "RD$", "RD$—", "POST", "Authorization"}
 # Palabras que solo pueden ser español (ni inglés ni francés).
 ESPANOL = set("el los las del con para por una uno y cada quien quién cuota cuotas gente turno turnos cobra cobras cobro paga pagas pago pagos tus más está "
               "también sin gratis hoy cuando cuándo cuánto cuántas cómo qué dónde aquí nada nunca sí mes semana quincena fecha fechas ahora entrar volver "
@@ -111,6 +111,27 @@ def mapa():
 
 
 # ---------- recursos con huella (portada/recursos/) ----------
+# Subtítulos de los vídeos (videos/subtitulos/nombre.<idioma>.<huella>.vtt): se editan y este programa les pone la huella.
+SUBS = os.path.join(AQUI, "videos", "subtitulos")
+RE_SUB = re.compile(r"\b([a-z0-9-]+\.(?:es|en|fr))(?:\.[0-9a-f]{8})?\.vtt\b")
+
+
+def subtitulos():
+    """{nombre.idioma: nombre del archivo} de videos/subtitulos/. Falla si hay un nombre raro o dos versiones."""
+    r = {}
+    for f in sorted(os.listdir(SUBS)):
+        m = RE_SUB.fullmatch(f)
+        if not m or m.group(1) in r:
+            raise ValueError("videos/subtitulos/%s: se espera un solo nombre.<es|en|fr>.<huella>.vtt" % f)
+        r[m.group(1)] = f
+    return r
+
+
+def huella_sub(clave, f):
+    with open(os.path.join(SUBS, f), "rb") as a:
+        return "%s.%s.vtt" % (clave, huella(a.read()))
+
+
 RE_RECURSO = re.compile(r"\b([a-z-]+(?:\.(?:%s))?)\.([0-9a-f]{8})\.(css|js|webp)\b" % "|".join(IDIOMAS))
 
 
@@ -206,7 +227,9 @@ def pon_huellas(src, hay, idioma="es"):
         if idioma != "es" and clave in JS:
             clave = clave[:-3] + ".%s.js" % idioma
         return "recursos/" + hay.get(clave, m.group(0)[len("recursos/"):])
-    return re.sub(r"\brecursos/" + RE_RECURSO.pattern, cambia, src)
+    src = re.sub(r"\brecursos/" + RE_RECURSO.pattern, cambia, src)
+    subs = subtitulos()
+    return RE_SUB.sub(lambda m: subs.get(m.group(1), m.group(0)), src)
 
 
 def renombra():
@@ -220,6 +243,11 @@ def renombra():
         if nuevo != f:
             os.rename(os.path.join(AQUI, "recursos", f), os.path.join(AQUI, "recursos", nuevo))
             cambios.append((f, nuevo))
+    for clave, f in subtitulos().items():
+        nuevo = huella_sub(clave, f)
+        if nuevo != f:
+            os.rename(os.path.join(SUBS, f), os.path.join(SUBS, nuevo))
+            cambios.append(("../videos/subtitulos/" + f, "../videos/subtitulos/" + nuevo))
     return cambios
 
 
@@ -651,6 +679,9 @@ def comprobar():
         with open(os.path.join(AQUI, "recursos", f), "rb") as a:
             if con_huella(clave, a.read()) != f:
                 mal.append("la huella de recursos/%s no es la de su contenido (corre: python3 -I portada/traducir.py)" % f)
+    for clave, f in subtitulos().items():
+        if huella_sub(clave, f) != f:
+            mal.append("la huella de videos/subtitulos/%s no es la de su contenido (corre: python3 -I portada/traducir.py)" % f)
     for clave in JS:
         guiones[clave] = lee("recursos/" + hay[clave])
         try:
