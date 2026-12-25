@@ -334,7 +334,7 @@
         [tr('Do the dates have to be regular?'), tr('No. They can be weekly, twice a month, monthly or whatever the group agrees on.')]
       ]],
       [tr('Your account'), [
-        [tr('How do I sign in?'), tr('With your email. You get a 6-digit code; there are no passwords to remember.')],
+        [tr('How do I sign in?'), tr('With your email. You get a code; there are no passwords to remember.')],
         [tr('Do my people have to download something or create an account?'), tr('There’s nothing to download: they join with the link you send them, from their phone’s browser. The first time, they enter their email and the code they receive.')],
         [tr('Who sees my data?'), tr('The people in your san see your name, your turn and whether your payments are sent or confirmed. Your payout account is seen by whoever has to pay you. Your email isn’t shown.')],
         [tr('Do you sell my data?'), tr('No. It’s used only to make the san work, and an encrypted backup is saved every night.')],

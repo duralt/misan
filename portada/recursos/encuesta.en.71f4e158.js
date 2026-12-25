@@ -355,10 +355,10 @@ function pantallaFinal(){
 var espera=null;
 function pantallaCodigo(){
   cabecera('final');
-  var cajas='';for(var i=1;i<=6;i++)cajas+='<input class="cd" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="'+tr('Digit {n} of 6',{n:i})+'">';
-  montar(atras()+'<h1>'+tr('Enter the 6-digit code')+'</h1>'+
+  var cajas='';for(var i=1;i<=8;i++)cajas+='<input class="cd" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="8" aria-label="'+tr('Digit {n}',{n:i})+'">';
+  montar(atras()+'<h1>'+tr('Enter the code from your email')+'</h1>'+
   '<p class="ayuda" id="aviso"></p>'+
-  '<div class="cods" role="group" aria-label="'+tr('6-digit code')+'">'+cajas+'</div>'+
+  '<div class="cods" role="group" aria-label="'+tr('Code from your email')+'">'+cajas+'</div>'+
   '<p class="err" role="alert" id="err"></p>'+
   '<div class="acc fijo"><button type="button" class="btn" id="confirmar" disabled>'+tr('Confirm')+'</button><button type="button" class="sec" id="otro">'+tr('Send another code')+'</button></div>');
   document.getElementById('aviso').innerHTML=tr('We sent a code to {c}. It expires in one hour.',{c:'<b id="ce" style="font-weight:600;color:var(--tinta);overflow-wrap:anywhere"></b>'});
@@ -366,28 +366,34 @@ function pantallaCodigo(){
   var inp=[].slice.call($app.querySelectorAll('.cd')),err=document.getElementById('err'),conf=document.getElementById('confirmar'),otro=document.getElementById('otro');
   var ocupado=false;
   function valor(){return inp.map(function(x){return x.value}).join('')}
+  function largoValido(n){return n===6||n===8}
   function reparte(txt,desde){
-    var d=txt.replace(/\D/g,'').slice(0,6-desde);
+    var d=txt.replace(/\D/g,''),entero=largoValido(d.length);
+    if(entero){desde=0;inp.forEach(function(x){x.value=''})}
+    d=d.slice(0,8-desde);
     for(var i=0;i<d.length;i++)inp[desde+i].value=d.charAt(i);
-    var sig=Math.min(desde+d.length,5);inp[sig].focus();
-    revisar();
+    var sig=Math.min(desde+d.length,7);inp[sig].focus();
+    err.textContent='';
+    revisar(entero);
   }
-  function revisar(){
-    var v=valor();conf.disabled=v.length!==6;
-    if(v.length===6)verificar();
+  /* El código es de 6 u 8 cifras: se envía solo al llegar a 8 o al pegarlo entero; con 6 escritas, con «Confirmar». */
+  function revisar(entero){
+    var v=valor();conf.disabled=!largoValido(v.length);
+    if(v.length===8||(entero&&largoValido(v.length)))verificar();
   }
   inp.forEach(function(x,i){
     x.oninput=function(){
       var t=x.value.replace(/\D/g,'');
       if(t.length>1){x.value='';reparte(t,i);return}
       x.value=t;err.textContent='';
-      if(t&&i<5)inp[i+1].focus();
+      if(t&&i<7)inp[i+1].focus();
       revisar();
     };
     x.onkeydown=function(e){
       if(e.key==='Backspace'&&!x.value&&i>0){inp[i-1].focus();inp[i-1].value=''}
       else if(e.key==='ArrowLeft'&&i>0)inp[i-1].focus();
-      else if(e.key==='ArrowRight'&&i<5)inp[i+1].focus();
+      else if(e.key==='ArrowRight'&&i<7)inp[i+1].focus();
+      else if(e.keyCode===13&&!conf.disabled)conf.click();
     };
     x.onpaste=function(e){
       var t=(e.clipboardData||window.clipboardData).getData('text');
@@ -396,7 +402,7 @@ function pantallaCodigo(){
     x.onfocus=function(){try{x.select()}catch(e){}};
   });
   function verificar(){
-    if(ocupado)return;var v=valor();if(v.length!==6)return;
+    if(ocupado)return;var v=valor();if(!largoValido(v.length))return;
     ocupado=true;conf.disabled=true;err.textContent='';
     post(URL_VERIFY,{type:'email',email:extra.correo,token:v}).then(function(r){
       if(r.red){ocupado=false;conf.disabled=false;err.textContent=tr('No connection. Check your internet and tap “Confirm” again.');return}

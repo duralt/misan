@@ -87,14 +87,14 @@ input,select,textarea{width:100%;min-height:46px;padding:0 12px;background:#fff;
 textarea{padding:10px 12px;min-height:88px;line-height:1.4;resize:vertical}
 input:focus,select:focus,textarea:focus{border-color:var(--tinta);outline:none;box-shadow:0 0 0 3px rgba(36,22,18,.12)}
 input[aria-invalid=true]{border-color:var(--error)}
-/* Código de 6 cifras: el input real queda debajo (texto y cursor transparentes); las casillas se pintan encima. */
+/* Código (correo: 6 u 8 cifras; segundo paso: 6): el input real queda debajo (texto y cursor transparentes); las casillas se pintan encima. */
 .codigo-caja{position:relative;display:block;width:100%}
 input.codigo{min-height:64px;border-radius:14px;text-align:center;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0;color:transparent;caret-color:transparent;-webkit-text-fill-color:transparent;background:#fff}
 input.codigo::selection{background:transparent;color:transparent}
 input.codigo:focus{border-color:var(--rojo);box-shadow:0 0 0 3px rgba(168,52,31,.14)}
 input.codigo[aria-invalid=true]{border-color:var(--error)}
 .codigo-casillas{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
-.codigo-casillas i{flex:0 0 38px;width:38px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;color:var(--tinta)}
+.codigo-casillas i{flex:0 1 38px;width:38px;min-width:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:28px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;color:var(--tinta)}
 .codigo-casillas i.vacia::before{content:"";width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--borde-campo) 70%,transparent)}
 .codigo-casillas i.toca::before{width:12px;height:12px;background:var(--rojo)}
 .codigo-pegar{align-self:flex-start;min-height:44px;font-size:15px}

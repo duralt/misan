@@ -1374,22 +1374,24 @@ def personas_busca_por_telefono_y_dice_que_se_puede(nav, base):
 
 
 @prueba
-def codigo_se_pinta_en_seis_casillas_y_solo_cifras(nav, base):
+def codigo_se_pinta_en_casillas_y_solo_cifras(nav, base):
     api = sim.Api(); c = Ctx(nav, base, api); p = c.ir(); c.pide_codigo()
     inp = p.locator("#in-codigo")
-    assert inp.get_attribute("maxlength") == "6" and inp.get_attribute("inputmode") == "numeric"
+    assert inp.get_attribute("maxlength") is None and inp.get_attribute("inputmode") == "numeric"
     assert inp.get_attribute("autocomplete") == "one-time-code"
     cas = p.locator("#v-codigo .codigo-casillas")
     assert cas.get_attribute("aria-hidden") == "true"
     assert cas.evaluate("e=>getComputedStyle(e).pointerEvents") == "none"
-    expect(cas.locator("i")).to_have_count(6)
-    expect(cas.locator("i.vacia")).to_have_count(6)
+    expect(cas.locator("i")).to_have_count(8)
+    expect(cas.locator("i.vacia")).to_have_count(8)
+    boton = p.locator("#f-codigo button[type=submit]")
+    expect(boton).to_be_disabled()
     expect(cas.locator("i.toca")).to_have_count(1)
     assert inp.evaluate("e=>getComputedStyle(e).color") == "rgba(0, 0, 0, 0)"
     inp.focus()
     p.keyboard.type("12a3")
     assert inp.input_value() == "123"
-    expect(cas.locator("i.vacia")).to_have_count(3)
+    expect(cas.locator("i.vacia")).to_have_count(5)
     assert cas.locator("i").nth(0).inner_text() == "1"
     toca = cas.locator("i.toca"); expect(toca).to_have_count(1)
     assert toca.evaluate("e=>e.previousElementSibling.textContent") == "3"
@@ -1397,9 +1399,17 @@ def codigo_se_pinta_en_seis_casillas_y_solo_cifras(nav, base):
     normal = cas.locator("i.vacia:not(.toca)").first.evaluate("e=>parseFloat(getComputedStyle(e,'::before').width)")
     assert grande > normal, (grande, normal)
     assert inp.evaluate("e=>getComputedStyle(e).boxShadow") != "none"  # foco visible
-    p.keyboard.type("4567890")
+    p.keyboard.type("456")
     assert inp.input_value() == "123456"
+    expect(boton).to_be_enabled()  # con 6 ya se puede entrar, pero no se envía solo
+    assert not api.llamadas_a("verify") and p.locator("#v-codigo").is_visible()
+    p.keyboard.type("7")
+    expect(boton).to_be_disabled()
+    api.codigo_ok = "-"  # que no entre: así se ve el campo tras el envío solo
+    p.keyboard.type("890")
+    assert inp.input_value() == "12345678"
     expect(cas.locator("i.vacia")).to_have_count(0)
+    expect(p.locator("#codigo-error")).to_contain_text("no es correcto")
     assert p.evaluate("document.documentElement.scrollWidth") <= 390
     c.limpio(); c.cerrar()
 
@@ -1415,10 +1425,31 @@ def codigo_boton_pegar_lee_el_portapapeles(nav, base):
     expect(p.locator("#codigo-error")).to_have_text("No hay un código copiado.")
     assert p.locator("#in-codigo").input_value() == ""
     p.evaluate("navigator.clipboard.writeText('654 321')")
-    boton.click()
-    expect(p.locator("#codigo-error")).to_be_hidden()
+    boton.click()  # pega y envía solo
+    expect(p.locator("#codigo-error")).to_contain_text("no es correcto")
     assert p.locator("#in-codigo").input_value() == "654321"
-    expect(p.locator("#v-codigo .codigo-casillas i.vacia")).to_have_count(0)
+    expect(p.locator("#v-codigo .codigo-casillas i.vacia")).to_have_count(2)
+    c.limpio(); c.cerrar()
+
+
+@prueba
+def codigo_pegado_con_espacios_entra_solo_con_6_u_8(nav, base):
+    for codigo, pegado in (("123456", "123 456"), ("12345678", "1234 5678")):
+        api = sim.Api(codigo_ok=codigo); c = Ctx(nav, base, api); p = c.ir(); c.pide_codigo()
+        c.contexto.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+        p.evaluate("t => navigator.clipboard.writeText(t)", pegado)
+        p.locator("#in-codigo").focus()
+        p.keyboard.press("Control+V")
+        expect(p.locator("#v-mfa-codigo")).to_be_visible()
+        c.limpio(); c.cerrar()
+
+
+@prueba
+def codigo_de_8_escrito_entra_solo(nav, base):
+    api = sim.Api(codigo_ok="12345678"); c = Ctx(nav, base, api); p = c.ir(); c.pide_codigo()
+    p.locator("#in-codigo").focus()
+    p.keyboard.type("12345678")
+    expect(p.locator("#v-mfa-codigo")).to_be_visible()
     c.limpio(); c.cerrar()
 
 

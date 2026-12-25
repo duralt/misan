@@ -1,4 +1,3 @@
-/* Generado por portada/traducir.py desde el archivo en español: no se edita a mano. */
 (function(){
 'use strict';
 /* tr(): en español devuelve lo mismo; en portada/en y portada/fr, traducir.py cambia el literal por su traducción. */
@@ -8,30 +7,30 @@ var URL_GUARDAR='/encuesta/api/rest/v1/rpc/encuesta_guardar',
     URL_OTP='/encuesta/api/auth/v1/otp',
     URL_VERIFY='/encuesta/api/auth/v1/verify',
     URL_CORREO='/encuesta/api/rest/v1/rpc/encuesta_dejar_correo',
-    URL_ENC='https://misan.do/fr/encuesta/', URL_MISAN='https://misan.do/fr/';
+    URL_ENC='https://misan.do/encuesta/', URL_MISAN='https://misan.do/';
 var CLAVE='misan_encuesta_v1', HECHA='misan_encuesta_hecha_v1', PRECIOS=[125,150,199];
 var Q=[
-{k:'p1',t:tr('Vous organisez des sans, vous y participez, ou les deux ?'),o:[['organizo',tr('J’organise')],['participo',tr('Je participe')],['ambos',tr('Les deux')],['nunca',tr('Je n’ai jamais fait de san')]]},
-{k:'p2',t:tr('Combien de personnes compte votre san, d’habitude ?'),o:[['1-5',tr('Jusqu’à 5')],['6-10',tr('De 6 à 10')],['11-15',tr('De 11 à 15')],['16-20',tr('De 16 à 20')],['21+',tr('Plus de 20')]]},
-{k:'p3',t:tr('On paie à quelle fréquence ?'),o:[['semanal',tr('Chaque semaine')],['quincenal',tr('Deux fois par mois')],['mensual',tr('Chaque mois')],['otra',tr('Autrement')]]},
-{k:'p4',t:tr('De combien est la cotisation par personne ?'),o:[['-1000',tr('Moins de RD$1,000')],['1000-2999',tr('De RD$1,000 à RD$2,999')],['3000-5999',tr('De RD$3,000 à RD$5,999')],['6000-9999',tr('De RD$6,000 à RD$9,999')],['10000+',tr('RD$10,000 ou plus')]]},
-{k:'p5',t:tr('En quelle monnaie ?'),o:[['pesos',tr('En pesos')],['dolares',tr('En dollars')],['ambas',tr('Parfois l’une, parfois l’autre')]]},
-{k:'p6',t:tr('Combien de temps dure le san ?'),o:[['-3m',tr('Moins de 3 mois')],['3-6m',tr('De 3 à 6 mois')],['7-12m',tr('De 7 à 12 mois')],['12m+',tr('Plus d’un an')]]},
-{k:'p7',t:tr('Combien de sans faites-vous par an ?'),o:[['1',tr('Un')],['2',tr('Deux')],['3+',tr('Trois ou plus')],['seguido',tr('Dès qu’un finit, un autre commence')]]},
-{k:'p8',t:tr('Comment tenez-vous les comptes aujourd’hui ?'),multi:1,o:[['libreta',tr('Dans un cahier')],['excel',tr('Sur Excel')],['whatsapp',tr('Par WhatsApp')],['memoria',tr('De mémoire')],['app',tr('Avec une appli')],['otro',tr('Autrement')]]},
-{k:'p9',t:tr('Qu’est-ce qui vous donne le plus de mal ?'),multi:1,o:[['atrasos',tr('Relancer les retardataires')],['fechas',tr('Se souvenir des dates')],['cuadre',tr('Que les comptes tombent juste')],['confianza',tr('Que les gens aient confiance')],['nada',tr('Rien, tout va bien')]]},
-{k:'p10',t:tr('L’organisateur prend-il une commission ?'),o:[['si',tr('Oui')],['no',tr('Non')],['a_veces',tr('Parfois')],['no_se',tr('Je ne sais pas')]]},
-{k:'p11',t:'',o:[['si',tr('Oui')],['tal_vez',tr('Peut-être')],['no',tr('Non')]]},
-{k:'p12',t:tr('Quel téléphone utilisez-vous ?'),o:[['iphone',tr('iPhone')],['android',tr('Android')],['otro',tr('Autre')]]}
+{k:'p1',t:tr('¿Organizas sanes, participas, o las dos?'),o:[['organizo',tr('Organizo')],['participo',tr('Participo')],['ambos',tr('Las dos')],['nunca',tr('Nunca he estado en uno')]]},
+{k:'p2',t:tr('¿Cuántas personas tiene tu san normalmente?'),o:[['1-5',tr('Hasta 5')],['6-10',tr('De 6 a 10')],['11-15',tr('De 11 a 15')],['16-20',tr('De 16 a 20')],['21+',tr('Más de 20')]]},
+{k:'p3',t:tr('¿Cada cuánto se paga?'),o:[['semanal',tr('Cada semana')],['quincenal',tr('Cada quincena')],['mensual',tr('Cada mes')],['otra',tr('De otra forma')]]},
+{k:'p4',t:tr('¿De cuánto es la cuota de cada persona?'),o:[['-1000',tr('Menos de RD$1,000')],['1000-2999',tr('De RD$1,000 a RD$2,999')],['3000-5999',tr('De RD$3,000 a RD$5,999')],['6000-9999',tr('De RD$6,000 a RD$9,999')],['10000+',tr('RD$10,000 o más')]]},
+{k:'p5',t:tr('¿En qué moneda lo hacen?'),o:[['pesos',tr('En pesos')],['dolares',tr('En dólares')],['ambas',tr('A veces en una, a veces en otra')]]},
+{k:'p6',t:tr('¿Cuánto dura el san?'),o:[['-3m',tr('Menos de 3 meses')],['3-6m',tr('De 3 a 6 meses')],['7-12m',tr('De 7 a 12 meses')],['12m+',tr('Más de un año')]]},
+{k:'p7',t:tr('¿Cuántos sanes haces al año?'),o:[['1',tr('Uno')],['2',tr('Dos')],['3+',tr('Tres o más')],['seguido',tr('Termina uno y empieza otro')]]},
+{k:'p8',t:tr('¿Cómo llevan las cuentas hoy?'),multi:1,o:[['libreta',tr('En una libreta')],['excel',tr('En Excel')],['whatsapp',tr('Por WhatsApp')],['memoria',tr('De memoria')],['app',tr('Con una app')],['otro',tr('De otra forma')]]},
+{k:'p9',t:tr('¿Qué te da más dolor de cabeza?'),multi:1,o:[['atrasos',tr('Cobrarle a quien se atrasa')],['fechas',tr('Recordar las fechas')],['cuadre',tr('Que las cuentas cuadren')],['confianza',tr('Que la gente confíe')],['nada',tr('Nada, va bien')]]},
+{k:'p10',t:tr('¿La persona que organiza cobra comisión?'),o:[['si',tr('Sí')],['no',tr('No')],['a_veces',tr('A veces')],['no_se',tr('No sé')]]},
+{k:'p11',t:'',o:[['si',tr('Sí')],['tal_vez',tr('Tal vez')],['no',tr('No')]]},
+{k:'p12',t:tr('¿Qué teléfono usas?'),o:[['iphone',tr('iPhone')],['android',tr('Android')],['otro',tr('Otro')]]}
 ];
-var FILTRO={k:'f1',t:tr('Aimeriez-vous organiser un san ou en rejoindre un ?'),o:[['si',tr('Oui')],['tal_vez',tr('Peut-être')],['no',tr('Non')]]};
+var FILTRO={k:'f1',t:tr('¿Te gustaría organizar un san o entrar en uno?'),o:[['si',tr('Sí')],['tal_vez',tr('Tal vez')],['no',tr('No')]]};
 /* Quien nunca ha estado en un san y dice «Sí» o «Tal vez»: mismas claves, preguntas en condicional. */
 var NUEVO={
- p2:{t:tr('Avec combien de personnes feriez-vous votre san ?')},
- p3:{t:tr('À quelle fréquence aimeriez-vous payer ?')},
- p4:{t:tr('De combien pourrait être votre cotisation ?')},
- p5:{t:tr('En quelle monnaie le feriez-vous ?'),o:{ambas:tr('L’une ou l’autre')}},
- p9:{t:tr('Qu’est-ce qui vous inquiéterait le plus dans un san ?'),o:{atrasos:tr('Que quelqu’un ne paie pas à temps'),fechas:tr('Oublier les dates'),cuadre:tr('Que les comptes ne tombent pas juste'),confianza:tr('Ne pas bien connaître les gens'),nada:tr('Rien de particulier')}}
+ p2:{t:tr('¿Con cuántas personas harías tu san?')},
+ p3:{t:tr('¿Cada cuánto te gustaría pagar?')},
+ p4:{t:tr('¿De cuánto podría ser tu cuota?')},
+ p5:{t:tr('¿En qué moneda lo harías?'),o:{ambas:tr('En cualquiera de las dos')}},
+ p9:{t:tr('¿Qué te preocuparía más de un san?'),o:{atrasos:tr('Que alguien no pague a tiempo'),fechas:tr('Olvidar las fechas'),cuadre:tr('Que las cuentas no cuadren'),confianza:tr('No conocer bien a la gente'),nada:tr('Nada en especial')}}
 };
 var RUTA_NUEVO=['f1','p2','p3','p4','p5','p9','p11','p12'];
 var PASOS=['inicio','f1','final','gracias','adios'].concat(Q.map(function(q){return q.k}));
@@ -98,8 +97,8 @@ function post(url,body,cab){
 function msgServidor(res){
   var m=res&&res.json?(res.json.message||res.json.msg||res.json.error_description||res.json.error||''):'';
   m=typeof m==='string'?m:'';
-  if(m.indexOf('ENCUESTA_DEMASIADAS')>=0)return tr('Beaucoup de réponses sont arrivées depuis votre connexion. Réessayez dans un moment.');
-  if(m.indexOf('ENCUESTA_LLENA')>=0)return tr('Le sondage a déjà reçu toutes les réponses nécessaires. Merci d’avoir voulu participer.');
+  if(m.indexOf('ENCUESTA_DEMASIADAS')>=0)return tr('Han llegado muchas respuestas desde tu conexión. Intenta de nuevo en un rato.');
+  if(m.indexOf('ENCUESTA_LLENA')>=0)return tr('La encuesta ya recibió todas las respuestas que necesitaba. Gracias por querer participar.');
   return '';
 }
 var cola=Promise.resolve();
@@ -131,9 +130,9 @@ function anterior(k){
   return'p'+(num(k)-1);
 }
 function frase(n){
-  if(n<=6)return tr('Bien parti · {n} sur 12',{n:n});
-  if(n<=10)return tr('Presque fini · {n} sur 12',{n:n});
-  return n===11?tr('Encore 2'):tr('Plus qu’une');
+  if(n<=6)return tr('Vas bien · {n} de 12',{n:n});
+  if(n<=10)return tr('Ya casi · {n} de 12',{n:n});
+  return n===11?tr('Faltan 2'):tr('Falta 1');
 }
 function pintarRonda(llenos,act){
   if(!$ronda.firstChild){
@@ -166,7 +165,7 @@ function modoHero(m,frase){ // m: 'entrada' | 'cierre' | null (cabecera clara)
   armaAnillo();
   $hero.className='hero'+(m==='cierre'?' cierre'+(frase?'':' sin-titular'):' ini');
   if(m==='entrada')$titular.setAttribute('aria-hidden','true');else $titular.removeAttribute('aria-hidden');
-  $titular.textContent=m==='cierre'?(frase||''):tr('Comment est votre san ?');
+  $titular.textContent=m==='cierre'?(frase||''):tr('¿Cómo es tu san?');
   var c=$anillo.cloneNode(true);$anillo.parentNode.replaceChild(c,$anillo);$anillo=c; // reinicia la animación
 }
 function cabecera(k){
@@ -182,7 +181,7 @@ function cabecera(k){
     $ronda.setAttribute('aria-valuenow',n);
     $ronda.setAttribute('aria-valuetext',frase(n));
   }else if(k==='final'){
-    modoHero('cierre',tr('Vous y êtes !'));$ronda.hidden=true;
+    modoHero('cierre',tr('¡Llegaste!'));$ronda.hidden=true;
   }else{modoHero('cierre','');$ronda.hidden=true}
 }
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -208,20 +207,20 @@ function pintar(k){
   var q=Q.filter(function(x){return x.k===k})[0];
   pantallaPregunta(q);
 }
-function atras(k){return'<button type="button" class="atras" data-atras>'+tr('Retour')+'</button>'}
+function atras(k){return'<button type="button" class="atras" data-atras>'+tr('Atrás')+'</button>'}
 function pantallaInicio(){
-  montar('<h1 class="sr">'+tr('Comment est votre san ?')+'</h1>'+
-  '<div class="premio"><span class="pill">'+tr('Sondage · 12 questions')+'</span><h2>'+tr('Nous voulons savoir comment se font vraiment les sans.')+'</h2><p>'+tr('MiSan est une appli dominicaine pour tenir les comptes d’un san (tontine, sol en Haïti). Grâce à vos réponses, nous l’adaptons à celles et ceux qui les organisent.')+'</p></div>'+
-  '<div class="acc ini"><button type="button" class="btn" data-empezar>'+tr('Commencer le sondage')+'</button></div>'+
-  '<div class="pie ini"><p class="l"><span>'+tr('En commençant, vous acceptez que nous gardions vos réponses, sans votre nom. Votre e-⁠mail est facultatif, à la fin.')+'</span> <a href="/fr/privacidad/">'+tr('Confidentialité')+'</a></p></div>');
+  montar('<h1 class="sr">'+tr('¿Cómo es tu san?')+'</h1>'+
+  '<div class="premio"><span class="pill">'+tr('Encuesta · 12 preguntas')+'</span><h2>'+tr('Queremos saber cómo se hacen los sanes de verdad.')+'</h2><p>'+tr('MiSan es una app dominicana para llevar las cuentas del san. Con tus respuestas la hacemos a la medida de quienes los organizan.')+'</p></div>'+
+  '<div class="acc ini"><button type="button" class="btn" data-empezar>'+tr('Empezar la encuesta')+'</button></div>'+
+  '<div class="pie ini"><p class="l"><span>'+tr('Al empezar aceptas que guardemos tus respuestas, sin tu nombre. Tu correo es opcional, al final.')+'</span> <a href="/privacidad/">'+tr('Privacidad')+'</a></p></div>');
   $app.firstChild.classList.add('ini');
   $app.querySelector('[data-empezar]').onclick=function(){if(bloqueo)return;ir('p1')};
 }
 function pieFinal(){
-  return'<div class="pie"><p class="l">'+tr('Nous gardons vos réponses sans votre nom. Votre e-⁠mail, seulement si vous le laissez.')+' <a href="/fr/privacidad/">'+tr('Confidentialité')+'</a></p></div>';
+  return'<div class="pie"><p class="l">'+tr('Guardamos tus respuestas sin tu nombre. Tu correo, solo si lo dejas.')+' <a href="/privacidad/">'+tr('Privacidad')+'</a></p></div>';
 }
 function etq(k,o){var a=esNunca()&&NUEVO[k]&&NUEVO[k].o;return a&&a[o[0]]?a[o[0]]:o[1]}
-function titulo(q){if(esNunca()&&NUEVO[q.k])return NUEVO[q.k].t;return q.k==='p11'?tr('Paieriez-vous RD${p} par mois pour cela ?',{p:S.precio}):q.t}
+function titulo(q){if(esNunca()&&NUEVO[q.k])return NUEVO[q.k].t;return q.k==='p11'?tr('¿Pagarías RD${p} al mes por eso?',{p:S.precio}):q.t}
 function pantallaPregunta(q){
   var multi=!!q.multi,k=q.k;
   var sel=multi?(S.r[k]||[]):(k==='f1'?[esNunca()?String(S.r.p1).replace(/^nunca_?/,''):'']:[S.r[k]]);
@@ -229,10 +228,10 @@ function pantallaPregunta(q){
     var on=sel.indexOf(o[0])>=0||(k==='p1'&&o[0]==='nunca'&&esNunca());
     return'<button type="button" class="op" aria-pressed="'+on+'" data-c="'+esc(o[0])+'"><span>'+esc(etq(k,o))+'</span><i class="mk" aria-hidden="true"></i></button>';
   }).join('');
-  montar(atras()+(k==='p11'?'<p class="antes">'+tr('MiSan envoie les rappels par WhatsApp et tient les comptes du san à votre place.')+'</p>':'')+'<h1 id="tit"'+(k==='p11'?' class="tras"':'')+'>'+esc(titulo(q))+'</h1>'+(multi?'<p class="ayuda">'+tr('Plusieurs réponses possibles.')+'</p>':'')+
+  montar(atras()+(k==='p11'?'<p class="antes">'+tr('MiSan manda los recordatorios por WhatsApp y lleva las cuentas del san por ti.')+'</p>':'')+'<h1 id="tit"'+(k==='p11'?' class="tras"':'')+'>'+esc(titulo(q))+'</h1>'+(multi?'<p class="ayuda">'+tr('Puedes marcar varias.')+'</p>':'')+
    '<div class="ops'+(multi?' multi':'')+'" role="group" aria-labelledby="tit">'+ops+'</div>'+
    '<p class="err" role="alert" id="err"></p>'+
-   (multi?'<div class="acc"><button type="button" class="btn" data-seguir>'+tr('Continuer')+'</button></div>':'<div class="acc fijo" id="acc"></div>'));
+   (multi?'<div class="acc"><button type="button" class="btn" data-seguir>'+tr('Seguir')+'</button></div>':'<div class="acc fijo" id="acc"></div>'));
   var ba=$app.querySelector('[data-atras]');
   if(ba)ba.onclick=function(){if(bloqueo)return;ir(anterior(k))};
   var botones=[].slice.call($app.querySelectorAll('.op'));
@@ -281,22 +280,22 @@ function terminarNo(q){
   err.textContent='';acc.innerHTML='';
   sync(true).then(function(r){
     if(r.ok){borrar(CLAVE);escribir(HECHA,'no');ir('adios');return}
-    err.textContent=r.red?tr('Pas de connexion. Vérifiez Internet et réessayez.'):(r.msg||tr('Nous n’avons pas pu envoyer votre réponse. Réessayez.'));
-    acc.innerHTML='<button type="button" class="btn" data-reint>'+tr('Réessayer')+'</button>';
+    err.textContent=r.red?tr('No hay conexión. Revisa tu internet y vuelve a intentar.'):(r.msg||tr('No pudimos enviar tu respuesta. Intenta otra vez.'));
+    acc.innerHTML='<button type="button" class="btn" data-reint>'+tr('Intentar otra vez')+'</button>';
     acc.querySelector('[data-reint]').onclick=function(){terminarNo(q)};
   });
 }
 function pantallaFinal(){
-  montar(atras()+'<h1>'+tr('Terminé. ¡Chin a chin, todos llegan!')+'</h1>'+
-  '<label class="lbl" for="nota">'+tr('Qu’aimeriez-vous que MiSan fasse ?')+' <span class="opc">'+tr('Facultatif')+'</span></label>'+
+  montar(atras()+'<h1>'+tr('Listo. ¡Chin a chin, todos llegan!')+'</h1>'+
+  '<label class="lbl" for="nota">'+tr('¿Algo que te gustaría que MiSan hiciera?')+' <span class="opc">'+tr('Opcional')+'</span></label>'+
   '<textarea class="campo" id="nota" maxlength="500" rows="3"></textarea><span class="cont" id="cont" aria-hidden="true">0/500</span>'+
-  '<div class="tarjeta"><span class="pill">'+tr('Un cadeau pour votre temps')+'</span><h2 style="margin-top:10px">'+tr('70 % de réduction sur MiSan Plus')+'</h2><p>'+tr('Avec Plus, MiSan envoie les rappels par WhatsApp et tient les comptes à votre place. À sa sortie, vous payez moins d’un tiers du prix pendant vos trois premiers mois. Laissez votre e-⁠mail : la réduction reste enregistrée dans votre compte.')+'</p>'+
-  '<label class="sr" for="correo">'+tr('Votre e-⁠mail')+'</label>'+
-  '<input class="campo" id="correo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="'+tr('vous@exemple.com')+'">'+
+  '<div class="tarjeta"><span class="pill">'+tr('Un regalo por tu tiempo')+'</span><h2 style="margin-top:10px">'+tr('70 % de descuento en MiSan Plus')+'</h2><p>'+tr('Con Plus, MiSan manda los recordatorios por WhatsApp y lleva las cuentas por ti. Cuando salga, tus tres primeros meses pagas menos de la tercera parte. Deja tu correo: el descuento queda guardado en tu cuenta.')+'</p>'+
+  '<label class="sr" for="correo">'+tr('Tu correo')+'</label>'+
+  '<input class="campo" id="correo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="'+tr('tucorreo@ejemplo.com')+'">'+
   '<p class="sug" id="sug" hidden></p>'+
-  '<label class="chk"><input type="checkbox" id="permiso"><span class="cj" aria-hidden="true"></span><span>'+tr('Je veux que MiSan m’écrive à cette adresse.')+'</span></label></div>'+
+  '<label class="chk"><input type="checkbox" id="permiso"><span class="cj" aria-hidden="true"></span><span>'+tr('Quiero que MiSan me escriba a este correo.')+'</span></label></div>'+
   '<p class="err" role="alert" id="err"></p>'+
-  '<div class="acc fijo"><button type="button" class="btn" id="enviar">'+tr('Envoyer')+'</button><button type="button" class="sec" id="sincorreo">'+tr('Envoyer sans e-⁠mail')+'</button></div>'+pieFinal());
+  '<div class="acc fijo"><button type="button" class="btn" id="enviar">'+tr('Enviar')+'</button><button type="button" class="sec" id="sincorreo">'+tr('Enviar sin correo')+'</button></div>'+pieFinal());
   var nota=document.getElementById('nota'),cont=document.getElementById('cont'),err=document.getElementById('err'),
       correo=document.getElementById('correo'),permiso=document.getElementById('permiso');
   nota.value=S.nota;correo.value=extra.correo;permiso.checked=extra.permiso;
@@ -320,15 +319,15 @@ function pantallaFinal(){
   function verSugerido(){
     var s=sugerido(correo.value.trim());sug.textContent='';
     if(!s){sug.hidden=true;return}
-    var b=document.createElement('button');b.type='button';b.className='enl';b.textContent=tr('Vouliez-vous dire {c} ?',{c:s});
+    var b=document.createElement('button');b.type='button';b.className='enl';b.textContent=tr('¿Quisiste decir {c}?',{c:s});
     b.onclick=function(){correo.value=s;verSugerido();correo.focus()};sug.appendChild(b);sug.hidden=false}
   correo.oninput=verSugerido;verSugerido();
   function terminar(conCorreo){
     if(ocupado)return;
     var mail=correo.value.trim();
     if(conCorreo){
-      if(!mail){err.textContent=tr('Saisissez votre e-⁠mail ou touchez « Envoyer sans e-⁠mail ».');correo.focus();return}
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)){err.textContent=tr('Cet e-⁠mail semble incomplet. Vérifiez qu’il contient le @ et le point.');correo.focus();return}
+      if(!mail){err.textContent=tr('Escribe tu correo, o toca «Enviar sin correo».');correo.focus();return}
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)){err.textContent=tr('Ese correo no parece completo. Revisa que tenga el @ y el punto.');correo.focus();return}
     }
     ocupado=true;err.textContent='';
     var b1=document.getElementById('enviar'),b2=document.getElementById('sincorreo');b1.disabled=b2.disabled=true;
@@ -336,15 +335,15 @@ function pantallaFinal(){
     sync(true).then(function(r){
       if(!r.ok){
         ocupado=false;b1.disabled=b2.disabled=false;
-        err.textContent=r.red?tr('Pas de connexion. Vérifiez Internet et touchez de nouveau « Envoyer » ; vos réponses sont toujours là.'):(r.msg||tr('Nous n’avons pas pu envoyer vos réponses. Réessayez.'));
+        err.textContent=r.red?tr('No hay conexión. Revisa tu internet y vuelve a tocar «Enviar»; tus respuestas siguen aquí.'):(r.msg||tr('No pudimos enviar tus respuestas. Intenta otra vez.'));
         return;
       }
       if(!conCorreo){borrar(CLAVE);escribir(HECHA,'1');extra.correo='';ir('gracias');return}
       extra.correo=mail;extra.permiso=permiso.checked;
       post(URL_OTP,{email:mail,create_user:true,data:{idioma:IDIOMA}}).then(function(o){
         ocupado=false;b1.disabled=b2.disabled=false;
-        if(o.red){err.textContent=tr('Pas de connexion pour envoyer le code. Vérifiez Internet et réessayez.');return}
-        if(!o.ok){err.textContent=tr('Nous n’avons pas pu envoyer le code à cet e-⁠mail. Vérifiez l’adresse ou réessayez dans un moment.');return}
+        if(o.red){err.textContent=tr('No hay conexión para mandar el código. Revisa tu internet y vuelve a intentar.');return}
+        if(!o.ok){err.textContent=tr('No pudimos mandar el código a ese correo. Revisa que esté bien escrito o intenta en un momento.');return}
         pantallaCodigo(true);
       });
     });
@@ -355,39 +354,45 @@ function pantallaFinal(){
 var espera=null;
 function pantallaCodigo(){
   cabecera('final');
-  var cajas='';for(var i=1;i<=6;i++)cajas+='<input class="cd" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="'+tr('Chiffre {n} sur 6',{n:i})+'">';
-  montar(atras()+'<h1>'+tr('Saisissez le code à 6 chiffres')+'</h1>'+
+  var cajas='';for(var i=1;i<=8;i++)cajas+='<input class="cd" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="8" aria-label="'+tr('Cifra {n}',{n:i})+'">';
+  montar(atras()+'<h1>'+tr('Escribe el código de tu correo')+'</h1>'+
   '<p class="ayuda" id="aviso"></p>'+
-  '<div class="cods" role="group" aria-label="'+tr('Code à 6 chiffres')+'">'+cajas+'</div>'+
+  '<div class="cods" role="group" aria-label="'+tr('Código del correo')+'">'+cajas+'</div>'+
   '<p class="err" role="alert" id="err"></p>'+
-  '<div class="acc fijo"><button type="button" class="btn" id="confirmar" disabled>'+tr('Confirmer')+'</button><button type="button" class="sec" id="otro">'+tr('Envoyer un autre code')+'</button></div>');
-  document.getElementById('aviso').innerHTML=tr('Nous avons envoyé un code à {c}. Il expire dans une heure.',{c:'<b id="ce" style="font-weight:600;color:var(--tinta);overflow-wrap:anywhere"></b>'});
+  '<div class="acc fijo"><button type="button" class="btn" id="confirmar" disabled>'+tr('Confirmar')+'</button><button type="button" class="sec" id="otro">'+tr('Mandar otro código')+'</button></div>');
+  document.getElementById('aviso').innerHTML=tr('Te mandamos un código a {c}. Vence en una hora.',{c:'<b id="ce" style="font-weight:600;color:var(--tinta);overflow-wrap:anywhere"></b>'});
   document.getElementById('ce').textContent=extra.correo;
   var inp=[].slice.call($app.querySelectorAll('.cd')),err=document.getElementById('err'),conf=document.getElementById('confirmar'),otro=document.getElementById('otro');
   var ocupado=false;
   function valor(){return inp.map(function(x){return x.value}).join('')}
+  function largoValido(n){return n===6||n===8}
   function reparte(txt,desde){
-    var d=txt.replace(/\D/g,'').slice(0,6-desde);
+    var d=txt.replace(/\D/g,''),entero=largoValido(d.length);
+    if(entero){desde=0;inp.forEach(function(x){x.value=''})}
+    d=d.slice(0,8-desde);
     for(var i=0;i<d.length;i++)inp[desde+i].value=d.charAt(i);
-    var sig=Math.min(desde+d.length,5);inp[sig].focus();
-    revisar();
+    var sig=Math.min(desde+d.length,7);inp[sig].focus();
+    err.textContent='';
+    revisar(entero);
   }
-  function revisar(){
-    var v=valor();conf.disabled=v.length!==6;
-    if(v.length===6)verificar();
+  /* El código es de 6 u 8 cifras: se envía solo al llegar a 8 o al pegarlo entero; con 6 escritas, con «Confirmar». */
+  function revisar(entero){
+    var v=valor();conf.disabled=!largoValido(v.length);
+    if(v.length===8||(entero&&largoValido(v.length)))verificar();
   }
   inp.forEach(function(x,i){
     x.oninput=function(){
       var t=x.value.replace(/\D/g,'');
       if(t.length>1){x.value='';reparte(t,i);return}
       x.value=t;err.textContent='';
-      if(t&&i<5)inp[i+1].focus();
+      if(t&&i<7)inp[i+1].focus();
       revisar();
     };
     x.onkeydown=function(e){
       if(e.key==='Backspace'&&!x.value&&i>0){inp[i-1].focus();inp[i-1].value=''}
       else if(e.key==='ArrowLeft'&&i>0)inp[i-1].focus();
-      else if(e.key==='ArrowRight'&&i<5)inp[i+1].focus();
+      else if(e.key==='ArrowRight'&&i<7)inp[i+1].focus();
+      else if(e.keyCode===13&&!conf.disabled)conf.click();
     };
     x.onpaste=function(e){
       var t=(e.clipboardData||window.clipboardData).getData('text');
@@ -396,14 +401,14 @@ function pantallaCodigo(){
     x.onfocus=function(){try{x.select()}catch(e){}};
   });
   function verificar(){
-    if(ocupado)return;var v=valor();if(v.length!==6)return;
+    if(ocupado)return;var v=valor();if(!largoValido(v.length))return;
     ocupado=true;conf.disabled=true;err.textContent='';
     post(URL_VERIFY,{type:'email',email:extra.correo,token:v}).then(function(r){
-      if(r.red){ocupado=false;conf.disabled=false;err.textContent=tr('Pas de connexion. Vérifiez Internet et touchez de nouveau « Confirmer ».');return}
+      if(r.red){ocupado=false;conf.disabled=false;err.textContent=tr('No hay conexión. Revisa tu internet y vuelve a tocar «Confirmar».');return}
       var tk=r.ok&&r.json&&r.json.access_token;
       if(!tk){
         ocupado=false;
-        err.textContent=tr('Ce n’est pas le bon code. Vérifiez le dernier e-⁠mail reçu.');
+        err.textContent=tr('Ese código no es. Revisa el último correo que te llegó.');
         inp.forEach(function(x){x.value=''});conf.disabled=true;inp[0].focus();return;
       }
       guardarCorreo(tk);
@@ -412,8 +417,8 @@ function pantallaCodigo(){
   function guardarCorreo(tk){
     post(URL_CORREO,{p_id:S.id,p_permiso:!!extra.permiso},{Authorization:'Bearer '+tk}).then(function(r){
       ocupado=false;
-      if(r.red){conf.disabled=false;conf.onclick=function(){ocupado=true;conf.disabled=true;err.textContent='';guardarCorreo(tk)};err.textContent=tr('Votre code est bon, mais la connexion s’est coupée. Touchez « Confirmer » pour terminer.');return}
-      if(!r.ok){conf.disabled=false;conf.onclick=function(){ocupado=true;conf.disabled=true;err.textContent='';guardarCorreo(tk)};err.textContent=msgServidor(r)||tr('Votre code est bon, mais nous n’avons pas pu enregistrer votre e-⁠mail. Touchez « Confirmer » pour réessayer.');return}
+      if(r.red){conf.disabled=false;conf.onclick=function(){ocupado=true;conf.disabled=true;err.textContent='';guardarCorreo(tk)};err.textContent=tr('Tu código está bien, pero se cortó la conexión. Toca «Confirmar» para terminar.');return}
+      if(!r.ok){conf.disabled=false;conf.onclick=function(){ocupado=true;conf.disabled=true;err.textContent='';guardarCorreo(tk)};err.textContent=msgServidor(r)||tr('Tu código está bien, pero no pudimos guardar tu correo. Toca «Confirmar» para intentar otra vez.');return}
       borrar(CLAVE);escribir(HECHA,'1');
       extra.token=null;
       clearInterval(espera);
@@ -424,20 +429,20 @@ function pantallaCodigo(){
   $app.querySelector('[data-atras]').onclick=function(){if(bloqueo)return;clearInterval(espera);ir('final')};
   var seg=0;
   function cuentaAtras(){
-    seg=60;otro.disabled=true;otro.textContent=tr('Envoyer un autre code dans {n} s',{n:seg});
+    seg=60;otro.disabled=true;otro.textContent=tr('Mandar otro código en {n} s',{n:seg});
     clearInterval(espera);
     espera=setInterval(function(){
       seg--;
-      if(seg<=0){clearInterval(espera);otro.disabled=false;otro.textContent=tr('Envoyer un autre code')}
-      else otro.textContent=tr('Envoyer un autre code dans {n} s',{n:seg});
+      if(seg<=0){clearInterval(espera);otro.disabled=false;otro.textContent=tr('Mandar otro código')}
+      else otro.textContent=tr('Mandar otro código en {n} s',{n:seg});
     },1000);
   }
   otro.onclick=function(){
     if(otro.disabled)return;
     err.textContent='';otro.disabled=true;
     post(URL_OTP,{email:extra.correo,create_user:true,data:{idioma:IDIOMA}}).then(function(o){
-      if(o.red){otro.disabled=false;err.textContent=tr('Pas de connexion. Vérifiez Internet et réessayez.');return}
-      if(!o.ok){otro.disabled=false;err.textContent=tr('Nous n’avons pas pu envoyer un autre code. Attendez un moment et réessayez.');return}
+      if(o.red){otro.disabled=false;err.textContent=tr('No hay conexión. Revisa tu internet y vuelve a intentar.');return}
+      if(!o.ok){otro.disabled=false;err.textContent=tr('No pudimos mandar otro código. Espera un momento e intenta de nuevo.');return}
       err.textContent='';cuentaAtras();
     });
   };
@@ -445,14 +450,14 @@ function pantallaCodigo(){
   inp[0].focus();
 }
 function compartir(btn,msg){
-  var datos={title:tr('Comment est votre san ? Sondage MiSan'),text:tr('Racontez-nous votre san : 12 questions à toucher, moins de 2 minutes.'),url:URL_ENC};
+  var datos={title:tr('¿Cómo es tu san? Encuesta de MiSan'),text:tr('Cuéntanos cómo es tu san: 12 preguntas de tocar, menos de 2 minutos.'),url:URL_ENC};
   if(navigator.share){navigator.share(datos).catch(function(){});return}
-  var listo=function(){msg.textContent=tr('Lien copié. Collez-le où vous voulez le partager.')};
-  var plan=function(){msg.innerHTML=tr('Copiez ce lien : {e}',{e:'<b style="font-weight:600;overflow-wrap:anywhere"></b>'});msg.querySelector('b').textContent=URL_ENC};
+  var listo=function(){msg.textContent=tr('Enlace copiado. Pégalo donde quieras compartirlo.')};
+  var plan=function(){msg.innerHTML=tr('Copia este enlace: {e}',{e:'<b style="font-weight:600;overflow-wrap:anywhere"></b>'});msg.querySelector('b').textContent=URL_ENC};
   try{navigator.clipboard.writeText(URL_ENC).then(listo,plan)}catch(e){plan()}
 }
 function botonesFinales(){
-  return'<div class="acc fijo"><a class="btn" href="'+URL_MISAN+'">'+tr('Découvrir MiSan')+'</a><button type="button" class="btn claro" id="comp" style="margin-top:10px">'+tr('Partager le sondage')+'</button>'+(PRUEBA?'<button type="button" class="sec" id="otravez">'+tr('Refaire un test')+'</button>':'')+'<p class="err" role="status" id="msg" style="color:var(--suave);text-align:center"></p></div>';
+  return'<div class="acc fijo"><a class="btn" href="'+URL_MISAN+'">'+tr('Conocer MiSan')+'</a><button type="button" class="btn claro" id="comp" style="margin-top:10px">'+tr('Compartir la encuesta')+'</button>'+(PRUEBA?'<button type="button" class="sec" id="otravez">'+tr('Probar otra vez')+'</button>':'')+'<p class="err" role="status" id="msg" style="color:var(--suave);text-align:center"></p></div>';
 }
 function enlazarCompartir(){
   document.getElementById('comp').onclick=function(){compartir(this,document.getElementById('msg'))};
@@ -467,14 +472,14 @@ function reiniciar(){ // solo modo prueba: borra todo y empieza con un id nuevo
 function pantallaGracias(){
   var ok=leer(HECHA)==='no';if(ok)return pantallaAdios();
   var aviso=extra.correo?'<p class="lead" id="aviso2"></p>':'';
-  montar('<h1 class="grande">'+tr('Merci pour votre temps.')+'</h1>'+
-   '<p class="lead">'+tr('Vos réponses sont arrivées. Elles nous aideront à rendre MiSan plus utile à qui fait des sans.')+'</p>'+aviso+botonesFinales());
-  if(aviso)document.getElementById('aviso2').textContent=tr('Votre réduction est enregistrée avec {c}. Connectez-vous à MiSan avec ce même e-⁠mail.',{c:extra.correo})+(extra.permiso?' '+tr('Nous vous écrirons à la sortie de MiSan Plus.'):'');
+  montar('<h1 class="grande">'+tr('Gracias por tu tiempo.')+'</h1>'+
+   '<p class="lead">'+tr('Tus respuestas ya llegaron. Con ellas vamos a hacer que MiSan le sirva mejor a quienes hacen sanes.')+'</p>'+aviso+botonesFinales());
+  if(aviso)document.getElementById('aviso2').textContent=tr('Tu descuento quedó guardado con {c}. Entra a MiSan con ese mismo correo.',{c:extra.correo})+(extra.permiso?' '+tr('Te escribiremos cuando salga MiSan Plus.'):'');
   enlazarCompartir();
 }
 function pantallaAdios(){
-  montar('<h1 class="grande">'+tr('Merci pour votre temps.')+'</h1>'+
-   '<p class="lead">'+tr('C’est tout ce qu’il nous faut. Si un jour un san vous tente, MiSan en tiendra les comptes.')+'</p>'+botonesFinales());
+  montar('<h1 class="grande">'+tr('Gracias por tu tiempo.')+'</h1>'+
+   '<p class="lead">'+tr('Con eso nos basta. Si algún día te animas a hacer un san, MiSan te lleva las cuentas.')+'</p>'+botonesFinales());
   enlazarCompartir();
 }
 /* ---------- arranque ---------- */

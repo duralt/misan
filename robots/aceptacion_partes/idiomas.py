@@ -183,14 +183,15 @@ def _r29_entrar(R, I, E):
     veo(p, I.Tx("Revisa tu correo"), f"tras pedir el código debe salir «{I.T('Revisa tu correo')}»", espera=25)
     cod = codigo_correo(R)
     if p.get_by_role("textbox", name=re.compile(I.Tx("Código", fin=False))).count():
-        g.escribir_libre(p, I.Tx("Código", fin=False), cod)
-    else:   # el campo de las 6 cifras puede no llevar su nombre: es el único de la pantalla
+        campo = p.get_by_role("textbox", name=re.compile(I.Tx("Código", fin=False))).first
+    else:   # el campo del código puede no llevar su nombre: es el único (o el primero) de la pantalla
         _r26_diag(p, "campo del código sin nombre")
-        p.get_by_role("textbox").first.click(force=True)
-        p.wait_for_timeout(400)
-        p.keyboard.insert_text(cod)
+        campo = p.get_by_role("textbox").first
+    campo.click(force=True)
+    p.wait_for_timeout(400)
+    p.keyboard.type(cod, delay=60)   # tecla a tecla: vale para un solo campo o para casillas, de 6 u 8 cifras
     p.wait_for_timeout(1500)
-    g.opt(p, I.Tx("Entrar"), 3)   # si no entró solo al completar las 6 cifras
+    g.opt(p, I.Tx("Entrar"), 3)   # si no entró solo
     p.wait_for_timeout(2500)
     if hay(p, I.Tx("Acepto y sigo")):
         toco(p, I.Tx("Acepto y sigo"), "tocar el botón de aceptar los términos")
