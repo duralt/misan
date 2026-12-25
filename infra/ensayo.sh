@@ -337,7 +337,11 @@ probar_entrada_real() { # anon-real dir-real api-real portada anon-prueba
     cab_llave "$a" | "${rcurl[@]}" --config - -o "$TMP/lim.out" -D "$TMP/lim.cab" -w '%{http_code}' -X "$met" -H 'Content-Type: application/json' "$@" "$url" 2>/dev/null || true
   }
   dc2 restart kong >/dev/null 2>&1
-  for _ in $(seq 1 60); do [[ "$(llamar "$anon" GET "$api/auth/v1/health")" == "200" ]] && break; sleep 1; done
+  # sano para Docker y no solo respondiendo: la prueba siguiente es salud.sh
+  for _ in $(seq 1 60); do
+    [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(dc2 ps -q kong)" 2>/dev/null)" == "healthy" ]] && break
+    sleep 2
+  done
 
   for par in "POST /auth/v1/signup" "POST /auth/v1/token?grant_type=password" "POST /auth/v1/recover" "PUT /auth/v1/user"; do
     read -r m r <<< "$par"
