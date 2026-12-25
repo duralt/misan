@@ -1,0 +1,26 @@
+		# Entorno real (sin la marca ES_DE_PRUEBA): de /auth/v1 solo pasan las rutas que usa la app (código por correo,
+		# sesión y autenticador del panel). Lo demás responde 404 aquí mismo. Ver LEEME, «Límites de entrada».
+		@auth_canonica path_regexp auth ^(/auth/v1/(otp|verify|token|logout|user|health|settings|\.well-known/jwks\.json|factors(/[0-9a-fA-F-]{36}(/(challenge|verify))?)?))$
+		rewrite @auth_canonica {re.auth.1}
+		@auth_fuera {
+			path /auth/*
+			not {
+				method POST
+				path /auth/v1/otp /auth/v1/verify /auth/v1/logout /auth/v1/factors /auth/v1/factors/*/challenge /auth/v1/factors/*/verify
+			}
+			not {
+				method DELETE
+				path /auth/v1/factors/*
+			}
+			not {
+				method GET HEAD
+				path /auth/v1/user /auth/v1/health /auth/v1/settings /auth/v1/.well-known/jwks.json
+			}
+			not {
+				method POST
+				path /auth/v1/token
+				vars_regexp {http.request.uri.query} ^grant_type=refresh_token$
+				not header_regexp Content-Type (?i)(urlencoded|multipart)
+			}
+		}
+		respond @auth_fuera "No encontrado" 404

@@ -13,6 +13,7 @@
 # - Crea la llave age DEL SERVIDOR (age_servidor.key) y la mete como destinatario de las copias;
 #   AGE_PUBLICA=age1… (varias separadas por espacios) se valida y se AÑADE a age_publica.txt.
 # - Deja instalada (sin root) la copia diaria 07:30 UTC en el crontab del usuario que lo corre.
+# - En el entorno «piloto» (o con VIGILANTE=1) instala además vigilante.sh cada 5 minutos.
 #
 # - Avisos de WhatsApp (servicio «avisos»): si trae el código del servicio (servicios/avisos/ del repo, o una
 #   carpeta avisos/ junto a este script), lo copia a <entorno>/avisos, lo construye y lo enciende (perfil «avisos»).
@@ -24,7 +25,8 @@
 # la primera vez y, en corridas siguientes, solo se cambian los que vengan puestos):
 #   SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME  AGE_PUBLICA
 #   SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS (lista separada por comas)
-#   RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH (por IP cada 5 min; 150/150/1500)
+#   RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH (por IP cada 5 min; 30/15/1500; en «pruebas» 150/150/1500)
+#   LIMITE_CODIGO_HORA (45) LIMITE_SUBIDAS_5MIN (60) RATE_LIMIT_EMAIL_SENT (300 por hora) MAILER_OTP_EXP (600 s) OTP_LONGITUD (6)
 #   LIMITE_IP_MINUTO  peticiones por minuto que Kong deja pasar a CADA visitante en toda la API (plugin rate-limiting,
 #             cuenta por X-Misan-Ip). Por defecto 3000 (varias personas de una misma oficina salen por una sola dirección) y, en el entorno «pruebas», 12000 (los robots de aceptación llegan
 #             todos desde una sola dirección). Mínimo 60. Cambiarlo: LIMITE_IP_MINUTO=2000 bash crear_entorno.sh <entorno> <API_HOST>
@@ -211,12 +213,29 @@ poner_env_si_falta "$ENVF" ENABLE_EMAIL_AUTOCONFIRM "false"         # la persona
 poner_env_si_falta "$ENVF" ENABLE_ANONYMOUS_USERS "false"
 poner_env_si_falta "$ENVF" ENABLE_PHONE_SIGNUP "false"              # [auth.sms] apagado
 poner_env_si_falta "$ENVF" ENABLE_PHONE_AUTOCONFIRM "false"
-poner_env_si_falta "$ENVF" MAILER_OTP_EXP "3600"                    # otp_expiry; la app deja de aceptar a los 10 min
+poner_env_si_falta "$ENVF" MAILER_OTP_EXP "600"                     # el código vence a los 10 min (lo mismo que acepta la app)
+poner_env_si_falta "$ENVF" OTP_LONGITUD "6"                         # cifras del código (ver LEEME antes de cambiarlo)
 poner_env_si_falta "$ENVF" SMTP_MAX_FREQUENCY "30s"                 # la app deja reenviar a los 45 s
-poner_env_si_falta "$ENVF" RATE_LIMIT_VERIFY "150"                  # verificar código: cada 5 min por IP (una oficina entera detrás de una IP)
-poner_env_si_falta "$ENVF" RATE_LIMIT_OTP "150"                     # pedir código: cada 5 min por IP
+# Límites de entrada por visitante (Kong, ver kong.yml). «pruebas» va holgado: sus robots llegan todos desde una dirección.
+if [[ "$ENTORNO" == "pruebas" ]]; then _verif=150; _otp=150; _otp_h=1000; _subidas=600; _correos=120
+else _verif=30; _otp=15; _otp_h=45; _subidas=60; _correos=300; fi
+# Una sola vez en un entorno que ya existía: los valores que venían por defecto pasan a los nuevos (uno puesto a mano se queda).
+if [[ "$ENV_ERA_NUEVO" == "0" && -z "$(leer_env "$ENVF" AJUSTES_ENTRADA || true)" ]]; then
+  for _par in "MAILER_OTP_EXP 3600 600" "RATE_LIMIT_VERIFY 150 $_verif" "RATE_LIMIT_OTP 150 $_otp" "RATE_LIMIT_EMAIL_SENT 120 $_correos"; do
+    read -r _k _viejo _nuevo <<< "$_par"
+    if [[ "$(leer_env "$ENVF" "$_k" || true)" == "$_viejo" && "$_viejo" != "$_nuevo" ]]; then
+      poner_env "$ENVF" "$_k" "$_nuevo"
+      dec "  ajuste cambiado: $_k"
+    fi
+  done
+fi
+poner_env_si_falta "$ENVF" AJUSTES_ENTRADA "1"
+poner_env_si_falta "$ENVF" RATE_LIMIT_VERIFY "$_verif"              # verificar código: cada 5 min por IP
+poner_env_si_falta "$ENVF" RATE_LIMIT_OTP "$_otp"                   # pedir código: cada 5 min por IP
+poner_env_si_falta "$ENVF" LIMITE_CODIGO_HORA "$_otp_h"             # pedir código: por hora por IP
+poner_env_si_falta "$ENVF" LIMITE_SUBIDAS_5MIN "$_subidas"          # subidas al almacén: cada 5 min por IP
 poner_env_si_falta "$ENVF" RATE_LIMIT_TOKEN_REFRESH "1500"          # refrescar sesión: cada 5 min por IP
-poner_env_si_falta "$ENVF" RATE_LIMIT_EMAIL_SENT "120"              # correos por hora (26 personas entrando juntas)
+poner_env_si_falta "$ENVF" RATE_LIMIT_EMAIL_SENT "$_correos"        # correos por hora entre todos (una sola IP no llega a la sexta parte)
 poner_env_si_falta "$ENVF" LIMITE_IP_MINUTO "$([[ "$ENTORNO" == "pruebas" ]] && echo 12000 || echo 3000)"  # Kong: peticiones por minuto por visitante en toda la API (los robots de «pruebas» llegan todos desde una dirección)
 # Asunto del correo del código en el idioma de la cuenta (es, en, fr; sin metadato o con otra cosa: español). Es una plantilla de Go,
 # como el cuerpo (stack/plantillas/). Va entre comillas simples aquí y en el .env: compose lo entrega tal cual, con sus «$» y comillas.
@@ -342,7 +361,7 @@ fi
 if [[ -n "${LIMITE_IP_MINUTO:-}" ]]; then
   [[ "$LIMITE_IP_MINUTO" =~ ^[0-9]{2,7}$ ]] && (( 10#$LIMITE_IP_MINUTO >= 60 )) || fallar "LIMITE_IP_MINUTO debe ser un número entero de 60 en adelante (peticiones por minuto por visitante)"
 fi
-for k in LIMITE_IP_MINUTO RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG PUERTO_AVISOS WA_MODO WA_PHONE_ID WA_WABA_ID WA_API_VERSION WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN; do
+for k in MAILER_OTP_EXP OTP_LONGITUD LIMITE_CODIGO_HORA LIMITE_SUBIDAS_5MIN LIMITE_IP_MINUTO RATE_LIMIT_VERIFY RATE_LIMIT_OTP RATE_LIMIT_TOKEN_REFRESH RATE_LIMIT_EMAIL_SENT SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SENDER SMTP_SENDER_NAME SITE_URL ADDITIONAL_REDIRECT_URLS CORS_ORIGINS DISABLE_SIGNUP PUERTO_PG PUERTO_KONG PUERTO_AVISOS WA_MODO WA_PHONE_ID WA_WABA_ID WA_API_VERSION WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN; do
   if [[ -n "${!k:-}" ]]; then cambio "$k" "${!k}"; fi
 done
 
@@ -360,6 +379,11 @@ done
 [[ -n "$re" ]] || fallar "CORS_ORIGINS quedó vacío"
 cambio CORS_ORIGINS_RE "$re"
 
+for _k in RATE_LIMIT_VERIFY RATE_LIMIT_OTP LIMITE_CODIGO_HORA LIMITE_SUBIDAS_5MIN RATE_LIMIT_EMAIL_SENT MAILER_OTP_EXP; do
+  [[ "$(leer_env "$ENVF" "$_k")" =~ ^[1-9][0-9]{0,6}$ ]] || fallar "$_k debe ser un número entero mayor que 0"
+done
+[[ "$(leer_env "$ENVF" OTP_LONGITUD)" =~ ^([6-9]|10)$ ]] || fallar "OTP_LONGITUD debe estar entre 6 y 10"
+cambio KONG_CONFIG_SUMA "$(cat "$DIR/kong/kong.yml" "$DIR/kong/kong-entrypoint.sh" | sha256sum | cut -c1-16)"
 [[ "$(leer_env "$ENVF" DISABLE_SIGNUP)" =~ ^(true|false)$ ]] || fallar "DISABLE_SIGNUP debe ser true o false"
 _lim=$(leer_env "$ENVF" LIMITE_IP_MINUTO)
 [[ "$_lim" =~ ^[0-9]{2,7}$ ]] && (( 10#$_lim >= 60 )) || fallar "LIMITE_IP_MINUTO debe ser un número entero de 60 en adelante (peticiones por minuto por visitante)"
@@ -422,7 +446,7 @@ SCRIPTS_FIJOS="$RAIZ_MISAN/infra"
 if [[ "$AQUI" != "$SCRIPTS_FIJOS" ]]; then
   install -d -m 750 "$SCRIPTS_FIJOS" "$SCRIPTS_FIJOS/lib"
   cp -a "$AQUI"/*.sh "$AQUI/visitas.py" "$SCRIPTS_FIJOS/"
-  cp -a "$AQUI/lib/comun.sh" "$AQUI/lib/frente.sh" "$SCRIPTS_FIJOS/lib/"
+  cp -a "$AQUI/lib/comun.sh" "$AQUI/lib/frente.sh" "$AQUI/lib/vigilante_correo.py" "$SCRIPTS_FIJOS/lib/"
 fi
 
 # Copia diaria 07:30 UTC en el crontab del usuario que corre esto (sin root, idempotente)
@@ -443,6 +467,18 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
     otras=$(crontab -l 2>/dev/null | grep -vE "${marca_visitas}\$" || true)
     { [[ -n "$otras" ]] && printf '%s\n' "$otras"; printf '%s\n' "$linea_visitas"; } | crontab -
     dec "  resumen de visitas instalado en el crontab: 04:17 UTC, registro en $DIR/visitas.log"
+    # Vigilante cada 5 min: el entorno piloto; en otro, solo si se pide con VIGILANTE=1.
+    if [[ "$ENTORNO" == "piloto" || "${VIGILANTE:-0}" == "1" ]]; then
+      marca_vigilante="# misan-vigilante:${ENTORNO}"
+      env_vigilante="$extra_env"
+      [[ "${VIGILANTE_SIN_VERIFICAR:-0}" != "1" ]] || env_vigilante+="VIGILANTE_SIN_VERIFICAR=1 "   # solo ensayo
+      linea_vigilante="*/5 * * * * ${env_vigilante}/bin/bash ${SCRIPTS_FIJOS}/vigilante.sh correr ${ENTORNO} >> ${DIR}/vigilante.log 2>&1 ${marca_vigilante}"
+      otras=$(crontab -l 2>/dev/null | grep -vE "${marca_vigilante}\$" || true)
+      { [[ -n "$otras" ]] && printf '%s\n' "$otras"; printf '%s\n' "$linea_vigilante"; } | crontab -
+      touch "$DIR/vigilante_instalado"
+      VIGILANTE_INSTALADO=1
+      dec "  vigilante instalado en el crontab: cada 5 min (alertas: bash $AQUI/vigilante.sh poner-correo ${ENTORNO})"
+    fi
   else
     dec "  AVISO: no hay «crontab» (paquete cron): la copia diaria NO quedó instalada (instalar.sh lo instala)"
   fi
@@ -531,6 +567,14 @@ elif ! frente_corriendo; then
 else
   frente_al_dia || fallar "no se pudo actualizar el contenedor del frente"
   dec "  frente: los sitios de «$ENTORNO» no cambiaron"
+fi
+
+# Primera pasada del vigilante ya con todo en marcha: así salud.sh no espera 5 min por ella.
+if [[ "${VIGILANTE_INSTALADO:-0}" == "1" ]]; then
+  bash "$SCRIPTS_FIJOS/vigilante.sh" correr "$ENTORNO" >> "$DIR/vigilante.log" 2>&1 || dec "  AVISO: la primera pasada del vigilante no terminó"
+  if [[ "$(id -u)" == "0" ]] && id "${USUARIO_DESPLIEGUE:-misan}" >/dev/null 2>&1; then
+    chown -f "${USUARIO_DESPLIEGUE:-misan}:" "$DIR"/vigilante_estado "$DIR"/vigilante.log "$DIR"/.vigilante.candado || true
+  fi
 fi
 
 # Registro de las imágenes que quedaron corriendo (identificadores, no secretos)
