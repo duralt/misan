@@ -77,7 +77,7 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
   acaba esa parte (en la portada, antes de la calculadora, `#datos`; `TPL` lleva ahí dos `<link data-fijo="hoja">` vacíos): no frenan el pintado de lo de arriba y funcionan sin JavaScript.
 - **Letra provisional** (`comun.css`): Arial o Roboto del aparato, ajustada al ancho y alto de las nuestras, para que nada se mueva cuando llegan.
 - Se precargan las dos fuentes en las legales (`PRECARGA`), la del texto en la encuesta y **ninguna en la portada**: medido en red lenta, precargarlas ahí atrasa
-  el primer pintado de 0.28 a 0.43 s. Por lo mismo, el JSON-LD va al final del `<body>`. En la portada siguen en línea la clase `js`, `tr()` y el aviso de idioma.
+  el primer pintado de 0.28 a 0.43 s. Por lo mismo, el JSON-LD va al final del `<body>`. En la portada siguen en línea la clase `js`, `tr()` y el guion del aviso de idioma (en el `<head>`: dentro del `<body>` atrasaba el primer pintado).
 
 ## Buscadores, íconos y accesibilidad
 

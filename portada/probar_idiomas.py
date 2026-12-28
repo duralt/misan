@@ -314,18 +314,18 @@ def aviso(b):
     for i, t in (("en", "Read this page in English"), ("fr", "Lire cette page en français")):
         for pag in ("", "encuesta/"):
             ctx, pg = abre(b, "/" + pag + "?o=x1", i)
-            exige(pg.locator("#en-tu").is_visible() and pg.locator("#en-tu a:visible").inner_text() == t, "aviso en /%s para %s" % (pag, i))
-            exige(pg.locator("#en-tu a:visible").get_attribute("href").split(BASE)[-1] == traducir.ruta(i, pag) + "?o=x1", "enlace del aviso")
-            pg.locator("#en-tu button").click()
-            exige(pg.locator("#en-tu").is_hidden(), "el aviso se cierra")
+            exige(pg.locator(".en-tu:visible").count() == 1 and pg.locator(".en-tu a:visible").inner_text() == t and pg.locator(".en-tu:visible").get_attribute("lang") == i, "aviso en /%s para %s" % (pag, i))
+            exige(pg.locator(".en-tu a:visible").get_attribute("href").split(BASE)[-1] == traducir.ruta(i, pag) + "?o=x1", "enlace del aviso")
+            pg.locator(".en-tu button:visible").click()
+            exige((pg.locator(".en-tu:visible").count() == 0), "el aviso se cierra")
             pg.reload()
-            exige(pg.locator("#en-tu").is_hidden() and not ctx.cookies(), "el aviso cerrado se recuerda, sin cookies")
+            exige((pg.locator(".en-tu:visible").count() == 0) and not ctx.cookies(), "el aviso cerrado se recuerda, sin cookies")
             ctx.close()
     ctx, pg = abre(b, "/", "es")
-    exige(pg.locator("#en-tu").is_hidden(), "con el navegador en español no hay aviso")
+    exige((pg.locator(".en-tu:visible").count() == 0), "con el navegador en español no hay aviso")
     ctx.close()
     ctx, pg = abre(b, "/en/", "fr")
-    exige(pg.locator("#en-tu").count() == 0, "el aviso es solo de las páginas en español")
+    exige(pg.locator(".en-tu").count() == 0, "el aviso es solo de las páginas en español")
     ctx.close()
 
 

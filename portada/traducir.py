@@ -63,6 +63,18 @@ ICONOS = """<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">"""
 
+# El aviso de idioma se decide aquí, en el <head>: pone .ve-en o .ve-fr en <html> y el CSS lo enseña. Un <script> dentro del <body>, antes
+# de la cabecera, atrasaba el primer pintado. El enlace lleva la misma consulta (?o=…) y, si se cierra, se recuerda sin cookies.
+GUION_AVISO = """<script>(function(){
+var c='misan_idioma_cerrado',l=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']),i,k='',h=document.documentElement;
+for(i=0;i<l.length&&!k;i++){var x=String(l[i]).slice(0,2).toLowerCase();if(x==='es'||x==='en'||x==='fr')k=x}
+if(k!=='en'&&k!=='fr')return;
+try{if(localStorage.getItem(c))return}catch(e){}
+h.classList.add('ve-'+k);
+document.addEventListener('DOMContentLoaded',function(){var d=document.querySelector('.en-tu[lang='+k+']');d.querySelector('a').href+=location.search;
+d.querySelector('button').onclick=function(){h.classList.remove('ve-'+k);try{localStorage.setItem(c,'1')}catch(e){}}});
+})()</script>"""
+
 AVISO_LEGAL = {
     "en": 'This is a translation to help you read this page. The Spanish version is the one that counts: <a href="/%s" hreflang="es">read it in Spanish</a>.',
     "fr": 'Ceci est une traduction pour vous aider. La version en espagnol est celle qui fait foi\u00a0: <a href="/%s" hreflang="es">la lire en espagnol</a>.',
@@ -185,7 +197,7 @@ def critico(pagina):
     src = lee(PAGINAS[pagina])
     src = RE_BLOQUE.sub(lambda m: bloque(m.group(1), "es", pagina) if m.group(1) != "cabeza" else "", src[src.index("<body"):])
     arriba = re.sub(r"<!--.*?-->|<script\b.*?</script>", "", src[:src.index('<link rel="stylesheet"')], flags=re.S)
-    hay = {"html", ".js"}
+    hay = {"html", ".js", ".ve-en", ".ve-fr"}
     for m in re.finditer(r"<([a-z][\w-]*)((?:\"[^\"]*\"|[^>\"])*)>", arriba):
         hay.add(m.group(1))
         for a in re.finditer(r'([\w-]+)(?:="([^"]*)")?', m.group(2)):
@@ -212,7 +224,7 @@ def critico(pagina):
                 suyos = [s.strip() for s in re.split(r",(?![^(]*\))", cabeza) if sirve(s)]
                 if suyos:
                     r.append("%s{%s}" % (",".join(suyos), cuerpo))
-        return "\n".join(r)
+        return "".join(r)
     completas = re.findall(r'<link rel="stylesheet" href="(?:\.\./)?recursos/([a-z]+)\.', src)
     css = "\n".join(lee("recursos/" + recursos()[c + ".css"]) for c in completas)
     return filtra(re.sub(r"/\*.*?\*/", "", css, flags=re.S)) + "\n"
@@ -261,6 +273,8 @@ def bloque(tipo, idioma, pagina):
             r.append('<meta property="og:locale" content="%s">' % LOCALE[idioma])
         r += ['<meta property="og:locale:alternate" content="%s">' % LOCALE[i] for i in NOMBRE if i != idioma]
         r.append(ICONOS)
+        if idioma == "es" and pagina in CRITICO:
+            r.append(GUION_AVISO)
         raiz = {"": "", "encuesta/": "../"}.get(pagina, "/") if idioma == "es" else "/"
         r += ['<link rel="preload" as="font" type="font/woff2" href="%sfuentes/%s" crossorigin>' % (raiz, f) for f in precarga(pagina)]
         if pagina in CRITICO:
@@ -281,18 +295,8 @@ def bloque(tipo, idioma, pagina):
     # aviso: solo en español, si el navegador prefiere inglés o francés. No redirige ni usa cookies.
     if idioma != "es":
         return ""
-    return """<div class="en-tu" id="en-tu" role="region" aria-label="Idioma" hidden><a href="%s" lang="en" hreflang="en" hidden>Read this page in English</a><a href="%s" lang="fr" hreflang="fr" hidden>Lire cette page en français</a><button type="button">×</button></div>
-<script>
-(function(){
-  var c='misan_idioma_cerrado',l=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']),i,k='';
-  for(i=0;i<l.length&&!k;i++){var x=String(l[i]).slice(0,2).toLowerCase();if(x==='es'||x==='en'||x==='fr')k=x}
-  if(k!=='en'&&k!=='fr')return;
-  try{if(localStorage.getItem(c))return}catch(e){}
-  var d=document.getElementById('en-tu'),a=d.querySelector('a[lang='+k+']'),b=d.querySelector('button');
-  d.lang=k;d.setAttribute('aria-label',k==='en'?'Language':'Langue');a.hidden=false;a.href+=location.search;b.lang=k;b.setAttribute('aria-label',k==='en'?'Close':'Fermer');d.hidden=false;
-  b.onclick=function(){d.hidden=true;try{localStorage.setItem(c,'1')}catch(e){}};
-})();
-</script>""" % (ruta("en", pagina), ruta("fr", pagina))
+    return "".join('<div class="en-tu" lang="%s" role="region" aria-label="%s"><a href="%s" hreflang="%s">%s</a><button type="button" aria-label="%s">×</button></div>'
+                   % (i, ETIQUETA[i], ruta(i, pagina), i, t, x) for i, t, x in (("en", "Read this page in English", "Close"), ("fr", "Lire cette page en français", "Fermer")))
 
 
 RE_BLOQUE = re.compile(r"<!--idiomas:(\w+)-->.*?<!--/idiomas-->", re.S)

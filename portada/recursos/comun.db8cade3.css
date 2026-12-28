@@ -3,12 +3,12 @@
 @font-face{font-family:'Sofia Titulos';src:url(../fuentes/sofia-titulos.446123da.woff2) format('woff2');font-weight:800 900;font-style:normal;font-display:swap}
 @font-face{font-family:'Sofia Sans';src:url(../fuentes/sofia-texto.25a1bb6f.woff2) format('woff2');font-weight:400 800;font-style:normal;font-display:swap}
 /* Letra provisional mientras llegan las de arriba: una del teléfono o la computadora, ajustada al ancho y alto de la nuestra para que nada se mueva al cambiar. */
-@font-face{font-family:'Sofia provisional';src:local('Arial'),local('ArialMT'),local('Liberation Sans'),local('Roboto'),local('Roboto Regular');font-weight:400 599;size-adjust:94.6%;ascent-override:95.1%;descent-override:31.7%;line-gap-override:0%}
-@font-face{font-family:'Sofia provisional';src:local('Arial Bold'),local('Arial-BoldMT'),local('Liberation Sans Bold'),local('Roboto Bold'),local('Roboto-Bold');font-weight:600 800;size-adjust:89.8%;ascent-override:100.2%;descent-override:33.4%;line-gap-override:0%}
-@font-face{font-family:'Titulos provisional';src:local('Arial Bold'),local('Arial-BoldMT'),local('Liberation Sans Bold'),local('Roboto Bold'),local('Roboto-Bold');font-weight:800 900;size-adjust:66.6%;ascent-override:135.1%;descent-override:45%;line-gap-override:0%}
-/* La paleta de la app (Flamboyán claro, lib/tema.dart). El naranja es el exacto: se cambia aquí. --borde es el papel arrancado (máscara). */
+@font-face{font-family:'Sofia provisional';src:local('Arial'),local('Liberation Sans'),local('Roboto');font-weight:400 599;size-adjust:94.6%;ascent-override:95.1%;descent-override:31.7%;line-gap-override:0%}
+@font-face{font-family:'Sofia provisional';src:local('Arial Bold'),local('Arial-BoldMT'),local('Liberation Sans Bold'),local('Roboto Bold');font-weight:600 800;size-adjust:89.8%;ascent-override:100.2%;descent-override:33.4%;line-gap-override:0%}
+@font-face{font-family:'Titulos provisional';src:local('Arial Bold'),local('Arial-BoldMT'),local('Liberation Sans Bold'),local('Roboto Bold');font-weight:800 900;size-adjust:66.6%;ascent-override:135.1%;descent-override:45%;line-gap-override:0%}
+/* La paleta de la app (Flamboyán claro, lib/tema.dart). El naranja es el exacto: se cambia aquí. --borde es el papel arrancado (máscara, con -webkit-mask: lo entienden todos los navegadores). */
 :root{--naranja:#A8341F;--papel:#FFFCFA;--mesa:#F7F2EE;--tinta:#241612;--gris:#6E5148;--linea:#EAD9CF;--raya:#D5BFB3;--ambar:#F2B33D;--tit:'Sofia Titulos','Titulos provisional','Arial Narrow',sans-serif;--txt:'Sofia Sans','Sofia provisional',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light;accent-color:#A8341F}
-.rasgado{--borde:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0MDAgMTAwJyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSdub25lJz48cGF0aCBkPSdNMCAwSDQwMEw0MDAgODhMMzk1IDkyTDM5MCA2MkwzODUgODlMMzgwIDgzTDM3NSA3NEwzNzAgODFMMzY1IDgwTDM2MCA4NkwzNTUgNjhMMzUwIDg3TDM0NSA4OUwzNDAgNjBMMzM1IDk0TDMzMCA4MkwzMjUgNjZMMzIwIDkyTDMxNSA3OEwzMTAgNzdMMzA1IDc5TDMwMCA4M0wyOTUgODNMMjkwIDY3TDI4NSA5NEwyODAgNzlMMjc1IDY1TDI3MCA5OUwyNjUgNzNMMjYwIDczTDI1NSA5MUwyNTAgNzVMMjQ1IDgwTDI0MCA3OEwyMzUgODdMMjMwIDc3TDIyNSA3MEwyMjAgOThMMjE1IDY5TDIxMCA3NEwyMDUgOThMMjAwIDY2TDE5NSA4MUwxOTAgODdMMTg1IDc1TDE4MCA4MEwxNzUgNzhMMTcwIDg5TDE2NSA3MEwxNjAgNzhMMTU1IDk3TDE1MCA2MkwxNDUgODRMMTQwIDkyTDEzNSA2NEwxMzAgODdMMTI1IDgzTDEyMCA3N0wxMTUgNzhMMTEwIDgwTDEwNSA4OUwxMDAgNjVMOTUgODdMOTAgOTBMODUgNjBMODAgOTNMNzUgODNMNzAgNjhMNjUgODlMNjAgNzlMNTUgODBMNTAgNzZMNDUgODVMNDAgODRMMzUgNjRMMzAgOTVMMjUgODBMMjAgNjRMMTUgOThMMTAgNzRMNSA3NEwwIDg4WicvPjwvc3ZnPg==")}
+.rasgado{--borde:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMDAgMTAwJyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSdub25lJz48cGF0aCBkPSdNMCAwSDIwMFY4OGwtNS03LTUgNi01LTEyLTUgNS01LTItNSAxMS01LTE5LTUgOC01IDE5LTUtMzUtNSAyMi01IDgtNS0yOC01IDIzLTUtNC01LTYtNSAxLTUgMi01IDktNS0yNC01IDIyLTUgMy01LTMwLTUgMzMtNS0xMC01LTE1LTUgMjEtNS0xMC01IDEtNS00LTUgOS01LTEtNS0yMC01IDMxLTUtMTUtNS0xNi01IDM0LTUtMjQtNSAwLTUgMTR6Jy8+PC9zdmc+")}
 
 /* Cabecera, botón y pie del sitio (portada, legales y 404) */
 .naranja{background:var(--naranja);color:var(--papel)}
@@ -41,8 +41,8 @@ details.idi{position:relative}
 .idi div a:focus-visible{outline:3px solid var(--naranja);outline-offset:-3px}
 @media (hover:hover){.idi div a:hover{background:var(--mesa)}}
 @media (max-width:23.4em){.cab-sitio nav a:not(.entrar){display:none}}
-.en-tu{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;background:#FCEBC2;color:var(--tinta);font-size:.9375rem;line-height:1.3}
-.en-tu[hidden],.en-tu a[hidden]{display:none}
+.en-tu{display:none;align-items:center;justify-content:center;gap:4px;padding:0 6px;background:#FCEBC2;color:var(--tinta);font-size:.9375rem;line-height:1.3}
+.ve-en .en-tu[lang=en],.ve-fr .en-tu[lang=fr]{display:flex}
 .en-tu a{min-height:44px;display:inline-flex;align-items:center;padding:0 8px;color:inherit;font-weight:700;text-underline-offset:4px}
 .en-tu button{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:inherit;font-size:1.25rem;line-height:1;cursor:pointer}
 .nota-idi{padding:14px 16px;background:#FCEBC2}
