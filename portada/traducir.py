@@ -27,12 +27,12 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 IDIOMAS = ("en", "fr")
 PAGINAS = {"": "index.html", "encuesta/": "encuesta/index.html", "terminos/": "terminos/index.html", "privacidad/": "privacidad/index.html"}
 LEGALES = ("terminos/", "privacidad/")
-# Lo que se edita a mano en portada/recursos/ (además de las imágenes pelicula-*.webp, que hace generar_encuesta_imagen.py --pelicula).
-CSS = ("comun.css", "portada.css", "pelicula.css", "encuesta.css")
-JS = ("portada.js", "pelicula.js", "encuesta.js")
+# Lo que se edita a mano en portada/recursos/.
+CSS = ("comun.css", "portada.css", "encuesta.css")
+JS = ("portada.js", "encuesta.js")
 # Fuentes que se precargan en el <head>. La portada, ninguna, y la encuesta una, al inicio de su <body> (va en la página): en el
 # <head>, en una red lenta, atrasan el primer pintado.
-PRECARGA = {"": (), "encuesta/": (), "terminos/": ("fraunces", "plex-400"), "privacidad/": ("fraunces", "plex-400")}
+PRECARGA = {"": (), "encuesta/": (), "terminos/": ("sofia-titulos", "sofia-texto"), "privacidad/": ("sofia-titulos", "sofia-texto")}
 # Páginas con el CSS de arriba del todo en línea (lo saca critico()). Sus hojas completas van en el <body>, donde acaba esa parte.
 CRITICO = ("", "encuesta/")
 NOMBRE = {"es": "Español", "en": "English", "fr": "Français"}
@@ -50,7 +50,7 @@ NOMBRES = ("Elena M.|Ramón T.|Yudelka P.|Carlos D.|Marisol R.|Luis F.|Ana G.|Pe
            "Rafael C.|Juana E.|Manuel H.|Altagracia K.|Francisco O.|Daniela J.|Wilson Q.").split("|")
 FIJOS = set(NOMBRES) | {"MiSan", LEMA, "¡Chin", "a", "chin,", "todos", "llegan!", "9+", "© 2026 MiSan"}
 # Literales del JS que no son texto para la persona.
-JS_FIJOS = {"use strict", "Content-Type", "IntersectionObserver", "AbortError", "Backspace", "ArrowLeft", "ArrowRight", "INPUT", "Change", "Click",
+JS_FIJOS = {"use strict", "Escape", "Content-Type", "IntersectionObserver", "AbortError", "Backspace", "ArrowLeft", "ArrowRight", "INPUT", "Change", "Click",
             "Español", "English", "Français", "Bearer ", "ENCUESTA_DEMASIADAS", "ENCUESTA_LLENA", "RD$", "RD$—", "POST", "Authorization"}
 # Palabras que solo pueden ser español (ni inglés ni francés).
 ESPANOL = set("el los las del con para por una uno y cada quien quién cuota cuotas gente turno turnos cobra cobras cobro paga pagas pago pagos tus más está "
@@ -62,6 +62,18 @@ ICONOS = """<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/icono-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">"""
+
+# El aviso de idioma se decide aquí, en el <head>: pone .ve-en o .ve-fr en <html> y el CSS lo enseña. Un <script> dentro del <body>, antes
+# de la cabecera, atrasaba el primer pintado. El enlace lleva la misma consulta (?o=…) y, si se cierra, se recuerda sin cookies.
+GUION_AVISO = """<script>(function(){
+var c='misan_idioma_cerrado',l=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']),i,k='',h=document.documentElement;
+for(i=0;i<l.length&&!k;i++){var x=String(l[i]).slice(0,2).toLowerCase();if(x==='es'||x==='en'||x==='fr')k=x}
+if(k!=='en'&&k!=='fr')return;
+try{if(localStorage.getItem(c))return}catch(e){}
+h.classList.add('ve-'+k);
+document.addEventListener('DOMContentLoaded',function(){var d=document.querySelector('.en-tu[lang='+k+']');d.querySelector('a').href+=location.search;
+d.querySelector('button').onclick=function(){h.classList.remove('ve-'+k);try{localStorage.setItem(c,'1')}catch(e){}}});
+})()</script>"""
 
 AVISO_LEGAL = {
     "en": 'This is a translation to help you read this page. The Spanish version is the one that counts: <a href="/%s" hreflang="es">read it in Spanish</a>.',
@@ -75,10 +87,8 @@ def ruta(idioma, pagina):
 
 # ---------- datos para buscadores ----------
 def preguntas():
-    """Las preguntas y respuestas de la portada, tal como están en el arreglo GRUPOS de recursos/portada.<huella>.js."""
-    src = lee("recursos/" + recursos()["portada.js"])
-    m = re.search(r"var GRUPOS = \[(.*?)\n    \];", src, re.S)
-    return re.findall(r"\[tr\('([^'\\]*)'\), tr\('([^'\\]*)'\)\]", m.group(1)) if m else []
+    """Las preguntas y respuestas de la portada, tal como están escritas en su sección #preguntas."""
+    return re.findall(r'<summary class="faq-q"><span>([^<]+)</span></summary><p class="faq-a">([^<]+)</p>', lee(PAGINAS[""]))
 
 
 def datos_estructurados(idioma):
@@ -132,7 +142,7 @@ def huella_sub(clave, f):
         return "%s.%s.vtt" % (clave, huella(a.read()))
 
 
-RE_RECURSO = re.compile(r"\b([a-z-]+(?:\.(?:%s))?)\.([0-9a-f]{8})\.(css|js|webp)\b" % "|".join(IDIOMAS))
+RE_RECURSO = re.compile(r"\b([a-z-]+(?:\.(?:%s))?)\.([0-9a-f]{8})\.(css|js)\b" % "|".join(IDIOMAS))
 
 
 def huella(datos):
@@ -150,7 +160,7 @@ def recursos():
     for f in sorted(os.listdir(os.path.join(AQUI, "recursos"))):
         m = RE_RECURSO.fullmatch(f)
         if not m:
-            raise ValueError("recursos/%s: el nombre debe ser nombre.<huella de 8 cifras>.css, .js o .webp" % f)
+            raise ValueError("recursos/%s: el nombre debe ser nombre.<huella de 8 cifras>.css o .js" % f)
         clave = "%s.%s" % (m.group(1), m.group(3))
         if clave in r:
             raise ValueError("recursos/: hay dos versiones de %s" % clave)
@@ -187,7 +197,7 @@ def critico(pagina):
     src = lee(PAGINAS[pagina])
     src = RE_BLOQUE.sub(lambda m: bloque(m.group(1), "es", pagina) if m.group(1) != "cabeza" else "", src[src.index("<body"):])
     arriba = re.sub(r"<!--.*?-->|<script\b.*?</script>", "", src[:src.index('<link rel="stylesheet"')], flags=re.S)
-    hay = {"html", ".js"}
+    hay = {"html", ".js", ".ve-en", ".ve-fr"}
     for m in re.finditer(r"<([a-z][\w-]*)((?:\"[^\"]*\"|[^>\"])*)>", arriba):
         hay.add(m.group(1))
         for a in re.finditer(r'([\w-]+)(?:="([^"]*)")?', m.group(2)):
@@ -214,9 +224,9 @@ def critico(pagina):
                 suyos = [s.strip() for s in re.split(r",(?![^(]*\))", cabeza) if sirve(s)]
                 if suyos:
                     r.append("%s{%s}" % (",".join(suyos), cuerpo))
-        return "\n".join(r)
+        return "".join(r)
     completas = re.findall(r'<link rel="stylesheet" href="(?:\.\./)?recursos/([a-z]+)\.', src)
-    css = "\n".join(lee("recursos/" + recursos()[c + ".css"]) for c in completas if c != "pelicula")
+    css = "\n".join(lee("recursos/" + recursos()[c + ".css"]) for c in completas)
     return filtra(re.sub(r"/\*.*?\*/", "", css, flags=re.S)) + "\n"
 
 
@@ -263,8 +273,8 @@ def bloque(tipo, idioma, pagina):
             r.append('<meta property="og:locale" content="%s">' % LOCALE[idioma])
         r += ['<meta property="og:locale:alternate" content="%s">' % LOCALE[i] for i in NOMBRE if i != idioma]
         r.append(ICONOS)
-        if pagina == "":
-            r.append('<script type="application/ld+json">%s</script>' % datos_estructurados(idioma))
+        if idioma == "es" and pagina in CRITICO:
+            r.append(GUION_AVISO)
         raiz = {"": "", "encuesta/": "../"}.get(pagina, "/") if idioma == "es" else "/"
         r += ['<link rel="preload" as="font" type="font/woff2" href="%sfuentes/%s" crossorigin>' % (raiz, f) for f in precarga(pagina)]
         if pagina in CRITICO:
@@ -272,28 +282,21 @@ def bloque(tipo, idioma, pagina):
         else:
             r.append('<link rel="stylesheet" href="%srecursos/%s">' % (raiz, recursos()["comun.css"]))
         return "\n".join(r)
+    if tipo == "datos":  # al final del <body>: en el <head>, sus 6 KB atrasaban el primer pintado en una red lenta
+        return '<script type="application/ld+json">%s</script>' % datos_estructurados(idioma)
     if tipo in ("arriba", "pie"):
-        r = []
-        for i in NOMBRE:
-            r.append('<a href="%s" lang="%s" hreflang="%s"%s><span aria-hidden="true">%s</span><span class="idi-n">%s</span></a>'
-                     % (ruta(i, pagina), i, i, ' aria-current="true"' if i == idioma else "", i.upper(), NOMBRE[i]))
-        return '<div class="idi%s" role="navigation" aria-label="%s">%s</div>' % (
-            " idi-pie" if tipo == "pie" else "", ETIQUETA[idioma] + (" · 2" if tipo == "pie" else ""), '<i aria-hidden="true">·</i>'.join(r))
+        r = "".join('<a href="%s" lang="%s" hreflang="%s"%s>%s</a>'
+                    % (ruta(i, pagina), i, i, ' aria-current="true"' if i == idioma else "", NOMBRE[i]) for i in NOMBRE)
+        if tipo == "pie":
+            return '<nav class="idi idi-pie" aria-label="%s">%s</nav>' % (ETIQUETA[idioma], r)
+        # un desplegable que funciona sin JavaScript
+        return '<details class="idi"><summary><span aria-hidden="true">%s</span><span class="oculto">%s%s: %s</span></summary><div>%s</div></details>' % (
+            idioma.upper(), ETIQUETA[idioma], "\u00a0" if idioma == "fr" else "", NOMBRE[idioma], r)
     # aviso: solo en español, si el navegador prefiere inglés o francés. No redirige ni usa cookies.
     if idioma != "es":
         return ""
-    return """<div class="en-tu" id="en-tu" role="region" aria-label="Idioma" hidden><a href="%s" lang="en" hreflang="en" hidden>Read this page in English</a><a href="%s" lang="fr" hreflang="fr" hidden>Lire cette page en français</a><button type="button">×</button></div>
-<script>
-(function(){
-  var c='misan_idioma_cerrado',l=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']),i,k='';
-  for(i=0;i<l.length&&!k;i++){var x=String(l[i]).slice(0,2).toLowerCase();if(x==='es'||x==='en'||x==='fr')k=x}
-  if(k!=='en'&&k!=='fr')return;
-  try{if(localStorage.getItem(c))return}catch(e){}
-  var d=document.getElementById('en-tu'),a=d.querySelector('a[lang='+k+']'),b=d.querySelector('button');
-  d.lang=k;d.setAttribute('aria-label',k==='en'?'Language':'Langue');a.hidden=false;a.href+=location.search;b.lang=k;b.setAttribute('aria-label',k==='en'?'Close':'Fermer');d.hidden=false;
-  b.onclick=function(){d.hidden=true;try{localStorage.setItem(c,'1')}catch(e){}};
-})();
-</script>""" % (ruta("en", pagina), ruta("fr", pagina))
+    return "".join('<div class="en-tu" lang="%s" role="region" aria-label="%s"><a href="%s" hreflang="%s">%s</a><button type="button" aria-label="%s">×</button></div>'
+                   % (i, ETIQUETA[i], ruta(i, pagina), i, t, x) for i, t, x in (("en", "Read this page in English", "Close"), ("fr", "Lire cette page en français", "Fermer")))
 
 
 RE_BLOQUE = re.compile(r"<!--idiomas:(\w+)-->.*?<!--/idiomas-->", re.S)
@@ -337,7 +340,7 @@ EN_LINEA = {"a", "em", "strong", "b", "span", "small", "br"}
 ATRIBUTOS = ("alt", "title", "aria-label", "placeholder", "data-t")
 METAS = ("description", "og:title", "og:description", "og:image:alt", "twitter:title", "twitter:description")
 RE_TR = re.compile(r"\btr\('((?:[^'\\\n]|\\.)*)'")
-RE_HTML_JS = re.compile(r"/\*html\*/`([^`]*)`")  # HTML dentro del JS (la plantilla de la calculadora y la película)
+RE_HTML_JS = re.compile(r"/\*html\*/`([^`]*)`")  # HTML dentro del JS (la plantilla de la portada)
 RE_JS = re.compile(r"/\*.*?\*/|//[^\n]*|(?<=[(,=:!&|?{};\[])\s*/(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/[gimsuy]*|"
                    r"(?P<tr>\btr\()?'(?P<s>(?:[^'\\\n]|\\.)*)'|\"(?P<d>(?:[^\"\\\n]|\\.)*)\"", re.S)
 
@@ -575,7 +578,7 @@ def traduce(src, cat, es_js=False):
 def genera_js(src, idioma, cat):
     src, faltan = traduce(src, cat, es_js=True)
     aviso = "/* Generado por portada/traducir.py desde el archivo en español: no se edita a mano. */\n"
-    return aviso + ajusta_pelicula(rutas(src, idioma)), faltan
+    return aviso + rutas(src, idioma), faltan
 
 
 def genera(src, idioma, pagina, cat, hay):
@@ -589,13 +592,6 @@ def genera(src, idioma, pagina, cat, hay):
     src = pon_huellas(pon_bloques(src, idioma, pagina), hay, idioma)
     src = src.replace("<html ", "<!-- Generado por portada/traducir.py desde la página en español: no se edita a mano. -->\n<html ", 1)
     return src, faltan
-
-
-def ajusta_pelicula(src):
-    """Los globos de la película miden lo que mide el texto en español: el traducido se centra y no se estira."""
-    src = re.sub(r' textLength="[^"]*" lengthAdjust="[^"]*"', "", src)
-    return re.sub(r'(<rect x="0" y="0" width="([\d.]+)" height="(?:26|3\d|4\d)(?:\.\d+)?" [^>]*/><text (?:data-ctx="\w+" )?)x="1[17]"',
-                  lambda m: '%sx="%g" text-anchor="middle"' % (m.group(1), float(m.group(2)) / 2), src)
 
 
 def catalogo(idioma):

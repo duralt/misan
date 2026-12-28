@@ -26,7 +26,7 @@
 #     y apk = el .apk directo.
 #   - Sin novedades: ultima.json = {"version","compilacion","url","apk","peso_mb"} con url = apk = el .apk, y no se toca
 #     el index.html que haya.
-# Con novedades también deja las 3 letras de la marca (infra/fuentes/*.woff2) en android/fuentes/ (la página las usa; font-src 'self').
+# Con novedades también deja las 2 letras de la marca (infra/fuentes/*.woff2, las mismas de la portada) en android/fuentes/ (la página las usa; font-src 'self').
 # Orden: primero el .apk, luego las fuentes, luego index.html y al final ultima.json (el aviso que apunta a lo demás).
 # Salida: «APK publicado: <url del .apk> (<peso> MB)». --estado: «APK publicado: <version>+<compilacion> <url>» o «APK sin publicar».
 # Gancho para pruebas en seco: MISAN_RAIZ=/ruta cambia /opt/misan.
@@ -120,7 +120,7 @@ validar_novedades() {
   FECHA=$(jq -r '.fecha' "$json")
   [[ "$(date -u -d "$FECHA" +%F 2>/dev/null)" == "$FECHA" ]] || fallar "la fecha de las novedades no existe: «${FECHA:0:20}»; no se publica nada"
   [[ -f "$AQUI/lib/android_pagina.html" && -f "$AQUI/lib/android_textos.json" ]] || fallar "falta la plantilla lib/android_pagina.html o lib/android_textos.json"
-  for f in fraunces-600-v1 plexsans-400-v1 plexsans-600-v1; do [[ -f "$AQUI/fuentes/$f.woff2" ]] || fallar "falta la letra fuentes/$f.woff2"; done
+  for f in sofia-titulos.446123da sofia-texto.25a1bb6f; do [[ -f "$AQUI/fuentes/$f.woff2" ]] || fallar "falta la letra fuentes/$f.woff2"; done
 }
 
 # Traducciones de las novedades (opcional): {"en":{"<línea en español>":"…"},"fr":{…}}. Uso: validar_traducciones <archivo>
@@ -264,7 +264,7 @@ chmod 644 "$TMP_APK"
 if [[ -n "$NOVEDADES" ]]; then
   TMP_HTML=$(mktemp -d "$ANDROID/.html.XXXXXX")
   armar_paginas "$TMP_HTML" "$NOVEDADES" "$TRADUCCIONES" "$VERSION" "$FECHA" "$PESO_MB" "$URL"
-  # La letra de la marca (woff2 recortados a latín) junto a la página, antes que ella; los nombres llevan versión (caché de un año).
+  # La letra de la marca (woff2 recortados a latín) junto a la página, antes que ella; los nombres llevan huella (caché de un año).
   TMP_FUENTES=$(mktemp -d "$ANDROID/.fuentes.XXXXXX")
   for f in "$AQUI"/fuentes/*.woff2; do cp -- "$f" "$TMP_FUENTES/$(basename "$f")"; done
   chmod 755 "$TMP_FUENTES"; chmod 644 "$TMP_FUENTES"/*.woff2
@@ -277,7 +277,7 @@ else
 fi
 chmod 644 "$TMP_JSON"
 mv -f -- "$TMP_APK" "$ANDROID/$NOMBRE"                                  # primero el APK…
-if [[ -n "$TMP_FUENTES" ]]; then   # …las fuentes (nombres con versión: nunca cambian de contenido)…
+if [[ -n "$TMP_FUENTES" ]]; then   # …las fuentes (nombres con huella: nunca cambian de contenido)…
   mkdir -p "$ANDROID/fuentes"; chmod 755 "$ANDROID/fuentes"
   for f in "$TMP_FUENTES"/*.woff2; do mv -f -- "$f" "$ANDROID/fuentes/$(basename "$f")"; done
   rm -rf -- "$TMP_FUENTES"; TMP_FUENTES=""

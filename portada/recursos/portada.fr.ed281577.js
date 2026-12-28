@@ -6,53 +6,66 @@
      página, y aquí es un elemento vacío que el motor no toca. */
   var TPL = /*html*/`
 <div class="pagina">
+<header data-fijo="cabecera"></header>
 <main>
 
-<!-- a) Inicio: la oferta, fija desde el primer segundo, y la calculadora con la ronda -->
-<section id="inicio" class="oscuro hero">
-<div class="w">
-<header class="cab-sitio" data-fijo="cabecera"></header>
-<div class="hero-txt" id="contenido" tabindex="-1" data-fijo="oferta"></div>
-<div class="calc claro" id="calcula">
+<!-- a) Inicio: la oferta y el taco del almanaque; tu fecha es la hoja de hoy -->
+<section id="inicio" class="naranja">
+<div class="w hero">
+<div data-fijo="oferta"></div>
+<div class="taco" id="calcula">
+<div class="lomo"><p>{%resumen%}</p><a href="#datos">Modifier</a></div>
+<div class="talones rasgado" aria-hidden="true"><sc-for list="{%talones%}" as="x"><i></i></sc-for></div>
 <div class="hoja">
-<div class="hoja-cab">
-<h2 class="hoja-t" id="lbl-turno">Touchez votre tour</h2>
-<p class="hoja-ej">{%resumen%} · <a href="#datos">Modifier</a></p>
-</div>
-<div class="ronda" role="group" aria-labelledby="lbl-turno" style="--cols-cel: {%colsCel%}; --cols-pc: {%colsPc%}">
-<sc-for list="{%turnos%}" as="t">
-<button type="button" class="puesto tap {%t.cls%}" onClick="{%t.pick%}" aria-pressed="{%t.pressed%}"><span class="oculto">Tour </span><span class="p-num">{%t.num%}</span><sc-if value="{%t.mio%}"><span class="p-tu">Vous</span></sc-if><span class="oculto">{%t.quien%}</span><span class="p-fecha">{%t.fecha%}</span></button>
-</sc-for>
-</div>
-<p class="antes-que">{%antesTxt%}</p>
-<div class="res" aria-live="polite">
+<div class="hoja-dia">
+<div class="dia">
+<p class="j-d" aria-hidden="true">{%diaCobro%}</p>
+<div aria-live="polite">
 <p class="res-l">{%resL%}</p>
 <p class="res-fecha">{%fechaCobro%}</p>
-<p class="res-llegan">Vous recevez <span class="monto"><span class="rd">RD$</span>{%teLleganN%}</span></p>
-<p class="res-nota">{%notaCobro%}</p>
+<p class="res-llegan" data-ctx="hoja">Vous recevez {%teLlegan%}</p>
+</div>
+</div>
+<div class="vuela" data-fijo="vuela" aria-hidden="true"></div>
+</div>
+<h2 class="toca" id="lbl-turno">Touchez votre tour</h2>
+<div class="ronda" role="group" aria-labelledby="lbl-turno" style="--cols-cel: {%colsCel%}; --cols-pc: {%colsPc%}">
+<sc-for list="{%turnos%}" as="t">
+<button type="button" class="puesto {%t.cls%}" onClick="{%t.pick%}" aria-pressed="{%t.pressed%}"><span class="oculto">Tour </span><span class="p-num">{%t.num%}</span><span class="oculto">{%t.quien%}</span><span class="p-fecha">{%t.fecha%}</span></button>
+</sc-for>
+</div>
+</div>
+<div class="quedan" aria-hidden="true"><sc-for list="{%quedan%}" as="x"><i></i></sc-for></div>
 </div>
 <div class="accion">
-<a href="{%urlNuevo%}" class="boton tap" data-cta>Préparez un san gratuit<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
+<a href="{%urlNuevo%}" class="boton" data-cta>Préparez un san gratuit</a>
 <p class="micro">Connexion par e-⁠mail · sans mot de passe · sans carte</p>
 </div>
+</div>
+<div data-fijo="franja"></div>
+</section>
 <link data-fijo="hoja">
 <link data-fijo="hoja">
-<div class="datos" id="datos">
-<h3 class="datos-t">Modifiez les données de votre san</h3>
+
+<!-- b) La calculadora y los meses del san -->
+<section id="datos" class="datos">
+<div class="w">
+<h2>Modifiez les données de votre san</h2>
 <p class="datos-p">Ceci est un exemple : dans votre san, vous fixez ensemble la cotisation et les dates.</p>
+<div class="ctrls">
 <div class="ctrl ctrl-fila c-num">
 <span class="ctrl-l" id="lbl-numeros">Numéros<span class="ctrl-n">Un par date</span></span>
 <div class="paso" role="group" aria-labelledby="lbl-numeros">
-<button type="button" class="tap" onClick="{%menos%}" disabled="{%menosOff%}" aria-label="Un numéro de moins"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"/></svg></button>
+<button type="button" onClick="{%menos%}" disabled="{%menosOff%}" aria-label="Un numéro de moins"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="4"><path d="M2 9h14"/></svg></button>
 <output aria-live="polite">{%numeros%}</output>
-<button type="button" class="tap mas" onClick="{%mas%}" disabled="{%masOff%}" aria-label="Un numéro de plus"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"/></svg></button>
+<button type="button" class="mas" onClick="{%mas%}" disabled="{%masOff%}" aria-label="Un numéro de plus"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="4"><path d="M2 9h14M9 2v14"/></svg></button>
 </div>
 </div>
 <div class="ctrl c-cuota">
 <span class="ctrl-l" id="lbl-cuota">Cotisation par numéro</span>
 <div class="chips" role="group" aria-labelledby="lbl-cuota">
 <sc-for list="{%cuotas%}" as="c">
-<button type="button" class="chip tap" onClick="{%c.pick%}" aria-pressed="{%c.pressed%}">{%c.label%}</button>
+<button type="button" class="chip" onClick="{%c.pick%}" aria-pressed="{%c.pressed%}">{%c.label%}</button>
 </sc-for>
 <label class="otro" data-estado="{%otroEstado%}"><span aria-hidden="true">RD$</span><input id="otro-monto" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Autre montant" aria-label="Autre montant, en pesos" aria-describedby="otro-msg" aria-invalid="{%otroMal%}" value="{%otroTxt%}" onChange="{%cambiaOtro%}"></label>
 </div>
@@ -62,7 +75,7 @@
 <span class="ctrl-l" id="lbl-freq">Fréquence</span>
 <div class="chips chips-3" role="group" aria-labelledby="lbl-freq">
 <sc-for list="{%freqs%}" as="q">
-<button type="button" class="chip tap" onClick="{%q.pick%}" aria-pressed="{%q.pressed%}">{%q.label%}</button>
+<button type="button" class="chip" onClick="{%q.pick%}" aria-pressed="{%q.pressed%}">{%q.label%}</button>
 </sc-for>
 </div>
 <p class="ctrl-n">{%freqNota%}</p>
@@ -75,121 +88,102 @@
 <div class="ctrl ctrl-fila c-com">
 <span class="ctrl-l" id="lbl-com">Commission de l’organisateur<span class="ctrl-n">Sur chaque versement, de 0 % à 10 %</span></span>
 <div class="paso" role="group" aria-labelledby="lbl-com">
-<button type="button" class="tap" onClick="{%comMenos%}" disabled="{%comMenosOff%}" aria-label="Réduire la commission"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10"/></svg></button>
+<button type="button" onClick="{%comMenos%}" disabled="{%comMenosOff%}" aria-label="Réduire la commission"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="4"><path d="M2 9h14"/></svg></button>
 <output aria-live="polite">{%comision%} %</output>
-<button type="button" class="tap mas" onClick="{%comMas%}" disabled="{%comMasOff%}" aria-label="Augmenter la commission"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h10M9 4v10"/></svg></button>
+<button type="button" class="mas" onClick="{%comMas%}" disabled="{%comMasOff%}" aria-label="Augmenter la commission"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="4"><path d="M2 9h14M9 2v14"/></svg></button>
 </div>
+</div>
+</div>
+<div class="meses" style="--cm: {%colsMes%}">
+<sc-for list="{%meses%}" as="m"><div class="mes" aria-hidden="true"><p class="mes-n">{%m.nombre%}</p><div class="dias"><sc-for list="{%m.dias%}" as="d"><i class="{%d.c%}">{%d.n%}</i></sc-for></div></div></sc-for>
+<p class="{%antesCls%}">{%antesTxt%}</p>
+<sc-if value="{%hayMas%}"><button type="button" class="enl ver-m" onClick="{%verMeses%}" aria-expanded="{%todos%}">{%verTxt%}</button></sc-if>
 </div>
 <div class="notas">
-<p>{%notaTotal%}</p>
+<p>{%notaCobro%} {%notaTotal%}</p>
 <p>{%notaComision%}</p>
 </div>
 </div>
-</div>
-</div>
-</div>
 </section>
 
-<!-- b) Metas -->
-<section id="metas" class="oscuro metas">
+<!-- c) Metas -->
+<section id="metas" class="metas">
 <div class="w">
-<h2 class="t2">À quoi servira votre san ?</h2>
+<h2>À quoi servira votre san ?</h2>
 <div class="metas-chips" role="group" aria-label="Choisissez votre objectif">
 <sc-for list="{%metas%}" as="g">
-<button type="button" class="meta tap" onClick="{%g.pick%}" aria-pressed="{%g.pressed%}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{%g.icon%}"/></svg>{%g.label%}</button>
+<button type="button" class="meta" onClick="{%g.pick%}" aria-pressed="{%g.pressed%}">{%g.label%}</button>
 </sc-for>
 </div>
 <p class="meta-frase" aria-live="polite">{%fraseMetaA%} <span class="con-misan">Avec MiSan.</span></p>
-<a href="#como-funciona" class="enlace">Voyez comment ça marche<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v12M4 10l5 5 5-5"/></svg></a>
+<a href="#como-funciona" class="enl">Voyez comment ça marche</a>
 </div>
 </section>
 
-<!-- c) Cómo funciona: tres pasos, la película (con pausa) y los vídeos -->
-<section id="como-funciona" class="como" data-fijo="como"></section>
+<!-- d) Cómo funciona: tres pasos y los vídeos -->
+<section data-fijo="como"></section>
 
-<!-- d) Lo que MiSan hace por tu san -->
-<section id="fortalezas" class="hace" data-fijo="hace"></section>
+<!-- e) Lo que MiSan hace por tu san -->
+<section data-fijo="hace"></section>
 
-<!-- e) Lo que MiSan es y lo que no es (confianza y reglas, juntas) -->
-<section id="confianza" class="oscuro confia" data-fijo="confianza"></section>
+<!-- f) Lo que MiSan es y lo que no es (confianza y reglas, juntas) -->
+<section data-fijo="confianza"></section>
 
-<!-- f) ¿Para quién es? -->
-<section id="para-quien" class="quien" data-fijo="quien"></section>
+<!-- g) ¿Para quién es? -->
+<section data-fijo="quien"></section>
 
-<!-- g) Planes -->
+<!-- h) Planes -->
 <section id="planes" class="planes">
 <div class="w">
-<h2 class="t2">Aujourd’hui, MiSan est gratuit.</h2>
-<div class="planes-filas">
-<div class="plan plan-ya">
+<div class="hoy">
+<div class="talones rasgado" aria-hidden="true"><i></i><i></i><i></i></div>
+<h2>Aujourd’hui, MiSan est gratuit.</h2>
+<div>
 <h3>Maintenant : gratuit, sans carte.</h3>
 <p>Préparez votre san, invitez et tenez les comptes.</p>
-<a href="{%urlNuevo%}" class="boton tap" data-cta>Préparez un san gratuit<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
+<a href="{%urlNuevo%}" class="boton" data-cta>Préparez un san gratuit</a>
 </div>
-<div class="plan">
+</div>
+<div class="deb">
 <h3>Plus tard</h3>
 <p>Il y aura des formules pour qui gère plusieurs sans ou en vit. Votre premier san restera gratuit.</p>
 </div>
-</div>
-<ul class="promesas" data-fijo="promesas"></ul>
-</div>
-</section>
-
-<!-- h) Preguntas -->
-<section id="preguntas" class="preguntas">
-<div class="w">
-<h2 class="t2">Vos questions</h2>
-<div class="temas" role="group" aria-label="Thèmes des questions">
-<sc-for list="{%grupos%}" as="g">
-<button type="button" class="tema tap" onClick="{%g.pick%}" aria-pressed="{%g.pressed%}">{%g.label%}</button>
-</sc-for>
-</div>
-<div class="faq-cols">
-<div class="faq-col">
-<sc-for list="{%faqA%}" as="f">
-<div class="faq">
-<button type="button" class="faq-q" onClick="{%f.toggle%}" aria-expanded="{%f.expanded%}"><span>{%f.q%}</span><span class="faq-i" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg></span></button>
-<sc-if value="{%f.open%}"><p class="faq-a">{%f.a%}</p></sc-if>
-</div>
-</sc-for>
-</div>
-<div class="faq-col faq-col2">
-<sc-for list="{%faqB%}" as="f">
-<div class="faq">
-<button type="button" class="faq-q" onClick="{%f.toggle%}" aria-expanded="{%f.expanded%}"><span>{%f.q%}</span><span class="faq-i" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg></span></button>
-<sc-if value="{%f.open%}"><p class="faq-a">{%f.a%}</p></sc-if>
-</div>
-</sc-for>
-</div>
-</div>
+<div class="finos" aria-hidden="true"><i></i><i></i><i></i></div>
+<ul data-fijo="promesas"></ul>
 </div>
 </section>
 
-<!-- i) Cierre: lo que salió de tu visita y el botón -->
-<section id="cierre" class="oscuro cierre">
+<!-- i) Preguntas -->
+<section data-fijo="preguntas"></section>
+
+<!-- j) Cierre: lo que salió de tu visita y el botón -->
+<section id="cierre" class="naranja cierre rasgado">
 <div class="w">
 <p class="cierre-t">{%cierreTxt%}</p>
-<a href="{%urlNuevo%}" class="boton boton-claro tap" data-cta>Préparez un san gratuit<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M10 4l5 5-5 5"/></svg></a>
+<div class="fin">
+<a href="{%urlNuevo%}" class="boton boton-claro" data-cta>Préparez un san gratuit</a>
 <p class="micro">Connexion par e-⁠mail · sans mot de passe · sans carte</p>
 <p class="ya">Vous avez déjà un compte ? <a href="https://app.misan.do/">Se connecter</a></p>
-<p class="lema" data-fijo="lema"></p>
+</div>
+<p data-fijo="lema"></p>
 </div>
 </section>
 
 </main>
-<footer class="oscuro pie" data-fijo="pie"></footer>
+<footer data-fijo="pie"></footer>
 <div class="barra" role="region" aria-label="Votre san">
 <p class="barra-t" aria-hidden="true"><span class="barra-1">{%barra1%}</span><span class="barra-2">À vous : {%teLlegan%}</span></p>
-<a href="{%urlNuevo%}" class="boton tap" data-ctx="barra">Préparez votre san</a>
+<a href="{%urlNuevo%}" class="boton" data-ctx="barra">Préparez votre san</a>
 </div>
 </div>
 `;
-  /* PRE: solo cuando se regenera #app desde la plantilla (ver LEEME.md). Las fechas y el enlace con datos salen sin
-     calcular: en la página ya pintada no queda una fecha vieja (se calculan con JS al abrir). */
+  /* PRE: solo cuando se regenera #app desde la plantilla (probar_idiomas.py --repintar). Es lo que se ve sin JavaScript: el
+     ejemplo va del 15 de enero al 30 de mayo, sin año, día de la semana ni meses, y el enlace a la app sin datos. Así no
+     queda una fecha vieja escrita: las de verdad se calculan al abrir. */
   var PRE = window.__MISAN_PRE__ === true;
 
   /* ---------- estado ---------- */
-  var state = { meta: 0, grupo: 0, abierta: 0, numeros: 10, cuota: 1000, modo: 'atajo', otro: '', freq: 'quincenal', miTurno: 7, inicio: '', comision: 0 };
+  var state = { meta: 0, numeros: 10, cuota: 1000, modo: 'atajo', otro: '', freq: 'quincenal', miTurno: 7, inicio: '', comision: 0, todos: false };
   function setState(p) { for (var k in p) { state[k] = p[k]; } render(); }
 
   var NOMBRES = ['Elena M.', 'Ramón T.', 'Yudelka P.', 'Carlos D.', 'Marisol R.', 'Luis F.', 'Ana G.', 'Pedro S.', 'Rosa V.', 'Miguel A.', 'Carmen L.', 'José B.', 'Patricia N.', 'Rafael C.', 'Juana E.', 'Manuel H.', 'Altagracia K.', 'Francisco O.', 'Daniela J.', 'Wilson Q.'];
@@ -206,6 +200,14 @@
   function dia(n) { return L === 'fr' && n === 1 ? '1er' : String(n); }
   function ord(n) { return L !== 'en' ? dia(n) : n + (n > 10 && n < 14 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th'); }
   function largo(d) { return tr('{d} {m} {a}', { d: dia(d.getDate()), m: MESES[d.getMonth()], a: d.getFullYear() }); }
+  /* la de la hoja: con el día de la semana, y con el año solo si falta casi un año (para que no se confunda con el de ahora) */
+  function deHoja(d, hoy) {
+    if (PRE) return tr('{d} {m}', { d: dia(d.getDate()), m: MESES[d.getMonth()] });
+    var lejos = d - hoy > 330 * 864e5;
+    var f = lejos ? largo(d) : tr('{d} {m}', { d: dia(d.getDate()), m: MESES[d.getMonth()] });
+    return tr('{s} {f}', { s: DIAS[d.getDay()], f: lejos ? f : f.replace(/ /g, '\u00a0') });
+  }
+  function mayus(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   function corta(d) { return tr('{d} {m}', { d: dia(d.getDate()), m: MESES_C[d.getMonth()] }); }
 
   /* Las MISMAS reglas de fechas que la app (lib/calculadora.dart, calendarioDeCalculadora, y lib/datos.dart,
@@ -253,26 +255,26 @@
     var primero = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 7);
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.inicio || '');
     if (m) primero = new Date(+m[1], +m[2] - 1, +m[3]);
-    var pasada = primero < hoy;
-    var okF = !PRE && !pasada;
+    if (PRE) primero = new Date(2027, 0, 15);
+    var pasada = !PRE && primero < hoy;
+    var okF = !pasada;
     var fechas = okF ? fechasDePago(s.freq, primero, n) : [];
 
     /* las cuentas al cobrar, como la app (ResultadoCalculadora): tu turno, menos tu cuota y, si hay, la comisión */
     var turno = okC ? c * n : 0;
     var comFecha = okC ? Math.floor(turno * pct / 100) : 0;
     var llegan = okC ? turno - c - (pct > 0 ? comFecha : 0) : 0;
-    var ok = okC && okF;
+    var ok = okC && okF, viva = ok && !PRE;
 
-    var turnos = [];
+    var turnos = [], colsCel = n <= 5 ? n : 5, colsPc = n <= 10 ? n : Math.ceil(n / 2);
     for (var i = 1; i <= n; i++) {
       var mio = i === k, nombre = NOMBRES[i - 1];
       var f = fechas[i - 1];
-      var colsCel = n <= 5 ? n : (n <= 10 ? Math.ceil(n / 2) : 5), colsPc = n <= 10 ? n : Math.ceil(n / 2);
       turnos.push({
-        num: dos(i), mio: mio, pressed: String(mio),
-        fecha: f ? (mio ? corta(f) : corta(f)) : '',
+        num: i, pressed: String(mio),
+        fecha: f ? corta(f) : '',
         cls: (i < k ? 'antes' : (mio ? 'tu' : 'despues')) + (i % colsCel === 0 ? ' fin-cel' : '') + (i % colsPc === 0 ? ' fin-pc' : ''),
-        quien: mio ? ', ' : ', ' + nombre + (f ? ', ' : ''),
+        quien: mio ? ', ' + tr('Vous') + ', ' : ', ' + nombre + (f ? ', ' : ''),
         pick: (function (num) { return function () { setState({ miTurno: num }); }; })(i)
       });
     }
@@ -299,74 +301,72 @@
       ? tr('Sans commission, vous recevez autant que vous versez : seule change la date de votre tour. Si l’organisateur prend une commission, tout le monde la voit avant d’entrer.')
       : (okC ? tr('Avec {p} % de commission, {m} sont déduits de chaque tour, sauf celui de l’organisateur : {m} × {n} = {t} sur tout le san. Tout le monde la voit avant d’entrer.',
         { p: pct, m: rd(comFecha), n: n - 1, t: rd(comFecha * (n - 1)) }) : '');
-    var notaTotal = !ok ? '' : tr('Sur tout le san, vous versez {t}, en {n} cotisations. Le dernier versement est le {f}.', { t: rd(c * n), n: n, f: largo(fechas[n - 1]) });
+    var notaTotal = !viva ? '' : tr('Sur tout le san, vous versez {t}, en {n} cotisations. Le dernier versement est le {f}.', { t: rd(c * n), n: n, f: largo(fechas[n - 1]) });
 
     /* «Arma tu san gratis» abre la app con estos datos (la app rellena «Nuevo san»; si no los entiende, lo abre vacío) */
-    var urlNuevo = APP + '#/nuevo' + (ok ? '?cuota=' + c + '&numeros=' + n + '&frecuencia=' + s.freq + '&primero=' + iso(primero) : '');
+    var urlNuevo = APP + '#/nuevo' + (viva ? '?cuota=' + c + '&numeros=' + n + '&frecuencia=' + s.freq + '&primero=' + iso(primero) : '');
 
     var METAS = [
-      [tr('Le mariage'), tr('Votre san pour le mariage : versement le {f}.'), tr('Mettez de côté pour votre mariage sans emprunter.'), 'M4 14.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M10 14.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M7.2 7.5 9 5l1.8 2.5'],
-      [tr('Les études'), tr('Votre san pour les études : versement le {f}.'), tr('Mettez de côté pour les études sans emprunter.'), 'M2 9.5 12 4.5l10 5-10 5z M6 11.5v4.5c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.5 M21.5 9.7v5.3'],
-      [tr('Les vacances'), tr('Votre san pour les vacances : versement le {f}.'), tr('Mettez de côté pour vos vacances sans emprunter.'), 'M2.5 14.5h19l-2.6 5H5.1z M5.5 14.5v-4h13v4 M8 10.5v-3h5v3 M9.5 7.5V4.5h2v3 M8 12.5h.01 M12 12.5h.01 M16 12.5h.01'],
-      [tr('L’apport pour la voiture'), tr('Votre san pour la voiture : versement le {f}.'), tr('Réunissez l’apport de votre voiture sans emprunter.'), 'M5 17.5H3.5v-4.5l2-5h13l2 5v4.5H19 M9 17.5h6 M3.5 13h17 M5 17.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M15 17.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
-      [tr('La maison'), tr('Votre san pour la maison : versement le {f}.'), tr('Mettez de côté pour votre maison sans emprunter.'), 'M3 11.5 12 4l9 7.5 M5.5 9.5V20h13V9.5 M10 20v-5.5h4V20'],
-      [tr('Décembre'), tr('Votre san de décembre : versement le {f}.'), tr('Arrivez en décembre avec votre argent de côté.'), 'M3.5 8.5h17v4h-17z M5 12.5V20h14v-7.5 M12 8.5V20 M12 8.5C10.5 5 7 4.5 7 6.6 7 8.2 9.5 8.5 12 8.5c2.5 0 5-.3 5-1.9 0-2.1-3.5-1.6-5 1.9'],
-      [tr('Le commerce'), tr('Votre san pour le commerce : versement le {f}.'), tr('Mettez de côté pour votre commerce sans emprunter.'), 'M4 9.5 5.5 4.5h13L20 9.5 M4 9.5a2.67 2.67 0 0 0 5.33 0 2.67 2.67 0 0 0 5.34 0 2.67 2.67 0 0 0 5.33 0 M5.5 12v8h13v-8 M10 20v-5h4v5']
+      [tr('Le mariage'), tr('Votre san pour le mariage : versement le {f}.'), tr('Mettez de côté pour votre mariage sans emprunter.')],
+      [tr('Les études'), tr('Votre san pour les études : versement le {f}.'), tr('Mettez de côté pour les études sans emprunter.')],
+      [tr('Les vacances'), tr('Votre san pour les vacances : versement le {f}.'), tr('Mettez de côté pour vos vacances sans emprunter.')],
+      [tr('L’apport pour la voiture'), tr('Votre san pour la voiture : versement le {f}.'), tr('Réunissez l’apport de votre voiture sans emprunter.')],
+      [tr('La maison'), tr('Votre san pour la maison : versement le {f}.'), tr('Mettez de côté pour votre maison sans emprunter.')],
+      [tr('Décembre'), tr('Votre san de décembre : versement le {f}.'), tr('Arrivez en décembre avec votre argent de côté.')],
+      [tr('Le commerce'), tr('Votre san pour le commerce : versement le {f}.'), tr('Mettez de côté pour votre commerce sans emprunter.')]
     ];
     var meta = METAS[s.meta];
 
-    var GRUPOS = [
-      [tr('L’argent'), [
-        [tr('MiSan garde-t-il ou déplace-t-il l’argent ?'), tr('Non. Chaque paiement va directement d’une personne à une autre, comme toujours. MiSan ne fait que noter.')],
-        [tr('MiSan est-il une banque, une coopérative ou un organisme de crédit ?'), tr('Non. MiSan tient seulement les notes du san. Il ne prête pas, ne garde pas d’argent et ne garantit aucun paiement.')],
-        [tr('Alors, comment paie-t-on ?'), tr('Comme vous le faites déjà : virement, espèces ou ce que vous décidez. La personne qui paie le marque et, si elle a un justificatif, peut ajouter la photo ; celle qui reçoit confirme.')],
-        [tr('Et la commission de l’organisateur ?'), tr('Si l’organisateur prend une commission (de 1 % à 10 % de chaque versement), tout le monde la voit avant d’entrer. Elle est fixée avant l’arrivée des participants et ne peut plus changer ensuite. L’organisateur ne la prend pas sur son propre tour, et MiSan ne garde rien.')],
-        [tr('Et si quelqu’un ne paie pas ?'), tr('Tout le monde voit qui est à jour et qui ne l’est pas. MiSan ne réclame rien à personne et ne garantit aucun paiement : n’entrez que dans des sans de gens que vous connaissez.')],
-        [tr('Et si quelqu’un reçoit son versement puis arrête de payer ?'), tr('Son retard est visible par tous, et l’organisateur peut lui envoyer un rappel par WhatsApp. La suite, c’est le groupe qui la décide : MiSan ne recouvre pas de dettes.')],
-        [tr('Le justificatif prouve-t-il que l’argent est arrivé ?'), tr('Non. C’est une photo, elle peut être erronée. La personne qui reçoit doit vérifier sa banque avant de confirmer.')]
-      ]],
-      [tr('Le san'), [
-        [tr('Qu’est-ce qu’un san ?'), tr('Un groupe verse une cotisation fixe à intervalles réguliers et, à tour de rôle, chaque personne reçoit le total. C’est une tontine, appelée aussi sol en Haïti.')],
-        [tr('Qui peut préparer un san ?'), tr('Toute personne qui a un compte. Elle fixe la cotisation, les dates et les numéros, et invite les autres.')],
-        [tr('Puis-je avoir plusieurs numéros ?'), tr('Oui. Vous payez et recevez pour chacun de vos numéros.')],
-        [tr('Comment décide-t-on qui passe en premier ?'), tr('Le groupe se met d’accord. L’organisateur attribue les tours ou les tire au sort.')],
-        [tr('Puis-je reprendre mon san depuis Excel ou un cahier ?'), tr('Oui, même s’il a déjà commencé. Vous pouvez importer votre liste Excel ou la saisir en préparant le san.')],
-        [tr('Les dates doivent-elles être fixes ?'), tr('Non. Chaque semaine, deux fois par mois, chaque mois ou aux dates choisies par le groupe.')]
-      ]],
-      [tr('Votre compte'), [
-        [tr('Comment me connecter ?'), tr('Avec votre e-⁠mail. Vous recevez un code ; aucun mot de passe à retenir.')],
-        [tr('Mes proches doivent-ils télécharger quelque chose ou créer un compte ?'), tr('Rien à télécharger : ils entrent avec le lien que vous leur envoyez, depuis le navigateur du téléphone. La première fois, ils saisissent leur e-⁠mail et le code reçu.')],
-        [tr('Qui voit mes données ?'), tr('Les personnes de votre san voient votre nom, votre tour et si vos paiements sont envoyés ou confirmés. Votre compte de versement est visible par qui doit vous payer. Votre e-⁠mail n’est pas affiché.')],
-        [tr('Vendez-vous mes données ?'), tr('Non. Elles servent seulement à faire fonctionner le san, et une copie chiffrée est enregistrée chaque nuit.')],
-        [tr('Puis-je effacer mon compte ?'), tr('Oui, depuis votre profil, si vous n’avez ni san en cours ni paiement à clore.')],
-        [tr('Fonctionne-t-il sans Internet ?'), tr('Il faut Internet pour enregistrer les paiements.')],
-        [tr('Que faire si quelque chose ne colle pas ?'), tr('Dans l’appli, il y a « Signaler un problème ». Vous pouvez aussi écrire à soporte@misan.do.')],
-        [tr('Comment vous contacter ?'), tr('Pour une question ou une proposition commerciale, écrivez à info@misan.do.')],
-        [tr('Faut-il être majeur ?'), tr('Oui, 18 ans ou plus.')]
-      ]]
-    ];
-    var grupos = GRUPOS.map(function (g, i) {
-      return { label: g[0], pressed: String(s.grupo === i), pick: function () { setState({ grupo: i, abierta: 0 }); } };
+    /* los meses del san: los días de cobro, marcados. Con más de seis se ven seis (con el tuyo dentro) y un botón para verlos todos. */
+    var meses = [], miMes = 0, desde, total, TOPE = 6;
+    if (okF && !PRE) {
+      fechas.forEach(function (f, i) {
+        var u = meses[meses.length - 1];
+        while (!u || u.y !== f.getFullYear() || u.m !== f.getMonth()) {
+          var p = u ? new Date(u.y, u.m + 1, 1) : new Date(f.getFullYear(), f.getMonth(), 1);
+          u = { y: p.getFullYear(), m: p.getMonth(), cobros: {} };
+          meses.push(u);
+        }
+        u.cobros[f.getDate()] = i + 1;
+        if (i + 1 === k) miMes = meses.length - 1;
+      });
+    }
+    total = meses.length;
+    desde = Math.max(0, Math.min(miMes - 2, total - TOPE));
+    if (!s.todos && total > TOPE) meses = meses.slice(desde, desde + TOPE);
+    meses = meses.map(function (u, i) {
+      var dias = DIAS.map(function (d) { return { c: 's', n: d.charAt(0).toUpperCase() }; }), j, x;
+      for (j = new Date(u.y, u.m, 1).getDay(); j > 0; j--) dias.push({ c: '', n: '' });
+      for (j = 1, x = new Date(u.y, u.m + 1, 0).getDate(); j <= x; j++) {
+        var c2 = u.cobros[j];
+        dias.push({ c: c2 ? 'c ' + (c2 < k ? 'antes' : (c2 === k ? 'tu' : 'despues')) : '', n: j });
+      }
+      return { nombre: mayus(MESES[u.m]) + (u.y !== hoy.getFullYear() && (u.m === 0 || i === 0) && fechas[n - 1].getFullYear() !== fechas[0].getFullYear() ? ' ' + u.y : ''), dias: dias };
     });
-    var faq = GRUPOS[s.grupo][1].map(function (f, i) {
-      var open = s.abierta === i;
-      return { q: f[0], a: f[1], open: open, expanded: String(open), toggle: function () { setState({ abierta: open ? -1 : i }); } };
-    });
-    var mitad = Math.ceil(faq.length / 2);
+    function veces(x) { var r = []; while (r.length < x) r.push(1); return r; }
 
     return {
       resumen: tr('Exemple : {n} numéros à {c}, {cada}', { n: n, c: okC ? rd(c) : 'RD$—', cada: CADA[s.freq] }),
-      colsCel: n <= 5 ? n : (n <= 10 ? Math.ceil(n / 2) : 5),
-      colsPc: n <= 10 ? n : Math.ceil(n / 2),
+      colsCel: colsCel,
+      colsPc: colsPc,
+      talones: veces(Math.min(k - 1, 6)),
+      quedan: veces(Math.min(n - k, 4)),
+      diaCobro: ok ? fechas[k - 1].getDate() : '—',
+      meses: meses,
+      colsMes: meses.length === 6 || meses.length > 10 ? 6 : 5,
+      hayMas: total > TOPE,
+      todos: String(s.todos),
+      verTxt: s.todos ? tr('Voir moins de mois') : tr('Voir les {n} mois', { n: total }),
+      verMeses: function () { setState({ todos: !s.todos }); },
+      antesCls: 'antes-que' + (meses.length % 2 ? '' : ' fila'),
       turnos: turnos,
       antesTxt: antesTxt,
       resL: tr('Vous êtes au tour {k} sur {n}. Versement le', { k: k, n: n }),
-      fechaCobro: ok ? largo(fechas[k - 1]) : '—',
-      teLleganN: ok ? miles(llegan) : '—',
+      fechaCobro: ok ? deHoja(fechas[k - 1], hoy) : '—',
       teLlegan: ok ? rd(llegan) : '—',
       notaCobro: notaCobro,
       urlNuevo: urlNuevo,
-      barra1: tr('Tour {n}', { n: dos(k) }) + (ok ? ' · ' + tr('{f} {a}', { f: corta(fechas[k - 1]), a: fechas[k - 1].getFullYear() }) : ''),
+      barra1: tr('Tour {n}', { n: dos(k) }) + (viva ? ' · ' + tr('{f} {a}', { f: corta(fechas[k - 1]), a: fechas[k - 1].getFullYear() }) : ''),
       /* datos */
       numeros: n,
       menosOff: n <= 4,
@@ -387,8 +387,8 @@
       freqNota: freqNota,
       inicio: PRE ? '' : iso(primero),
       hoyIso: PRE ? null : iso(hoy),
-      fechaMal: String(pasada && !PRE),
-      fechaMsg: pasada && !PRE ? tr('Cette date est passée. Choisissez aujourd’hui ou plus tard pour le premier versement.') : '',
+      fechaMal: String(pasada),
+      fechaMsg: pasada ? tr('Cette date est passée. Choisissez aujourd’hui ou plus tard pour le premier versement.') : '',
       cambiaFecha: function (ev) { setState({ inicio: ev && ev.target ? ev.target.value : '' }); },
       comision: pct,
       comMenosOff: pct <= 0,
@@ -399,14 +399,10 @@
       notaComision: notaComision,
       /* metas y cierre */
       metas: METAS.map(function (mm, i) {
-        return { label: mm[0], icon: mm[3], pressed: String(s.meta === i), pick: function () { setState({ meta: i }); } };
+        return { label: mm[0], pressed: String(s.meta === i), pick: function () { setState({ meta: i }); } };
       }),
       fraseMetaA: meta[2],
-      cierreTxt: ok ? meta[1].replace('{f}', largo(fechas[k - 1])) : tr('Les comptes, sous les yeux de tous.'),
-      /* preguntas */
-      grupos: grupos,
-      faqA: faq.slice(0, mitad),
-      faqB: faq.slice(mitad)
+      cierreTxt: viva ? meta[1].replace('{f}', largo(fechas[k - 1])) : tr('Les comptes, sous les yeux de tous.')
     };
   }
 
@@ -485,13 +481,56 @@
     while (ac.length > bc.length) a.removeChild(a.lastChild);
   }
   var tpl = document.createElement('template');
-  function render() {
+  function repinta() {
     handlers = [];
     tpl.innerHTML = out(AST, renderVals());
     var nuevo = tpl.content;
     var ac = app.childNodes, bc = nuevo.childNodes, i;
     for (i = 0; i < bc.length; i++) { if (i < ac.length) sync(ac[i], bc[i]); else app.appendChild(bc[i].cloneNode(true)); }
     while (ac.length > bc.length) app.removeChild(app.lastChild);
+  }
+
+
+  /* ---------- el almanaque: la hoja vieja se arranca y cae; debajo ya está la nueva ---------- */
+  var quieto = PRE || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var vuela = app.querySelector('.vuela');
+  function hojaDeHoy() { return app.querySelector('.dia'); }
+  function suelta(hoja, espera) {
+    var d = document.createElement('div');
+    [].forEach.call(hoja.querySelectorAll('[aria-live]'), function (e) { e.removeAttribute('aria-live'); });
+    d.appendChild(hoja);
+    vuela.insertBefore(d, vuela.firstChild);
+    d.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'translateY(4%) rotate(-3deg)', opacity: 1, offset: .4 },
+      { transform: 'translate(-3%,34%) rotate(-8deg)', opacity: 1, offset: .75 },
+      { transform: 'translate(-5%,62%) rotate(-12deg)', opacity: 0 }
+    ], { duration: 380, delay: espera, easing: 'ease-in', fill: 'both' }).onfinish = function () { d.remove(); };
+  }
+  function puede() {
+    if (quieto || !vuela || !vuela.animate) return false;
+    var r = vuela.getBoundingClientRect();
+    return r.bottom > 0 && r.top < window.innerHeight;
+  }
+  function render() {
+    var antes = hojaDeHoy(), copia = antes.cloneNode(true), n = antes.querySelector('.res-fecha').textContent;
+    repinta();
+    if (puede() && hojaDeHoy().querySelector('.res-fecha').textContent !== n) {
+      while (vuela.lastChild) vuela.removeChild(vuela.lastChild); /* si se toca rápido, cae solo la última */
+      suelta(copia, 0);
+    }
+  }
+  /* Al abrir, una sola vez y en un segundo: pasan los días de los turnos de antes hasta llegar al tuyo. Solo cambia el número: lo
+     que se lee (tu fecha y lo que te llega) está desde el principio en todas las hojas. */
+  function abre() {
+    repinta();
+    if (!puede()) return;
+    var p = app.querySelectorAll('.puesto'), k = [].findIndex.call(p, function (e) { return e.getAttribute('aria-pressed') === 'true'; });
+    for (var i = Math.max(0, k - 4), v = 0; i < k; i++, v++) {
+      var h = hojaDeHoy().cloneNode(true), f = p[i].querySelector('.p-fecha').textContent;
+      h.querySelector('.j-d').textContent = f.replace(/\D/g, '');
+      suelta(h, 200 + v * 170);
+    }
   }
 
   app.addEventListener('click', function (ev) {
@@ -505,7 +544,7 @@
   app.addEventListener('focusout', function (ev) {
     if (ev.target && ev.target.id === 'otro-monto') { setTimeout(render, 0); }
   });
-  render();
+  abre();
 })();
 
 /* Celular: la barra de abajo («Arma tu san gratis», con tu turno y lo que te llega) aparece cuando no se ve ningún
@@ -513,7 +552,7 @@
 (function () {
   'use strict';
   var d = document.documentElement;
-  if (!('IntersectionObserver' in window)) return;
+  if (window.__MISAN_PRE__ || !('IntersectionObserver' in window)) return;
   var vistos = [];
   var io = new IntersectionObserver(function (es) {
     es.forEach(function (e) {
@@ -526,15 +565,36 @@
   [].forEach.call(document.querySelectorAll('[data-cta]'), function (el) { io.observe(el); });
 })();
 
+/* Preguntas: están todas escritas en la página (y sin JavaScript se ven todas); aquí solo se cambia de tema. */
+(function () {
+  'use strict';
+  var temas = [].slice.call(document.querySelectorAll('.tema')), grupos = document.querySelectorAll('.faq-g');
+  temas.forEach(function (b, i) {
+    b.addEventListener('click', function () {
+      temas.forEach(function (x, n) {
+        x.setAttribute('aria-pressed', String(n === i));
+        grupos[n].classList.toggle('ve', n === i);
+      });
+      [].forEach.call(document.querySelectorAll('.faq'), function (f) { f.open = false; });
+      grupos[i].querySelector('.faq').open = true;
+    });
+  });
+  /* el desplegable de idioma se cierra al tocar fuera o con Escape */
+  var idi = document.querySelector('details.idi');
+  if (!idi) return;
+  document.addEventListener('click', function (ev) { if (!idi.contains(ev.target)) idi.open = false; });
+  idi.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && idi.open) { idi.open = false; idi.querySelector('summary').focus(); } });
+})();
+
 /* Vídeos de «Cómo funciona»: en computadora sale el horizontal si lo hay; en celular, el vertical. Nada se descarga
    hasta tocar. Si un vídeo no carga, se dice y se puede intentar otra vez. */
 (function () {
   'use strict';
   var v = document.getElementById('vd-video'), b = document.getElementById('vd-play'), err = document.getElementById('vd-error');
-  if (!v || !b) return;
+  if (!v || !b || window.__MISAN_PRE__) return;
   var escena = v.parentNode;
   var items = [].slice.call(document.querySelectorAll('.vd-item'));
-  var pc = window.matchMedia ? matchMedia('(min-width:1024px)') : { matches: false };
+  var pc = window.matchMedia ? matchMedia('(min-width:68.75em)') : { matches: false };
   var quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   var fallo = false;
   /* Subtítulos: solo los vídeos con data-sub-*. En /en/ y /fr/ salen encendidos (los vídeos están en español); en la página

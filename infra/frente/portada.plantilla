@@ -2,7 +2,7 @@
 # La portada (sitio estático, sin API ni CORS) se sirve desde /srv/web/__ENTORNO__/portada/actual,
 # un enlace a la versión publicada con desplegar_portada.sh. Mientras no haya versión: 302 a la app.
 # /android/* se sirve SIEMPRE (haya o no portada) desde /srv/web/__ENTORNO__/android (publicar_apk.sh):
-# solo ultima.json, las 3 letras de la marca (fuentes/*.woff2), las páginas de novedades (/android/, /android/en/, /android/fr/; las escribe publicar_apk.sh) y
+# solo ultima.json, las 2 letras de la marca (fuentes/*.woff2), las páginas de novedades (/android/, /android/en/, /android/fr/; las escribe publicar_apk.sh) y
 # MiSan-N.N.N-N.apk; lo demás da 404 (sin listado de carpeta, sin caer en la portada ni en la app).
 
 __PORTADA_HOST__ {
@@ -106,7 +106,9 @@ __PORTADA_HOST__ {
 		@indice path / /en/ /fr/
 		@sinbarra path_regexp sinbarra ^/(en|fr)$
 		@apk path_regexp apk ^/MiSan-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+\.apk$
-		@fuente path_regexp fuente ^/fuentes/(fraunces-600|plexsans-400|plexsans-600)-v[0-9]+\.woff2$
+		# Las letras de la portada (nombre con huella). Las tres «-v1» son las de antes: se siguen sirviendo, de lo que ya
+		# hay en el servidor, a la página publicada con el diseño viejo hasta que se rehaga (publicar_apk.sh --pagina).
+		@fuente path_regexp fuente ^/fuentes/((sofia-titulos|sofia-texto)\.[0-9a-f]{8}|(fraunces-600|plexsans-400|plexsans-600)-v1)\.woff2$
 		handle @ultima {
 			header Cache-Control "no-store"
 			header Content-Type "application/json"
