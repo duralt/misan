@@ -30,7 +30,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = "http://127.0.0.1:%d" % srv.server_address[1]
 CAP = pathlib.Path(sys.argv[2]) if sys.argv[1:2] == ["--capturas"] else None
 LOC = {"es": "es-DO", "en": "en-US", "fr": "fr-FR"}
-AHORA = "2027-01-08T10:00:00"
+AHORA = "2026-12-24T10:00:00"
 fallos, bien = [], 0
 
 
@@ -257,11 +257,11 @@ def almanaque(b):
     ctx.close()
     for ancho in (390, 1280):
         ctx, pg = abre(b, "/", "es", ancho, quieto=False)
-        exige(pg.locator(".vuela>div").count() == 4 and pg.locator(".res-fecha").inner_text().replace("\u00a0", " ") == "jueves 15 de abril", "al abrir pasan cuatro hojas y la fecha ya se lee")
+        exige(pg.locator(".vuela>div").count() == 4 and pg.locator(".res-fecha").first.inner_text().replace("\u00a0", " ") == "jueves 15 de abril", "al abrir pasan cuatro hojas y la fecha ya se lee")
         pg.wait_for_timeout(1500)
         exige(pg.locator(".vuela>div").count() == 0, "las hojas se van solas")
         pg.locator(".puesto").nth(8).click()
-        exige(pg.locator(".vuela>div").count() == 1 and pg.locator(".j-d").last.inner_text() == "15", "al tocar un turno cae la hoja de antes")
+        exige(pg.locator(".vuela>div").count() == 1 and pg.locator(".j-d").first.inner_text() == "15", "al tocar un turno cae la hoja de antes")
         d = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
         exige(d[0] == d[1] and not pg.errores, "a %d, con la hoja cayendo: %s %s" % (ancho, d, pg.errores))
         ctx.close()
@@ -396,8 +396,10 @@ def accesible(b):
 # Texto que se sale de la pantalla, de su botón o de una caja que recorta.
 CORTES = """()=>{const m=[],W=document.documentElement.clientWidth;const w=document.createTreeWalker(document.body,4);let t;
   while(t=w.nextNode()){const e=t.parentElement;if(!t.nodeValue.trim()||!e.checkVisibility({visibilityProperty:true})||e.closest('.oculto,.idi-n,.sr,.salta,svg,script,style'))continue;
-    const g=document.createRange();g.selectNodeContents(t);
-    for(const r of g.getClientRects()){let malo=r.right>W+.5||r.left<-.5;
+    const s=getComputedStyle(e),g=document.createRange();g.selectNodeContents(t);
+    for(const x of g.getClientRects()){
+      /* con un interlineado menor que la letra, la caja del texto es más alta que su renglón: se mide el renglón */
+      const de=Math.max(0,(x.height-(parseFloat(s.lineHeight)||x.height))/2),r={left:x.left,right:x.right,top:x.top+de,bottom:x.bottom-de};let malo=r.right>W+.5||r.left<-.5;
       for(let c=e;c&&c!==document.body&&!malo;c=c.parentElement){const o=getComputedStyle(c);
         if(c.matches('button,a.boton,a.entrar,.btn,.hoja,.paso,.chip,.otro')||o.overflowX!=='visible'){const q=c.getBoundingClientRect();malo=r.right>q.right+.5||r.left<q.left-.5||r.bottom>q.bottom+4||r.top<q.top-4}}
       if(malo){m.push(t.nodeValue.trim().slice(0,40));break}}}

@@ -261,8 +261,6 @@ def bloque(tipo, idioma, pagina):
             r.append('<meta property="og:locale" content="%s">' % LOCALE[idioma])
         r += ['<meta property="og:locale:alternate" content="%s">' % LOCALE[i] for i in NOMBRE if i != idioma]
         r.append(ICONOS)
-        if pagina == "":
-            r.append('<script type="application/ld+json">%s</script>' % datos_estructurados(idioma))
         raiz = {"": "", "encuesta/": "../"}.get(pagina, "/") if idioma == "es" else "/"
         r += ['<link rel="preload" as="font" type="font/woff2" href="%sfuentes/%s" crossorigin>' % (raiz, f) for f in precarga(pagina)]
         if pagina in CRITICO:
@@ -270,13 +268,16 @@ def bloque(tipo, idioma, pagina):
         else:
             r.append('<link rel="stylesheet" href="%srecursos/%s">' % (raiz, recursos()["comun.css"]))
         return "\n".join(r)
+    if tipo == "datos":  # al final del <body>: en el <head>, sus 6 KB atrasaban el primer pintado en una red lenta
+        return '<script type="application/ld+json">%s</script>' % datos_estructurados(idioma)
     if tipo in ("arriba", "pie"):
         r = "".join('<a href="%s" lang="%s" hreflang="%s"%s>%s</a>'
                     % (ruta(i, pagina), i, i, ' aria-current="true"' if i == idioma else "", NOMBRE[i]) for i in NOMBRE)
         if tipo == "pie":
             return '<nav class="idi idi-pie" aria-label="%s">%s</nav>' % (ETIQUETA[idioma], r)
         # un desplegable que funciona sin JavaScript
-        return '<details class="idi"><summary aria-label="%s%s: %s">%s</summary><div>%s</div></details>' % (ETIQUETA[idioma], "\u00a0" if idioma == "fr" else "", NOMBRE[idioma], idioma.upper(), r)
+        return '<details class="idi"><summary><span aria-hidden="true">%s</span><span class="oculto">%s%s: %s</span></summary><div>%s</div></details>' % (
+            idioma.upper(), ETIQUETA[idioma], "\u00a0" if idioma == "fr" else "", NOMBRE[idioma], r)
     # aviso: solo en español, si el navegador prefiere inglés o francés. No redirige ni usa cookies.
     if idioma != "es":
         return ""
