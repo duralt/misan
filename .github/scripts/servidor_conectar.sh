@@ -36,7 +36,11 @@ if ! ssh-keygen -y -f ~/.ssh/misan_servidor >/dev/null 2>&1; then
 fi
 
 if [ -n "${VPS_HOST_KEY:-}" ]; then
-  printf '%s\n' "$VPS_HOST_KEY" >> ~/.ssh/known_hosts
+  # Admite la línea completa de known_hosts o solo la llave pública («ssh-ed25519 AAAA…»): en ese caso se le antepone el servidor.
+  case "$VPS_HOST_KEY" in
+    ssh-*|ecdsa-*) if [ "$PUERTO" = "22" ]; then printf '%s %s\n' "$HOST" "$VPS_HOST_KEY" >> ~/.ssh/known_hosts; else printf '[%s]:%s %s\n' "$HOST" "$PUERTO" "$VPS_HOST_KEY" >> ~/.ssh/known_hosts; fi ;;
+    *) printf '%s\n' "$VPS_HOST_KEY" >> ~/.ssh/known_hosts ;;
+  esac
 else
   if ! ssh-keyscan -T 15 -p "$PUERTO" -t ed25519 "$HOST" > ~/.ssh/misan_huella 2>/dev/null || [ ! -s ~/.ssh/misan_huella ]; then
     echo "::error::No se pudo alcanzar el servidor por SSH"
