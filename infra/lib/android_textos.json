@@ -1,6 +1,8 @@
 {
   "es": {
     "LANG": "es",
+    "CODIGO": "ES",
+    "IDIOMA_ACTUAL": "Idioma: Español",
     "LOCALE": "es_DO",
     "TITULO": "MiSan para Android",
     "DESC": "Lo nuevo y lo arreglado en MiSan",
@@ -22,12 +24,15 @@
     "PASO3": "Si Android lo pide, permite instalar desde el navegador.",
     "PASO4": "Si Android avisa que la app no es segura, toca «Instalar de todas formas». Es MiSan: va firmada siempre con la misma llave.",
     "HECHO": "Hecho en República Dominicana",
+    "NOBANCO": "MiSan no es un banco, una cooperativa ni una financiera: lleva las anotaciones de tu san y nunca guarda, presta ni garantiza dinero.",
     "ENLACES": "Enlaces",
     "TERMINOS": "Términos",
     "PRIVACIDAD": "Privacidad"
   },
   "en": {
     "LANG": "en",
+    "CODIGO": "EN",
+    "IDIOMA_ACTUAL": "Language: English",
     "LOCALE": "en_US",
     "TITULO": "MiSan for Android",
     "DESC": "What’s new and fixed in MiSan",
@@ -49,12 +54,15 @@
     "PASO3": "If Android asks, allow installing from your browser.",
     "PASO4": "If Android warns that the app isn’t safe, tap “Install anyway”. It’s MiSan: it is always signed with the same key.",
     "HECHO": "Made in the Dominican Republic",
+    "NOBANCO": "MiSan is not a bank, a credit union or a lender: it keeps your san’s records and never holds, lends or guarantees money.",
     "ENLACES": "Links",
     "TERMINOS": "Terms",
     "PRIVACIDAD": "Privacy"
   },
   "fr": {
     "LANG": "fr",
+    "CODIGO": "FR",
+    "IDIOMA_ACTUAL": "Langue : Français",
     "LOCALE": "fr_FR",
     "TITULO": "MiSan pour Android",
     "DESC": "Nouveautés et corrections de MiSan",
@@ -76,6 +84,7 @@
     "PASO3": "Si Android le demande, autorisez l’installation depuis le navigateur.",
     "PASO4": "Si Android signale que l’application n’est pas sûre, touchez « Installer quand même ». C’est MiSan : elle est toujours signée avec la même clé.",
     "HECHO": "Fait en République dominicaine",
+    "NOBANCO": "MiSan n’est ni une banque, ni une coopérative, ni un organisme de crédit : il tient les notes de votre san et ne garde, ne prête ni ne garantit jamais d’argent.",
     "ENLACES": "Liens",
     "TERMINOS": "Conditions",
     "PRIVACIDAD": "Confidentialité"

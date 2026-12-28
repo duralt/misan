@@ -104,6 +104,6 @@ __APP_HOST__ {
 	handle {
 		header Cache-Control "no-store"
 		header Content-Type "text/html; charset=utf-8"
-		respond "<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>MiSan</title><body style='font-family:sans-serif;text-align:center;padding:4rem 1rem'><h1>MiSan se está preparando</h1><p>Vuelve en unos minutos.</p></body></html>" 503
+		respond "<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>MiSan</title><meta name=theme-color content='#A8341F'><body style='margin:0;background:#A8341F;color:#FFFCFA;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:4rem 1rem'><h1>MiSan se está preparando</h1><p>Vuelve en unos minutos.</p></body></html>" 503
 	}
 }

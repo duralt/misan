@@ -1333,12 +1333,12 @@ fase_dos() {
     bien "android: la CSP de /android/ trae font-src 'self' y la página trae «Primera vez» abierto con el paso de «Instalar de todas formas»"
   else mal "android: falta font-src 'self' en la CSP, o «Primera vez» no sale abierto, o falta el paso de «Instalar de todas formas»"; fi
   local fu fok=1
-  for fu in fraunces-600-v1 plexsans-400-v1 plexsans-600-v1; do
+  for fu in sofia-titulos.446123da sofia-texto.25a1bb6f; do
     "${rcurl[@]}" -o "$TMP/f.woff2" -D "$TMP/f.txt" "https://${POR2}/android/fuentes/$fu.woff2" 2>/dev/null
     [[ "$(head -n1 "$TMP/f.txt" | tr -d '\r' | awk '{print $2}')" == "200" && "$(cabecera_de Content-Type "$TMP/f.txt")" == "font/woff2" \
        && "$(cabecera_de Cache-Control "$TMP/f.txt")" == "public, max-age=31536000, immutable" && "$(head -c4 "$TMP/f.woff2")" == "wOF2" ]] || { fok=0; mal "android: fuentes/$fu.woff2 no sale 200, font/woff2, un año immutable y con firma wOF2"; }
   done
-  [[ "$fok" == 1 ]] && bien "android: las 3 letras de la marca salen de /android/fuentes/ (200, font/woff2, un año immutable, woff2 de verdad)"
+  [[ "$fok" == 1 ]] && bien "android: las 2 letras de la marca salen de /android/fuentes/ (200, font/woff2, un año immutable, woff2 de verdad)"
   c=$("${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${POR2}/android/fuentes/otra-v1.woff2" 2>/dev/null); [[ "$c" == "404" ]] && bien "android: una fuente que no es del contrato da 404" || mal "android: /android/fuentes/otra-v1.woff2 dio $c (se esperaba 404)"
   "${rcurl[@]}" -o "$TMP/u2.json" "https://${POR2}/android/ultima.json" 2>/dev/null
   if [[ "$(jq -r '[.version, .compilacion, .url, .notas, .apk, .fecha, (.peso_mb | type)] | map(tostring) | join("|")' "$TMP/u2.json" 2>/dev/null)" == "1.0.1|6|${pag_url}|${pag_url}|https://${POR2}/android/MiSan-1.0.1-6.apk|2026-12-19|number" \
@@ -1367,7 +1367,7 @@ fase_dos() {
   else mal "android: la página tras --pagina no es la esperada"; fi
   [[ "$(sha256sum "$FRENTE_WEB/$E2/android/ultima.json")" == "$ult_antes" && "$(sha256sum "$FRENTE_WEB/$E2/android/MiSan-1.0.2-7.apk")" == "$apk_antes" ]] \
     && bien "android: --pagina no tocó el .apk ni ultima.json" || mal "android: --pagina cambió el .apk o ultima.json"
-  "${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${POR2}/android/fuentes/fraunces-600-v1.woff2" 2>/dev/null | grep -q '^200$' && bien "android: tras --pagina las letras siguen en su sitio" || mal "android: tras --pagina falta una letra"
+  "${rcurl[@]}" -o /dev/null -w '%{http_code}' "https://${POR2}/android/fuentes/sofia-texto.25a1bb6f.woff2" 2>/dev/null | grep -q '^200$' && bien "android: tras --pagina las letras siguen en su sitio" || mal "android: tras --pagina falta una letra"
 
   # 8) Borrar el de prueba MIENTRAS se piden páginas seguidas al real: ninguna debe fallar
   : > "$TMP/golpes.txt"
