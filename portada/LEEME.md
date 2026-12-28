@@ -6,7 +6,7 @@ No usa frameworks, compilación, analítica ni cookies. **Nada externo**: las fu
 - **Diseño: «El almanaque»** (0.45.8; maqueta en `docs/maquetas/0456-portada-almanaque/`). Tu fecha es la hoja de hoy de un taco: rectas,
   sin esquinas redondas ni sombras; naranja lleno solo arriba y en el cierre, y papel, crema y tinta en medio.
 - **Colores** (`:root` de `comun.css`): `--naranja` `#A8341F`, el exacto de la app, elegido por el dueño; `--papel` `#FFFCFA`, `--mesa` `#F7F2EE`, `--tinta`
-  `#241612`, `--gris` `#6E5148`, `--linea` `#EAD9CF`, `--raya` `#D5BFB3`, `--ambar` `#F2B33D`. Con el naranja: papel 6.6:1, crema 6.1:1. El ámbar no es texto
+  `#241612`, `--gris` `#6E5148`, `--linea` `#EAD9CF`, `--raya` `#D5BFB3`, `--ambar` `#F2B33D`. Con el naranja: papel 6.5:1, crema 5.9:1. El ámbar no es texto
   sobre naranja (3.6:1): solo adorno. El gris no va sobre naranja ni tinta.
 - Un solo DOM para celular y computadora. **Menos de 1100 px (68.75em)**: una columna de 680 px. **Desde ahí**: escritorio (1280 px). Los cortes van
   en `em`: con la letra del navegador agrandada, una computadora usa la columna. `solo-pc` es lo que solo existe en escritorio.

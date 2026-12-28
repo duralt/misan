@@ -401,4 +401,4 @@ html:not(.js) .temas,.js .faq-g:not(.ve),.js .faq-g>h3{display:none}
  .js .pie-sitio,.pie-sitio{padding:44px 0 56px}
  .js .barra{display:none}
 }
-@media (min-width:68.75em) and (max-width:77em){h1{font-size:5.5rem}.hero{grid-template-columns:minmax(0,1fr) 460px;column-gap:40px}.j-d{font-size:18.125rem;min-width:232px}.dia{min-height:232px}.meta-frase{font-size:7.25rem}.hoy h2{font-size:10rem}.cierre-t{font-size:7rem}}
+@media (min-width:68.75em) and (max-width:77em){h1{font-size:5.5rem}.hero{grid-template-columns:minmax(0,1fr) 460px;column-gap:40px}.j-d{font-size:18.125rem;min-width:232px}.dia{min-height:232px}.meta-frase{font-size:7.25rem}.hoy h2{font-size:10rem}.cierre-t{font-size:7rem}.ronda{grid-template-columns:repeat(var(--cols-cel),minmax(0,1fr))}.puesto.fin-pc{border-right-color:var(--linea)}.puesto.fin-cel{border-right-color:transparent}.p-fecha,.p-fecha:not(:lang(es)){font-size:.78125rem}}
