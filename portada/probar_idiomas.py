@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Pruebas de las 12 páginas públicas (es, en, fr) con Playwright + chromium. No sale nada a internet.
 Además: la página sin JavaScript y lo que se baja en la segunda página, axe, zonas táctiles de 44 px, «Saltar al contenido», letra del navegador al 150 %, 404.html, íconos y datos para buscadores.
-Uso: python3 portada/probar_idiomas.py [--capturas CARPETA]. NO es parte del sitio (no se publica)."""
+Uso: python3 portada/probar_idiomas.py [--capturas CARPETA]
+     python3 portada/probar_idiomas.py --repintar   vuelve a escribir #app en index.html desde TPL (recursos/portada.<huella>.js); después, traducir.py
+NO es parte del sitio (no se publica)."""
 import functools, http.server, json, pathlib, re, sys, threading
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import sync_playwright
@@ -28,7 +30,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = "http://127.0.0.1:%d" % srv.server_address[1]
 CAP = pathlib.Path(sys.argv[2]) if sys.argv[1:2] == ["--capturas"] else None
 LOC = {"es": "es-DO", "en": "en-US", "fr": "fr-FR"}
-AHORA = "2026-12-24T10:00:00"
+AHORA = "2027-01-08T10:00:00"
 fallos, bien = [], 0
 
 
@@ -60,6 +62,26 @@ def abre(b, url, idioma="es", ancho=390, alto=844, quieto=True, pre=False):
     pg.goto(BASE + url)
     pg.wait_for_timeout(150)
     return ctx, pg
+
+
+def repintar():
+    """#app de la portada en español = TPL pintada con el estado inicial en modo PRE. Los bloques data-fijo quedan como están."""
+    r = RAIZ / "index.html"
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        ctx, pg = abre(b, "/", pre=True)
+        assert not pg.errores, pg.errores
+        app = pg.evaluate("document.getElementById('app').innerHTML")
+        b.close()
+    src = r.read_text(encoding="utf-8")
+    a, z = src.index('<div id="app">') + len('<div id="app">'), src.rindex('</div>\n<script defer src="recursos/portada.')
+    r.write_text(src[:a] + re.sub(r"\n{3,}", "\n\n", re.sub(r"\n\n(?=<(?:button|/div))", "\n", app)) + src[z:], encoding="utf-8")
+    print("Escrito portada/index.html. Ahora corre: python3 -I portada/traducir.py")
+
+
+if sys.argv[1:2] == ["--repintar"]:
+    repintar()
+    sys.exit(0)
 
 
 def paginas(b):
@@ -107,21 +129,26 @@ def coherencia(b):
 
 
 def liviana(b):
-    """Sin JavaScript se lee todo y la película enseña su cuadro final; y la segunda página solo baja su HTML."""
+    """Sin JavaScript se lee todo y el almanaque enseña el ejemplo; y la segunda página solo baja su HTML."""
     for i in LOC:
-        for ancho, caja in ((390, ".e-escena"), (1280, ".e-ancha")):
+        for ancho in (390, 1280):
             ctx = b.new_context(viewport={"width": ancho, "height": 844}, locale=LOC[i], java_script_enabled=False)
             pg = ctx.new_page()
             pg.goto(BASE + traducir.ruta(i, ""))
-            pg.locator("#peli").scroll_into_view_if_needed()
-            pg.wait_for_timeout(400)
-            foto = pg.locator(caja + " img")
-            exige(foto.is_visible() and foto.bounding_box()["height"] > 380 and foto.evaluate("e=>e.naturalWidth") > 700, "%s a %d sin JavaScript: el cuadro final de la película" % (i, ancho))
-            exige(pg.locator("h1").is_visible() and pg.locator("#fortalezas li").count() == 6 and pg.locator(".faq-q").count() > 5 and pg.locator("footer nav a").count() == 5,
+            exige(pg.locator(".j-d").is_visible() and pg.locator(".j-d").inner_text() == "15" and "15" in pg.locator(".res-fecha").inner_text()
+                  and pg.locator(".res-llegan").inner_text().endswith("RD$9,000") and pg.locator(".talones").first.locator("i").count() == 6,
+                  "%s a %d sin JavaScript: el almanaque debe enseñar el ejemplo" % (i, ancho))
+            exige([pg.locator(".puesto").count(), pg.locator(".puesto.tu .p-num").inner_text()] == [10, "7"], "%s a %d sin JavaScript: los turnos" % (i, ancho))
+            exige(pg.locator("h1").is_visible() and pg.locator("#fortalezas li").count() == 6 and pg.locator("footer nav:not(.idi) a").count() == 5,
                   "%s a %d sin JavaScript: falta contenido" % (i, ancho))
+            exige(all(q.is_visible() for q in pg.locator(".faq-q").all()) and pg.locator(".faq-q").count() == 22 and not pg.locator(".temas").is_visible()
+                  and [x.is_visible() for x in pg.locator(".faq-g>h3").all()] == [True] * 3, "%s a %d sin JavaScript: las 22 preguntas, con el título de cada tema" % (i, ancho))
+            pg.locator(".faq-q").last.click()
+            exige(pg.locator(".faq-a").last.is_visible(), "%s a %d sin JavaScript: las respuestas se abren" % (i, ancho))
+            pg.locator("details.idi summary").click()
+            exige(pg.locator("details.idi a").nth(2).is_visible(), "%s a %d sin JavaScript: el idioma se puede cambiar" % (i, ancho))
             ctx.close()
         ctx, pg = abre(b, traducir.ruta(i, ""), i, quieto=False)
-        exige(pg.locator("#peli svg[viewBox]").count() > 2 and pg.locator("#peli noscript").count() == 0, i + ": las escenas de la película")
         pg.wait_for_load_state("networkidle")
         vistos = set(pg.evaluate("performance.getEntriesByType('resource').map(r=>r.name)"))
         for pag in traducir.LEGALES:
@@ -135,7 +162,7 @@ def primera_vista(b):
     """Con el CSS en línea (antes de que lleguen las hojas completas) lo de arriba ya está en su sitio: ni parpadeo ni saltos."""
     CAJAS = """s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).map(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);
       return [e.className||e.nodeName,...[r.x,r.y,r.width,r.height].map(Math.round),c.color,c.backgroundColor,c.fontSize,c.fontWeight].join(' ')})"""
-    for pag, sel in (("", "header,header *:not(svg *),.hero-txt *,.hoja>:not(.datos),.hoja>:not(.datos) *:not(svg *)"), ("encuesta/", "header,header *:not(svg *)")):
+    for pag, sel in (("", "header,header *:not(svg *),.hero,.hero *:not(svg *),.franja-f *"), ("encuesta/", "header,header *:not(svg *)")):
         for i in LOC:
             for ancho in (360, 390, 1280):
                 visto = []
@@ -153,9 +180,9 @@ def primera_vista(b):
 
 
 ESPERA = {
-    "en": {"fecha": "April 7, 2027", "corta": "Feb 7", "freq": "Payouts are monthly, on the 7th.", "llegan": "You get RD$20,000",
+    "en": {"fecha": "Wednesday, April 7", "corta": "Feb 7", "freq": "Payouts are monthly, on the 7th.", "llegan": "You get RD$20,000",
            "barra": "Turn 04 · Apr 7, 2027", "com": "With a 10% commission, RD$2,500 comes off every turn except the organizer’s: RD$2,500 × 9 = RD$22,500 over the whole san. Everyone sees it before joining."},
-    "fr": {"fecha": "7 avril 2027", "corta": "7 févr.", "freq": "Un versement par mois, le 7.", "llegan": "Vous recevez RD$20,000",
+    "fr": {"fecha": "mercredi 7 avril", "corta": "7 févr.", "freq": "Un versement par mois, le 7.", "llegan": "Vous recevez RD$20,000",
            "barra": "Tour 04 · 7 avr. 2027", "com": "Avec 10\u00a0% de commission, RD$2,500 sont déduits de chaque tour, sauf celui de l’organisateur\u00a0: RD$2,500 × 9 = RD$22,500 sur tout le san. Tout le monde la voit avant d’entrer."},
 }
 
@@ -176,15 +203,16 @@ def calculadora(b):
         pg.locator(".c-freq .chip").nth(2).click()
         pg.fill("#primer-cobro", "2027-01-07")
         pg.locator(".puesto").nth(3).click()
-        exige(texto(pg, ".res-llegan").replace(" 22", "22").endswith("22,500"), "%s: sin comisión: %s" % (i, texto(pg, ".res-llegan")))
+        exige(texto(pg, ".res-llegan").endswith("RD$22,500"), "%s: sin comisión: %s" % (i, texto(pg, ".res-llegan")))
         for _ in range(10):
             pg.locator(".c-com .mas").click()
-        exige(texto(pg, ".res-fecha") == e["fecha"], "%s: fecha %s" % (i, texto(pg, ".res-fecha")))
+        exige(texto(pg, ".res-fecha").replace("\u00a0", " ") == e["fecha"], "%s: fecha %s" % (i, texto(pg, ".res-fecha")))
         exige(re.sub(r"RD\$\s+", "RD$", texto(pg, ".res-llegan")) == e["llegan"], "%s: llegan %s" % (i, texto(pg, ".res-llegan")))
         exige(texto(pg, ".c-freq p") == e["freq"], "%s: frecuencia %s" % (i, texto(pg, ".c-freq p")))
         exige(pg.locator(".p-fecha").nth(1).inner_text() == e["corta"], "%s: corta %s" % (i, pg.locator(".p-fecha").nth(1).inner_text()))
         exige(pg.locator(".barra-1").text_content() == e["barra"], "%s: barra %s" % (i, pg.locator(".barra-1").text_content()))
         exige(pg.locator(".notas p").nth(1).inner_text() == e["com"], "%s: comisión %s" % (i, pg.locator(".notas p").nth(1).inner_text()))
+        exige(pg.locator(".j-d").inner_text() == "7" and pg.locator(".dias .tu").all_inner_texts() == ["7"], i + ": la hoja y el mes marcan tu fecha")
         exige("cuota=2500&numeros=10&frecuencia=mensual&primero=2027-01-07" in pg.locator("[data-cta]").first.get_attribute("href"), i + ": enlace a la app")
         # los códigos son los mismos en todos los idiomas y no queda español en ningún estado
         for f in range(3):
@@ -200,17 +228,62 @@ def calculadora(b):
             mira()
         pg.fill("#otro-monto", "0")
         mira()
-        for g in range(3):
-            pg.locator(".tema").nth(g).click()
-            for q in range(pg.locator(".faq-q").count()):
-                if pg.locator(".faq-q").nth(q).get_attribute("aria-expanded") == "false":
-                    pg.locator(".faq-q").nth(q).click()
-                mira()
         malos = [(traducir.queda_espanol(t, i), t.strip()) for t in vistos if t.strip() not in traducir.FIJOS and traducir.queda_espanol(t, i)]
         exige(not malos, "%s: español al usar la calculadora: %s" % (i, malos[:4]))
         d = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
         exige(d[0] == d[1] and not pg.errores, "%s: tras usarla: %s %s" % (i, d, pg.errores))
         ctx.close()
+
+
+def almanaque(b):
+    """Tocar un turno cambia la hoja, la fecha y el monto; al abrir pasan unas hojas y se quedan en tu fecha; con «reducir movimiento», ninguna."""
+    ctx, pg = abre(b, "/", "es")
+    exige(pg.locator(".vuela>div").count() == 0, "con «reducir movimiento» no cae ninguna hoja")
+    for n, dia, fecha, talones, quedan in ((1, "15", "viernes 15 de enero", 0, 4), (4, "28", "domingo 28 de febrero", 3, 4), (10, "30", "domingo 30 de mayo", 6, 0)):
+        pg.locator(".puesto").nth(n - 1).click()
+        visto = [pg.locator(".j-d").inner_text(), texto(pg, ".res-fecha").replace("\u00a0", " "), pg.locator(".taco .talones i").count(), pg.locator(".quedan i").count(),
+                 pg.locator(".puesto[aria-pressed=true] .p-num").inner_text(), pg.locator(".dias .tu").inner_text()]
+        exige(visto == [dia, fecha, talones, quedan, str(n), dia], "turno %d: %s" % (n, visto))
+    pg.locator(".c-freq .chip").nth(2).click()  # mensual, 10 meses: se ven seis, con el tuyo, y un botón para los demás
+    exige([pg.locator(".mes").count(), pg.locator(".dias .tu").count()] == [6, 1], "seis meses, con el tuyo dentro")
+    pg.locator(".ver-m").click()
+    exige([pg.locator(".mes").count(), pg.locator(".dias .c").count(), pg.locator(".ver-m").get_attribute("aria-expanded")] == [10, 10, "true"], "todos los meses")
+    for _ in range(10):
+        pg.locator(".c-num .mas").click()
+    pg.locator(".puesto").nth(19).click()
+    exige(texto(pg, ".res-fecha").endswith("de 2028"), "si falta casi un año, la fecha lleva el año: " + texto(pg, ".res-fecha"))
+    d = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    exige(d[0] == d[1] and not pg.errores, "20 turnos: %s %s" % (d, pg.errores))
+    ctx.close()
+    for ancho in (390, 1280):
+        ctx, pg = abre(b, "/", "es", ancho, quieto=False)
+        exige(pg.locator(".vuela>div").count() == 4 and pg.locator(".res-fecha").inner_text().replace("\u00a0", " ") == "jueves 15 de abril", "al abrir pasan cuatro hojas y la fecha ya se lee")
+        pg.wait_for_timeout(1500)
+        exige(pg.locator(".vuela>div").count() == 0, "las hojas se van solas")
+        pg.locator(".puesto").nth(8).click()
+        exige(pg.locator(".vuela>div").count() == 1 and pg.locator(".j-d").last.inner_text() == "15", "al tocar un turno cae la hoja de antes")
+        d = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        exige(d[0] == d[1] and not pg.errores, "a %d, con la hoja cayendo: %s %s" % (ancho, d, pg.errores))
+        ctx.close()
+
+
+def desplegable(b):
+    """El selector de idioma de arriba: se abre, cabe en la pantalla, sus zonas miden 44 px, axe lo da por bueno y Escape lo cierra."""
+    for pag in traducir.PAGINAS:
+        for i in LOC:
+            ctx, pg = abre(b, traducir.ruta(i, pag), i, 320)
+            pg.locator("details.idi summary").click()
+            r = [a.bounding_box() for a in pg.locator("details.idi a").all()]
+            exige(len(r) == 3 and all(x and x["height"] >= 44 and x["x"] >= 0 and x["x"] + x["width"] <= 320 for x in r), "idiomas en %s: %s" % (traducir.ruta(i, pag), r))
+            encima = pg.evaluate("()=>[...document.querySelectorAll('details.idi a')].every(a=>{const r=a.getBoundingClientRect();return a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})")
+            exige(encima, "%s: algo tapa la lista de idiomas" % traducir.ruta(i, pag))
+            if i == "es":
+                graves = [v["id"] for v in Axe().run(pg, options=AXE).response["violations"] if v["impact"] in ("serious", "critical")]
+                exige(not graves, "axe con los idiomas abiertos en /%s: %s" % (pag, graves))
+            if pag == "":
+                pg.keyboard.press("Escape")
+                exige(pg.locator("details.idi[open]").count() == 0, "Escape cierra los idiomas")
+            ctx.close()
 
 
 def subtitulos(b):
@@ -310,7 +383,7 @@ def accesible(b):
     caja = pg.locator(".barra .boton").bounding_box()
     exige(pg.locator("html.con-barra").count() == 1 and caja["height"] >= 44, "la barra de celular")
     nombres = [pg.locator(".puesto").nth(n).aria_snapshot() for n in (0, 6)]
-    exige("Turno 01 , Elena M., 15 ene" in nombres[0] and "Turno 07 Tú , 15 abr" in nombres[1], "nombre de los puestos de la ronda: %s" % nombres)
+    exige("Turno 1 , Elena M., 15 ene" in re.sub(r"\s+", " ", nombres[0]) and "Turno 7 , Tú, 15 abr" in re.sub(r"\s+", " ", nombres[1]), "nombre de los puestos de la ronda: %s" % nombres)
     ctx.close()
     ctx, pg = abre(b, "/encuesta/", "es")
     pg.wait_for_timeout(350)
@@ -322,7 +395,7 @@ def accesible(b):
 
 # Texto que se sale de la pantalla, de su botón o de una caja que recorta.
 CORTES = """()=>{const m=[],W=document.documentElement.clientWidth;const w=document.createTreeWalker(document.body,4);let t;
-  while(t=w.nextNode()){const e=t.parentElement;if(!t.nodeValue.trim()||!e.checkVisibility({visibilityProperty:true})||e.closest('.oculto,.idi-n,.sr,.salta,svg,script,style,.e-escena,.e-ancha'))continue;
+  while(t=w.nextNode()){const e=t.parentElement;if(!t.nodeValue.trim()||!e.checkVisibility({visibilityProperty:true})||e.closest('.oculto,.idi-n,.sr,.salta,svg,script,style'))continue;
     const g=document.createRange();g.selectNodeContents(t);
     for(const r of g.getClientRects()){let malo=r.right>W+.5||r.left<-.5;
       for(let c=e;c&&c!==document.body&&!malo;c=c.parentElement){const o=getComputedStyle(c);
@@ -367,10 +440,14 @@ def buscadores(b):
         vistas = []  # cada pregunta y su respuesta, tal como se ven al tocarlas
         for t in range(pg.locator(".tema").count()):
             pg.locator(".tema").nth(t).click()
-            for q in range(pg.locator(".faq-q").count()):
-                if pg.locator(".faq-q").nth(q).get_attribute("aria-expanded") == "false":
-                    pg.locator(".faq-q").nth(q).click()
-                vistas.append((pg.locator(".faq-q").nth(q).text_content(), pg.locator(".faq-a").text_content()))
+            exige([x.get_attribute("aria-pressed") for x in pg.locator(".tema").all()] == [str(x == t).lower() for x in range(3)], i + ": tema marcado")
+            ve = pg.locator(".faq-g:visible .faq")
+            exige([x.get_attribute("open") is not None for x in ve.all()] == [True] + [False] * (ve.count() - 1), i + ": al cambiar de tema se abre la primera")
+            for q in range(ve.count()):
+                if ve.nth(q).get_attribute("open") is None:
+                    ve.nth(q).locator(".faq-q").click()
+                exige(pg.locator(".faq-a:visible").count() == 1, i + ": una sola respuesta abierta")
+                vistas.append((ve.nth(q).locator(".faq-q").text_content(), pg.locator(".faq-a:visible").text_content()))
         datos = [(x["name"], x["acceptedAnswer"]["text"]) for x in g["FAQPage"]["mainEntity"]]
         exige(len(datos) > 10 and [(x, y.replace("\u2060", "")) for x, y in vistas] == datos, i + ": las preguntas del JSON-LD no son las que se ven")
         for sel in ('link[rel="icon"]', 'link[rel="apple-touch-icon"]', 'link[rel="manifest"]'):
@@ -381,7 +458,7 @@ def buscadores(b):
 
 with sync_playwright() as pw:
     nav = pw.chromium.launch()
-    paginas(nav), coherencia(nav), liviana(nav), primera_vista(nav), calculadora(nav), subtitulos(nav), aviso(nav), accesible(nav), buscadores(nav)
+    paginas(nav), coherencia(nav), liviana(nav), primera_vista(nav), calculadora(nav), almanaque(nav), desplegable(nav), subtitulos(nav), aviso(nav), accesible(nav), buscadores(nav)
     nav.close()
     letra_grande(pw)
 for f in fallos:

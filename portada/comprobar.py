@@ -12,7 +12,7 @@ def con_recursos(pag, donde):
     """La página más el CSS y el JS de portada/recursos/ que enlaza. Cada uno existe y la huella de su nombre es la de su contenido."""
     partes = [pag]
     for r in sorted(set(re.findall(r"recursos/([^\"'\s)]+)", pag))):
-        m = re.fullmatch(r"[a-z.-]+\.([0-9a-f]{8})\.(css|js|webp)", r)
+        m = re.fullmatch(r"[a-z.-]+\.([0-9a-f]{8})\.(css|js)", r)
         if not m:
             fallos.append("%s: sin huella de 8 cifras en el nombre: recursos/%s" % (donde, r))
         elif not os.path.isfile(os.path.join(REC, r)):
@@ -22,8 +22,7 @@ def con_recursos(pag, donde):
                 datos = f.read()
             if hashlib.sha256(datos).hexdigest()[:8] != m.group(1):
                 fallos.append("la huella del nombre no es la del archivo: recursos/%s (corre: python3 -I portada/traducir.py)" % r)
-            if m.group(2) != "webp":
-                partes.append(datos.decode("utf-8"))
+            partes.append(datos.decode("utf-8"))
     for src in re.findall(r"<script\b[^>]*\ssrc=\"([^\"]*)\"", pag):
         if not re.match(r"(?:\.\./|/)?recursos/", src):
             fallos.append("%s: hay un <script src=> que no es de recursos/: %s" % (donde, src))
@@ -51,14 +50,22 @@ exige("https://app.misan.do/" in h, "falta: https://app.misan.do/")
 for t in ("por WhatsApp.</h3>", 'id="gente"', 'id="capsulas"', 'id="contacto"', "Pruébalo aquí mismo", 'id="pruebalo"', "#pruebalo"):
     exige(t not in h, "no debe estar: " + t)
 exige("Otro monto" in h, "falta: Otro monto")
-exige("Detener la animación" not in h, "no debe estar: Detener la animación (la película va en «Cómo funciona», con «Pausar»)")
-exige("Pausar" in h and "prefers-reduced-motion" in h, "la película debe tener «Pausar» y respetar «reducir movimiento»")
+exige("Detener la animación" not in h, "no debe estar: Detener la animación")
+exige("pelicula" not in h and 'id="peli"' not in h, "la película se quitó en la 0.45.8: no debe quedar nada de ella")
+# La animación del almanaque: corta (menos de 5 s, por eso no lleva «Pausar»), respeta «reducir movimiento» y sin JavaScript no hace falta.
+exige("prefers-reduced-motion" in h and re.search(r"matchMedia\('\(prefers-reduced-motion: reduce\)'\)", h), "la animación del almanaque debe respetar «reducir movimiento»")
+exige(re.search(r'<div class="vuela" data-fijo="vuela" aria-hidden="true"></div>', vis), "las hojas que caen (.vuela) van vacías en la página y ocultas a los lectores de pantalla")
+exige(re.search(r'<p class="j-d" aria-hidden="true">15</p>', vis) and vis.count('class="puesto ') == 10, "sin JavaScript el almanaque debe enseñar el ejemplo: el día 15 y los 10 turnos")
 exige("Mira cómo funciona" in texto, "falta: Mira cómo funciona")
 # La oferta es el h1, fija desde el primer segundo, y la calculadora va arriba (decisión del 18 dic).
 m1 = re.search(r"<h1[^>]*>(.*?)</h1>", vis, re.S)
 exige(m1 and "cada quien ve cuánto pone, cuándo cobra y quién ya pagó" in m1.group(1), "el h1 debe ser la oferta: «Tu san claro: cada quien ve…»")
-exige(vis.find('id="calcula"') < vis.find('id="metas"'), "la calculadora (#calcula) va en la apertura, antes de las metas")
-exige(vis.find('id="peli"') > vis.find('id="como-funciona"') > 0, "la película va dentro de «Cómo funciona»")
+exige(0 < vis.find('id="calcula"') < vis.find('id="datos"') < vis.find('id="metas"'), "el almanaque (#calcula) va en la apertura; después, la calculadora (#datos), y luego las metas")
+exige(vis.find('id="vd-video"') > vis.find('id="como-funciona"') > 0, "los vídeos van dentro de «Cómo funciona»")
+exige(len(re.findall(r'<details class="faq"', vis)) == h.count('"@type":"Question"') > 20, "las preguntas van todas escritas en la página y son las del JSON-LD")
+for q in re.findall(r'<summary class="faq-q"><span>([^<]+)</span>', vis):
+    exige(q.startswith("¿") and q.endswith("?"), "pregunta sin ¿ o sin ?: " + q)
+exige('<meta name="theme-color" content="#A8341F">' in html_portada and "--naranja:#A8341F" in h and "#BF4417" not in h, "el naranja es el exacto de la app: #A8341F")
 exige("ganancia" not in texto.lower(), "la palabra es «comisión», nunca «ganancia»")
 exige("https://app.misan.do/#/nuevo" in h, "falta: el botón que abre «Nuevo san» con los datos de la calculadora")
 exige("https://misan.do/android/" in h, "falta: el enlace «MiSan para Android (piloto)»")
@@ -68,8 +75,8 @@ repetidos = sorted(set(i for i in ids if ids.count(i) > 1))
 exige(not repetidos, "ids repetidos en la página: " + ", ".join(repetidos))
 for ancla in set(re.findall(r'href="#([\w-]+)"', vis)):
     exige(('id="%s"' % ancla) in vis, "enlace interno roto: #" + ancla)
-exige(len(html_portada.encode("utf-8")) < 90 * 1024, "el HTML pesa 90 KB o más: lo grande va en portada/recursos/")
-exige(len(h.encode("utf-8")) < 600 * 1024, "con su CSS y su JS pesa 600 KB o más")
+exige(len(html_portada.encode("utf-8")) < 70 * 1024, "el HTML pesa 70 KB o más: lo grande va en portada/recursos/")
+exige(len(h.encode("utf-8")) < 300 * 1024, "con su CSS y su JS pesa 300 KB o más")
 exige('id="tpl"' not in h, "la plantilla va en recursos/portada.<huella>.js, no en la página")
 
 # Vídeos de «Cómo funciona»: lo que la página nombra existe, lleva su huella en el nombre y en la carpeta no sobra nada.
@@ -122,16 +129,17 @@ for nombre, t in sorted(tiempos.items()):
 
 # Fuentes propias: lo que la página nombra existe, lleva huella y en la carpeta no sobra nada (más las licencias).
 FUE = os.path.join(os.path.dirname(RUTA), "fuentes")
+LICENCIAS = {"LICENCIA-Sofia-Sans.txt", "LICENCIA-Sofia-Sans-Extra-Condensed.txt"}
 frefs = set(re.findall(r"fuentes/([a-z0-9.-]+\.woff2)", h))
 fdisco = set(os.listdir(FUE)) if os.path.isdir(FUE) else set()
 exige(frefs, "faltan las fuentes en portada/fuentes/")
 for r in sorted(frefs - fdisco):
     fallos.append("la página nombra fuentes/%s y ese archivo no existe" % r)
-for r in sorted(fdisco - frefs - {"LICENCIA-Fraunces.txt", "LICENCIA-IBM-Plex.txt"}):
+for r in sorted(fdisco - frefs - LICENCIAS):
     fallos.append("sobra en portada/fuentes: %s (la página no lo usa)" % r)
 for r in sorted(frefs):
     exige(re.search(r"\.[0-9a-f]{8}\.woff2$", r), "sin huella de 8 cifras en el nombre: fuentes/" + r)
-exige({"LICENCIA-Fraunces.txt", "LICENCIA-IBM-Plex.txt"} <= fdisco, "faltan las licencias de las fuentes en portada/fuentes/")
+exige(LICENCIAS <= fdisco, "faltan las licencias de las fuentes en portada/fuentes/")
 
 # Vista previa al compartir el enlace (WhatsApp, Facebook…): imagen con huella, que existe, ligera y de 1200×630.
 # Dos imágenes permitidas: la de la portada (misan.<huella>.jpg) y la de la encuesta (encuesta.<huella>.jpg).
@@ -286,7 +294,7 @@ ico = lee("favicon.ico", True)
 exige(ico[:4] == b"\0\0\1\0" and sorted(ico[6 + 16 * k] for k in range(ico[4])) == [16, 32, 48], "favicon.ico debe traer 16, 32 y 48")
 try:
     mani = json.loads(lee("site.webmanifest"))
-    exige(mani["name"] == "MiSan" and mani["start_url"] == "/" and {x["src"] for x in mani["icons"]} == {"/icono-192.png", "/icono-512.png"}, "site.webmanifest: nombre, start_url o íconos")
+    exige(mani["name"] == "MiSan" and mani["start_url"] == "/" and mani["theme_color"] == "#A8341F" and {x["src"] for x in mani["icons"]} == {"/icono-192.png", "/icono-512.png"}, "site.webmanifest: nombre, start_url, color o íconos")
 except (ValueError, KeyError) as e:
     fallos.append("site.webmanifest no se puede leer: %r" % e)
 h404 = lee("404.html")
@@ -297,7 +305,7 @@ exige(set(re.findall(r"/fuentes/([a-z0-9.-]+\.woff2)", h404)) <= fdisco, "404.ht
 exige("traducir" not in globals() or traducir.ICONOS in h404, "404.html: los enlaces de los íconos no son los de las demás páginas")
 exige("ganancia" not in h404.lower(), "404.html: la palabra «ganancia» no se usa")
 
-# En todas las páginas: letra en rem (la película es un dibujo y va aparte), nada de Google Fonts y «Saltar al contenido».
+# En todas las páginas: letra en rem, nada de Google Fonts y «Saltar al contenido».
 con_recursos(h404, "404.html")
 usados = set(re.findall(r"/recursos/([^\"'\s)]+)", h404))
 for u in sorted(hay):
@@ -307,7 +315,7 @@ for u in sorted(hay):
     usados |= enlazados
     t = con_recursos(t, rel)
     css = "".join(re.findall(r"<style>(.*?)</style>", t, re.S))
-    css += "".join(lee("recursos/" + r) for r in sorted(enlazados) if r.endswith(".css") and not r.startswith("pelicula."))
+    css += "".join(lee("recursos/" + r) for r in sorted(enlazados) if r.endswith(".css"))
     for r in re.findall(r"url\(\.\./([^)]+)\)", css):
         exige(os.path.isfile(os.path.join(AQUI, r)), "%s: su CSS nombra %s y ese archivo no existe" % (rel, r))
     for r in re.findall(r'<link rel="preload"[^>]*href="(?:\.\./|/)?([^"]+)"', t):
