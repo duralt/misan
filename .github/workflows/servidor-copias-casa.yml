@@ -1,0 +1,58 @@
+# Segunda copia fuera del servidor: el servidor de casa viene a buscar las copias (ya cifradas) por SSH.
+# Aquí solo se autoriza o retira su llave PÚBLICA, restringida a listar y bajar las copias de un entorno.
+name: Servidor · copias en casa
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'estado (solo mira) · permitir (autoriza la llave pública) · quitar'
+        type: choice
+        options: [estado, permitir, quitar]
+        default: estado
+      entorno:
+        type: choice
+        options: [piloto, pruebas]
+        default: piloto
+      llave_publica:
+        description: 'Llave pública ed25519 del servidor de casa (solo para «permitir»)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor-copias-casa
+  cancel-in-progress: false
+
+jobs:
+  copias:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Conectar con el servidor
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: bash .github/scripts/servidor_conectar.sh
+      - name: Copias en casa
+        env:
+          ACCION: ${{ inputs.accion }}
+          ENTORNO: ${{ inputs.entorno }}
+          LLAVE: ${{ inputs.llave_publica }}
+        run: |
+          set -euo pipefail
+          case "$ENTORNO" in piloto|pruebas) ;; *) echo "entorno no válido"; exit 2;; esac
+          ssh servidor 'test -f ~/infra/copias_recoger.sh' || { echo "::error::COPIAS EN CASA: falta en el servidor (corre «Servidor · instalar» primero)"; exit 1; }
+          if [ "$ACCION" = permitir ]; then
+            [[ "$LLAVE" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]{60,100}(\ [A-Za-z0-9@._-]{1,60})?$ ]] || { echo "::error::COPIAS EN CASA: eso no es una llave pública ed25519 de una línea"; exit 2; }
+            printf '%s\n' "$LLAVE" | ssh servidor "bash ~/infra/copias_recoger.sh permitir $ENTORNO"
+            echo "::notice::COPIAS EN CASA «$ENTORNO»: llave autorizada solo para listar y bajar copias"
+          elif [ "$ACCION" = quitar ]; then
+            ssh servidor "bash ~/infra/copias_recoger.sh quitar $ENTORNO"
+            echo "::notice::COPIAS EN CASA «$ENTORNO»: autorización retirada"
+          fi
+          ssh servidor "bash ~/infra/copias_recoger.sh estado $ENTORNO" 2>&1 | head -6 | while read -r l; do [ -n "$l" ] && echo "::notice::COPIAS EN CASA «$ENTORNO»: $l"; done || true
