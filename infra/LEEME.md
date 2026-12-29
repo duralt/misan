@@ -16,6 +16,9 @@ Marcadores usados aquí: `<IP>` (la del VPS), `<API_HOST>` (por ejemplo `<IP-con
 | `salud.sh <entorno>` | Comprueba contenedores (y el servicio de avisos, si lo lleva), auth, rest, storage, HTTPS público, disco, memoria y copias (incluida la última subida fuera del servidor), y cuenta (sin datos personales) lo que respondió el servicio de entrada en 24 h (`lib/leer_entrada.py`; solo avisa, nunca falla). Dice si el vigilante corre y tiene destinatario. Sale con 1 si algo falla. |
 | `copia.sh <entorno>` | Copia nocturna cifrada con `age` (base + almacén), 7 locales, gancho opcional a `rclone` (al subir bien deja `subida_fuera.txt`). |
 | `copias_fuera.sh poner\|probar\|estado\|quitar <entorno>` | Manda las copias a un bucket S3 (llaves por la entrada estándar). Ver «Copias fuera del servidor». |
+| `copias_recoger.sh permitir\|estado\|quitar <entorno>` | Autoriza la llave PÚBLICA de un servidor de casa para que venga a buscar las copias (solo leerlas). Ver «Segunda copia: en casa». |
+| `lib/servir_copias.sh` | Lo único que esa llave puede ejecutar: `lista` y `dame <nombre>`. |
+| `tron/recoger_copias.sh` | Se copia al servidor de casa («Tron»): baja, comprueba y guarda las copias. |
 | `vigilante.sh correr\|poner-correo\|estado\|probar <entorno>` | Vigilante cada 5 min dentro del servidor, con aviso por correo. Ver «Vigilante». Prueba: `bash infra/pruebas/probar_vigilante.sh`. |
 | `visitas.py <entorno> [--hoy] [--seco]` | Resume el registro de accesos (visitas sin cookies ni terceros) y lo manda a la base. Ver «Visitas». Prueba: `bash infra/pruebas/probar_visitas.sh`. |
 | `restaurar.sh <entorno> <copia> --llave <archivo>` | Restaura una copia en una base de prueba aparte y compara tablas y filas. |
@@ -163,6 +166,49 @@ Si se prefiere que el propio servidor las traiga, se añade `s3:GetObject` sobre
 `rclone copy "$(cat /opt/misan/<entorno>/rclone_destino.txt)/<entorno>/<fecha>/" /tmp/<fecha>/`
 
 Pruebas con datos inventados (piden `rclone` y `age`): `bash infra/pruebas/probar_copias_fuera.sh` (remoto local y `pruebas/s3_de_mentira.py`, un S3 que solo deja escribir y listar); también corre en `ensayo.sh copia`.
+
+## Segunda copia: en casa («Tron»)
+
+El servidor de casa **viene a buscar** las copias una vez al día por SSH. El VPS nunca entra a la casa y no guarda ninguna llave de allí. Las copias ya van cifradas con `age`: casa solo las almacena.
+
+### En el VPS (usuario `misan`, los scripts en `~/infra`)
+
+```bash
+printf '%s\n' "$LLAVE_PUBLICA_DE_CASA" | ssh servidor 'bash ~/infra/copias_recoger.sh permitir piloto'
+ssh servidor 'bash ~/infra/copias_recoger.sh estado piloto'   # huella de la llave y última recogida
+ssh servidor 'bash ~/infra/copias_recoger.sh quitar piloto'
+```
+
+- La llave entra en `authorized_keys` de `misan` con `restrict` (sin terminal ni reenvíos) y `command=` forzado a `/opt/misan/infra/lib/servir_copias.sh`: solo `lista` y `dame <nombre>`, y solo de ese entorno. No hay scp, rsync ni sftp. Las demás llaves no se tocan.
+- Una sola línea `ssh-ed25519`, una llave por entorno (permitir otra reemplaza la anterior). Se rechaza una llave que ya esté autorizada para otra cosa: tiene que ser nueva, solo para esto.
+- **Salud.** Cada `lista` o `dame` terminado deja la fecha en `<entorno>/recogida_fuera.txt`. `salud.sh` dice `OK copias en casa: última recogida hace N h`; AVISO si nunca se configuró o la llave es reciente y aún no ha venido; **FALLA** si hay llave y pasan más de 50 h sin recogida. Ojo: la marca también la deja una `lista` sola; si las bajadas fallan, se ve en casa (`estado` y `recoger.log`).
+- **Qué puede hacer quien robe la llave de casa:** bajar las copias cifradas (sin la privada de `age` no se abren). No puede escribir, borrar ni abrir sesión.
+
+### En casa, en orden
+
+1. En el VPS, anotar la huella del servidor: `ssh servidor 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'` (el `SHA256:…`).
+2. Llevar `infra/tron/recoger_copias.sh` a la máquina de casa (tal cual).
+3. `bash recoger_copias.sh preparar` → imprime la llave **pública** (la privada no sale de ahí).
+4. Autorizarla en el VPS con `permitir` (arriba).
+5. En `~/misan-copias/config` poner `SERVIDOR=misan@<IP-o-nombre>` (y `PUERTO` si no es 22). Esa dirección no va al repositorio.
+6. `bash recoger_copias.sh preparar 'SHA256:…'` → comprueba y fija la huella; si no coincide, falla y no fija nada.
+7. `bash recoger_copias.sh recoger` y luego `bash recoger_copias.sh estado`.
+8. `bash recoger_copias.sh instalar-tarea` (si pide `sudo loginctl enable-linger …`, correrlo).
+
+- **Retención** (`config`): borra las copias con más de `RETENER_DIAS=90` días, pero nunca ninguna de las `RETENER_MINIMO=14` más nuevas.
+- **Nada se pisa:** un archivo que llega con otro tamaño o sha256 se descarta; si el servidor ofrece distinto algo que ya estaba, lo anterior queda como `<archivo>.anterior-<fecha>`.
+- Registro: `~/misan-copias/recoger.log` (rota a `.1` al pasar 256 KB), sin la dirección del servidor.
+
+### Cómo restaurar desde la copia de casa
+
+Hace falta la **llave privada de `age` de fuera** (la de `AGE_PUBLICA`). La del servidor se pierde con él; sin la de fuera, estas copias no se abren. No se guarda en la máquina de casa.
+
+1. En casa, elegir la copia (`bash recoger_copias.sh estado` dice la más nueva) y comprobarla: `cd ~/misan-copias/copias/<fecha> && sha256sum -c SHA256SUMS`.
+2. Llevarla al servidor (nuevo o el mismo), desde casa y con tu acceso normal (la llave de recogida no sirve para subir): `scp -r ~/misan-copias/copias/<fecha> misan@<IP>:/tmp/`. Si la máquina de casa no tiene ese acceso, pasar primero la carpeta a un equipo que sí.
+3. Si el servidor es nuevo: `instalar.sh` y `crear_entorno.sh` (ver «Orden de uso»).
+4. Poner la privada de `age` en `/dev/shm/llave.txt` (600), correr `bash infra/restaurar.sh <entorno> /tmp/<fecha> --llave /dev/shm/llave.txt` y borrarla. Restaura en una base de prueba aparte y compara tablas y filas; no toca la base real.
+
+Prueba con datos inventados: `bash infra/pruebas/probar_recoger.sh` (con `sshd` local si lo hay); también corre en `ensayo.sh copia`.
 
 ## Visitas (sin cookies ni terceros)
 
