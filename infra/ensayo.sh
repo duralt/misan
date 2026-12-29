@@ -1040,6 +1040,37 @@ fase_copia() {
     mal "probar_copias_fuera.sh salió con $rc"; tail -n 8 <<< "$sal" | sed 's/^/  | /'
   fi
 
+  # 2e) Recogida desde casa: con las copias de verdad de este stack (authorized_keys de mentira, en un HOME aparte)
+  local casa forzado nombre suma
+  casa=$(mktemp -d)
+  ssh-keygen -q -t ed25519 -N '' -f "$casa/llave"
+  sal=$(HOME="$casa" bash "$AQUI/copias_recoger.sh" permitir "$ENTORNO" < "$casa/llave.pub" 2>&1); rc=$?
+  forzado=$(sed -n 's/^restrict,command="\([^"]*\)".*/\1/p' "$casa/.ssh/authorized_keys" 2>/dev/null)
+  if (( rc == 0 )) && [[ -n "$forzado" ]]; then bien "copias_recoger.sh permitir sobre el stack de verdad"
+  else mal "copias_recoger.sh permitir: salida $rc: $(tail -n 3 <<< "$sal" | tr '\n' ' ')"; fi
+  SSH_ORIGINAL_COMMAND=lista /bin/sh -c "$forzado" > "$casa/lista" 2>&1
+  read -r nombre _ suma <<< "$(grep '_base\.dump\.age ' "$casa/lista" | tail -n 1)"
+  if [[ -n "$nombre" && "$(SSH_ORIGINAL_COMMAND="dame $nombre" /bin/sh -c "$forzado" | sha256sum | cut -c1-64)" == "$suma" ]]; then
+    bien "lista y dame entregan la copia real con su sha256"
+  else mal "lista/dame sobre la copia real no coinciden"; fi
+  salud_copias
+  if grep -q '^OK     copias en casa: última recogida hace 0 h$' <<< "$sal"; then bien "salud: tras la recogida, OK copias en casa"
+  else mal "salud tras la recogida: $(grep -E 'en casa' <<< "$sal" | tr '\n' ' ')"; fi
+  HOME="$casa" bash "$AQUI/copias_recoger.sh" quitar "$ENTORNO" >/dev/null 2>&1
+  rm -rf "${casa:?}"
+
+  # 2f) La prueba de la recogida con datos inventados (con un sshd local si lo hay); cada línea cuenta
+  sal=$(bash "$AQUI/pruebas/probar_recoger.sh" 2>&1); rc=$?
+  while IFS= read -r linea; do
+    case "$linea" in
+      "PRUEBA bien: "*) bien "recogida en casa: ${linea#PRUEBA bien: }" ;;
+      "PRUEBA MAL: "*) mal "recogida en casa: ${linea#PRUEBA MAL: }" ;;
+    esac
+  done <<< "$sal"
+  if (( rc != 0 )) || ! grep -q '^RESULTADO recogida en casa: todo bien$' <<< "$sal"; then
+    mal "probar_recoger.sh salió con $rc"; tail -n 15 <<< "$sal" | sed 's/^/  | /'
+  fi
+
   # 3) La prueba completa de restauración
   sal=$(bash "$AQUI/probar_restauracion.sh" "$ENTORNO" 2>&1); rc=$?
   printf '%s\n' "$sal" | tapar | sed 's/^/  prueba: /'

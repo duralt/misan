@@ -457,7 +457,7 @@ SCRIPTS_FIJOS="$RAIZ_MISAN/infra"
 if [[ "$AQUI" != "$SCRIPTS_FIJOS" ]]; then
   install -d -m 750 "$SCRIPTS_FIJOS" "$SCRIPTS_FIJOS/lib"
   cp -a "$AQUI"/*.sh "$AQUI/visitas.py" "$SCRIPTS_FIJOS/"
-  cp -a "$AQUI/lib/comun.sh" "$AQUI/lib/frente.sh" "$AQUI/lib/vigilante_correo.py" "$SCRIPTS_FIJOS/lib/"
+  cp -a "$AQUI/lib/comun.sh" "$AQUI/lib/frente.sh" "$AQUI/lib/vigilante_correo.py" "$AQUI/lib/servir_copias.sh" "$SCRIPTS_FIJOS/lib/"
 fi
 
 # Copia diaria 07:30 UTC en el crontab del usuario que corre esto (sin root, idempotente)

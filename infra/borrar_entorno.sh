@@ -64,6 +64,11 @@ if [[ "${MISAN_SIN_DOCKER:-0}" != "1" ]]; then
   fi
 fi
 
+# La llave de recogida desde casa de este entorno deja de entrar (no toca las demás líneas de authorized_keys)
+if [[ -f "$DIR/recogida_permitida.txt" && -f "$DIR/compose.yml" && -f "$DIR/.env" ]]; then
+  bash "$AQUI/copias_recoger.sh" quitar "$ENTORNO" || dec "  aviso: no se pudo retirar la llave de recogida de «$ENTORNO»"
+fi
+
 if [[ -d "$DIR" ]]; then
   tenia_app=no
   [[ -d "$FRENTE_WEB/$ENTORNO/app/versiones" && -n "$(ls -A "$FRENTE_WEB/$ENTORNO/app/versiones" 2>/dev/null || true)" ]] && tenia_app=sí

@@ -323,6 +323,24 @@ else
   fi
 fi
 
+# 7c) Segunda copia en casa (la viene a buscar el servidor de casa; marcas de copias_recoger.sh y lib/servir_copias.sh).
+# Sin llave autorizada: AVISO. Con llave y más de 50 h sin recogida: FALLA (un día apagado se tolera; dos, no).
+fecha_marca() { local m; m=$(head -n1 "$1" 2>/dev/null || true); [[ -z "$m" ]] || date -u -d "$m" +%s 2>/dev/null || true; }
+if [[ ! -s "$DIR/recogida_permitida.txt" ]]; then
+  aviso "copias en casa: nunca se configuró (copias_recoger.sh permitir)"
+else
+  ep_r=$(fecha_marca "$DIR/recogida_fuera.txt")
+  if [[ -n "$ep_r" ]]; then
+    seg=$(( $(date +%s) - ep_r ))
+    if (( seg > 50 * 3600 )); then falla "copias en casa: última recogida hace $((seg / 3600)) h (más de 50 h)"
+    else ok "copias en casa: última recogida hace $((seg / 3600)) h"; fi
+  else
+    ep_r=$(fecha_marca "$DIR/recogida_permitida.txt")
+    if (( $(date +%s) - ${ep_r:-0} > 50 * 3600 )); then falla "copias en casa: ninguna recogida en más de 50 h desde que se autorizó la llave"
+    else aviso "copias en casa: llave recién autorizada, todavía ninguna recogida"; fi
+  fi
+fi
+
 # 8) Vigilante (vigilante.sh cada 5 min). Solo donde se instaló (y siempre en «piloto»). Nunca imprime el destinatario.
 cron_v=$(crontab -l 2>/dev/null || true)
 if [[ "$ENTORNO" == "piloto" || -f "$DIR/vigilante_instalado" ]]; then
