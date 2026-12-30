@@ -787,6 +787,7 @@
 "El cuadre dice, persona por persona, cuánto ha puesto, cuánto ha recibido y si debe o se le debe. Sirve para revisar que todo esté claro.": "The tally shows, person by person, how much they’ve put in, how much they’ve received and whether they owe or are owed. It helps you check that everything is clear.",
 "El cupo ({total}) debe repartirse exacto entre {porFecha} números por fecha": "The spots ({total}) must split evenly into {porFecha} numbers per date",
 "El cupo tiene que ser múltiplo de los números por fecha": "The spots must be a multiple of the numbers per date",
+"El código del correo puede tener más cifras: escríbelo o pégalo completo.": "The email code can have more digits: type or paste all of it.",
 "El código del san": "The san code",
 "El código no es correcto o ya venció. Pide otro.": "The code is wrong or expired. Ask for another.",
 "El detalle es muy largo (máximo 2000 letras)": "The detail is too long (up to 2000 characters)",

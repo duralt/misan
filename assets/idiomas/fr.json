@@ -787,6 +787,7 @@
 "El cuadre dice, persona por persona, cuánto ha puesto, cuánto ha recibido y si debe o se le debe. Sirve para revisar que todo esté claro.": "Le bilan indique, par personne, ce qu’elle a versé, ce qu’elle a reçu et si elle doit ou si on lui doit. Il sert à vérifier que tout est clair.",
 "El cupo ({total}) debe repartirse exacto entre {porFecha} números por fecha": "Les places ({total}) doivent se répartir exactement : {porFecha} numéros par date",
 "El cupo tiene que ser múltiplo de los números por fecha": "La capacité doit être un multiple des numéros par date",
+"El código del correo puede tener más cifras: escríbelo o pégalo completo.": "Le code de l’e-mail peut avoir plus de chiffres : saisissez-le ou collez-le en entier.",
 "El código del san": "Le code du san",
 "El código no es correcto o ya venció. Pide otro.": "Code incorrect ou expiré. Demandez-en un autre.",
 "El detalle es muy largo (máximo 2000 letras)": "Détail trop long (2000 lettres max.)",

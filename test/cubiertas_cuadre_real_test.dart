@@ -95,6 +95,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cubrir la cuota de Dora Sosa'), findsOneWidget);
     expect(find.text('La cubro yo'), findsNothing);
+    // 0.46.0: la fila «¿Quién le paga a quién?» baja la lista: se desplaza hasta el botón antes de tocarlo.
+    await tester.ensureVisible(find.text('Cubrir la cuota de Dora Sosa'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cubrir la cuota de Dora Sosa'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cubres la cuota de Dora Sosa?'), findsOneWidget);
@@ -113,6 +116,9 @@ void main() {
     telefonoReal(tester);
     await abrir(tester, '/san/s-1');
     await tester.tap(find.text('Ahora'));
+    await tester.pumpAndSettle();
+    // 0.46.0: la fila «¿Quién le paga a quién?» baja la lista: se desplaza hasta el botón antes de tocarlo.
+    await tester.ensureVisible(find.text('Cubrir la cuota de Dora Sosa'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cubrir la cuota de Dora Sosa'));
     await tester.pumpAndSettle();
