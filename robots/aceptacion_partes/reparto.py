@@ -8,6 +8,7 @@ from util import hay
 from aceptacion_partes.comunes import ARCHIVO, Falla, exige, pant
 from aceptacion_partes.asistente import miembros_de, toco
 from aceptacion_partes.ayudas_de_capturas import fecha_en, volcar_png
+from aceptacion_partes.ayudas_de_pagos import comprobante
 from aceptacion_partes.por_numeros import R26_TAG, _r26_diag, _r26_icono, _r26_texto, _r26_ver
 
 
@@ -200,7 +201,10 @@ def _r31(faltas):
     _r26_ver(p, r"Fecha 1 de 3", "tras «Fecha anterior» debe volver a «Fecha 1 de 3»", espera=20)
 
     # un pago: «Por confirmar» y, tras confirmar quien cobra, «Pagó»
-    pago = g.pagar(cuentas["Dora"], fechas[0]["id"], mid["Berta"])
+    # quien cobra tiene cuenta de banco: el servidor pide el comprobante de la transferencia
+    comp = comprobante(cuentas["Dora"])
+    pago = g.pagar(cuentas["Dora"], fechas[0]["id"], mid["Berta"], comp)
+    u.cerrar_contexto(cuentas["Dora"])
     exige(pago, "Dora debe poder enviar su pago (enviar_pago)", None, "el servidor no lo aceptó")
     p = _r31_abrir(D, nombre_san, "pago enviado")
     _r31_mirar_fecha(p, repartos[0], {pagador: "Por confirmar"}, "pago enviado", faltas)
