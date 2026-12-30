@@ -7,6 +7,7 @@ import '../../main.dart' show rutaDeLaDireccion;
 import '../armar.dart';
 import '../calculadora.dart';
 import '../nuevo.dart';
+import '../reparto.dart';
 import '../importar.dart';
 import '../../excel.dart' show DatosExcel;
 import '../../real/caja_negra.dart' show restaurarNuevoSan;
@@ -147,6 +148,12 @@ DatosCalculadora? datosDeNuevoEnLaDireccion(String? direccion) {
       // Sin san elegido, a Mis sanes.
       if (argumentos is String) {
         return (pantalla: con(PantallaCuadreReal(sanId: argumentos)), nombre: '/cuadre');
+      }
+      return (pantalla: con(const PantallaPrincipalReal(pestana: 1)), nombre: '/sanes');
+    case '/reparto':
+      // Sin san elegido, a Mis sanes.
+      if (argumentos is String) {
+        return (pantalla: con(PantallaReparto(sanId: argumentos)), nombre: '/reparto');
       }
       return (pantalla: con(const PantallaPrincipalReal(pestana: 1)), nombre: '/sanes');
     case '/invitacion':

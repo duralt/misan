@@ -8,8 +8,9 @@ import '../excel.dart' show fechaDMA;
 import '../idioma.dart';
 import '../tema.dart';
 import '../xlsx/escribir_xlsx.dart';
-import '../pantallas/real/pagos_real.dart' show fechaIdReal;
+import '../pantallas/real/pagos_real.dart' show fechaIdReal, migradoHastaReal;
 import 'pagos_reales.dart';
+import 'reparto_real.dart';
 import 'sanes_reales.dart';
 
 /// «Exportar a Excel» del modo real. Usa solo lo que la app ya leyó del servidor (miembros, fechas, cobros y
@@ -186,7 +187,21 @@ String nombreDeArchivoReal(San san, DateTime dia) {
   return 'MiSan - ${limpio.isEmpty ? 'san' : limpio} - $f.xlsx'; // idiomas: no
 }
 
-Uint8List exportarSanRealXlsx(San san) => escribirXlsx(filasDeSanReal(san), hoja: 'San');
+/// La hoja «Quién le paga a quién»: una fila por pago, de las fechas que lleva MiSan.
+List<List<String>> filasDeRepartoReal(San san, List<FilaReparto> reparto) {
+  final int antes = migradoHastaReal(san.id);
+  return <List<String>>[
+    <String>[tr('Fecha'), tr('Cobra'), tr('Le paga'), conMoneda(tr('Monto'), san.moneda)],
+    for (final FilaReparto f in reparto)
+      if (f.n > antes) <String>[_dia(f.fecha), f.cobraNombre, f.deNombre, celdaNumerica(f.monto)],
+  ];
+}
+
+/// El .xlsx del san. Sin [reparto] (no se pudo traer, o no organiza) sale solo la hoja «San».
+Uint8List exportarSanRealXlsx(San san, {List<FilaReparto>? reparto}) => escribirXlsxHojas(<String, List<List<String>>>{
+      'San': filasDeSanReal(san), // idiomas: no
+      if (reparto != null && reparto.isNotEmpty) tr('Quién le paga a quién'): filasDeRepartoReal(san, reparto),
+    });
 
 final Map<String, DateTime> _ultima = <String, DateTime>{};
 
@@ -199,7 +214,26 @@ Future<void> exportarSanReal(BuildContext context, San san) async {
   // El candado de 2 s se pone antes de descargar (el segundo toque llega mientras tanto) y se quita si la descarga no
   // salió o la persona cerró el diálogo «Guardar»: el siguiente toque vuelve a intentarlo.
   _ultima[san.id] = ahora;
-  if (!await descargarConAviso(context, nombre, exportarSanRealXlsx(san))) _ultima.remove(san.id);
+  // El reparto es solo de quien organiza. Si no se puede traer, el archivo sale sin esa hoja.
+  List<FilaReparto>? reparto;
+  bool faltaLaHoja = false;
+  if (puedeOrganizar(san)) {
+    try {
+      reparto = await repartoDelSanReal(san.id);
+    } catch (_) {
+      reparto = null;
+    }
+    faltaLaHoja = reparto == null;
+    if (!context.mounted) {
+      _ultima.remove(san.id);
+      return;
+    }
+  }
+  if (!await descargarConAviso(context, nombre, exportarSanRealXlsx(san, reparto: reparto))) {
+    _ultima.remove(san.id);
+  } else if (faltaLaHoja && context.mounted) {
+    avisar(context, tr('El Excel salió sin la hoja de quién le paga a quién. Vuelve a intentarlo.'));
+  }
 }
 
 /// Para las pruebas: olvida las exportaciones recientes.

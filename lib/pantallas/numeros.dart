@@ -1232,6 +1232,16 @@ class _EstadoPestanaMes extends State<_PestanaMes> {
             ],
           ),
         if (organiza)
+          Grupo(
+            hijos: <Widget>[
+              Fila(
+                titulo: tr('¿Quién le paga a quién?'),
+                flecha: true,
+                alTocar: () => Navigator.of(context).pushNamed('/reparto', arguments: san.id),
+              ),
+            ],
+          ),
+        if (organiza)
           for (final Miembro para in orden)
             _grupoPara(context, san, para, grupos[para]!, porOrgLista),
         if (estado.puedeConfirmar(san))

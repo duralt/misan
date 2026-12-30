@@ -592,10 +592,21 @@ class _EstadoPantallaInvitar extends State<PantallaInvitar> {
 // ---------- hojas ----------
 
 class HojaWhatsApp extends StatelessWidget {
-  const HojaWhatsApp({required this.mensaje, this.para});
+  const HojaWhatsApp({required this.mensaje, this.para, this.nota = _notaDelEnlace, this.alAbrir, this.alCopiar});
+
+  static const String _notaDelEnlace = 'Puedes mandarlo a un grupo y entra cada uno con el mismo enlace'; // idiomas: clave
 
   final String mensaje;
   final String? para;
+
+  /// La línea bajo el mensaje (nula: ninguna).
+  final String? nota;
+
+  /// Qué hace «Abrir WhatsApp»; sin él, el aviso de la maqueta.
+  final VoidCallback? alAbrir;
+
+  /// Con él, sale además «Copiar mensaje».
+  final VoidCallback? alCopiar;
 
   @override
   Widget build(BuildContext context) {
@@ -624,19 +635,30 @@ class HojaWhatsApp extends StatelessWidget {
               ),
               child: Text(mensaje, style: t.textTheme.bodyMedium),
             ),
-            const SizedBox(height: 12),
-            Text(
-              tr('Puedes mandarlo a un grupo y entra cada uno con el mismo enlace'),
-              style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
-            ),
+            if (nota != null) ...<Widget>[
+              const SizedBox(height: 12),
+              Text(tr(nota!), style: t.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                avisar(context, tr('En la app real aquí se abre WhatsApp'));
+                if (alAbrir != null) {
+                  alAbrir!();
+                } else {
+                  avisar(context, tr('En la app real aquí se abre WhatsApp'));
+                }
               },
               child: Text(tr('Abrir WhatsApp')),
             ),
+            if (alCopiar != null)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  alCopiar!();
+                },
+                child: Text(tr('Copiar mensaje')),
+              ),
           ],
         ),
       ),
