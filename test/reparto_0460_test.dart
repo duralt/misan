@@ -185,6 +185,19 @@ void main() {
       expect(FilaReparto.deFila(<String, Object?>{'estado': 'otra'}), isNull);
     });
 
+    test('los números de quien cobra llegan con medios', () {
+      for (final (Object, String) c in <(Object, String)>[
+        (0.5, 'medio número'),
+        (1.5, '1½ números'),
+        ('1.5', '1½ números'),
+        (1.0, '1 número'),
+        (2, '2 números'),
+      ]) {
+        final Map<String, Object?> fila = _fila('m-1', 'Berta L.', 500, 'm-2', 'Ana P.', 500)..['cobra_numeros'] = c.$1;
+        expect(numerosDeQuienCobra(FilaReparto.deFila(fila)!.cobraNumeros), c.$2, reason: '${c.$1}');
+      }
+    });
+
     test('pide la fecha y devuelve nulo si el servidor no tiene la función', () async {
       final ServidorFalso falso = _sanDondeOrganizo();
       prepararReal(falso);

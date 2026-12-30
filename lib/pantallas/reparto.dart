@@ -22,6 +22,9 @@ import 'solo_organiza.dart';
 /// Cuántas filas de cada cobrador se ven sin tocar «Ver las otras … personas».
 const int filasALaVistaDeReparto = 5;
 
+/// «medio número», «1 número», «1½ números»: lo que lleva quien cobra, que llega con medios (0.5, 1.5…).
+String numerosDeQuienCobra(num numeros) => cantidadTexto((numeros * 2).round(), 2);
+
 /// Lo que le toca cobrar a una persona en una fecha y quién se lo paga.
 class BloqueReparto {
   const BloqueReparto(this.filas);
@@ -103,7 +106,7 @@ List<FilaReparto> repartoDeMaqueta(San san, int indice) {
       fecha: san.fechasCobro[indice],
       cobraId: t.para.clave,
       cobraNombre: t.para.corto,
-      cobraNumeros: cobro.numeros,
+      cobraNumeros: cobro.numeros / san.escala,
       cobraNeto: san.cobroDeUnidades(cobro.numeros) - san.cuotaDe(t.para),
       deMiembroId: t.de.clave,
       deNombre: t.de.corto,
@@ -363,17 +366,6 @@ class _EstadoReparto extends State<PantallaReparto> {
     ]);
   }
 
-  /// «5 números» de quien cobra, con la cuenta del modelo (en medios números si el san los usa).
-  String _numeros(San san, _Fecha fecha, BloqueReparto b) {
-    if (fecha.indice < san.cobros.length) {
-      for (final Cobro c in san.cobros[fecha.indice]) {
-        final String? fila = modoReal ? sanesReales.filaDe[san.id]?[c.miembro.id] : c.miembro.clave;
-        if (fila == b.cobraId) return cantidadTexto(c.numeros, san.escala);
-      }
-    }
-    return cantidadTexto((b.numeros * (modoReal ? san.escala : 1)).round(), san.escala);
-  }
-
   Widget _bloque(BuildContext context, San san, _Fecha fecha, BloqueReparto b, Map<String, int> partes) {
     final ThemeData t = Theme.of(context);
     final String llave = '${fecha.indice}|${b.cobraId}';
@@ -386,7 +378,7 @@ class _EstadoReparto extends State<PantallaReparto> {
         Semantics(
           header: true,
           child: Fila(
-            titulo: '${b.nombre} · ${_numeros(san, fecha, b)}',
+            titulo: '${b.nombre} · ${numerosDeQuienCobra(b.numeros)}',
             tituloFuerte: true,
             subtitulo: <String>[
               textoQuienesLePagan(b.filas.length, b.pagaron),

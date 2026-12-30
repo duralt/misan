@@ -30,6 +30,8 @@ class FilaReparto {
   final DateTime fecha;
   final String cobraId;
   final String cobraNombre;
+
+  /// Los números que cobra ese día, con medios (0.5, 1.5…).
   final num cobraNumeros;
 
   /// Lo que le tiene que llegar de los demás.
