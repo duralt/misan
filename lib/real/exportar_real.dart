@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../excel.dart' show fechaDMA;
 import '../idioma.dart';
-import '../servidor/servidor.dart' show ErrorDeServidor;
 import '../tema.dart';
 import '../xlsx/escribir_xlsx.dart';
 import '../pantallas/real/pagos_real.dart' show fechaIdReal, migradoHastaReal;
@@ -217,18 +216,24 @@ Future<void> exportarSanReal(BuildContext context, San san) async {
   _ultima[san.id] = ahora;
   // El reparto es solo de quien organiza. Si no se puede traer, el archivo sale sin esa hoja.
   List<FilaReparto>? reparto;
+  bool faltaLaHoja = false;
   if (puedeOrganizar(san)) {
     try {
       reparto = await repartoDelSanReal(san.id);
-    } on ErrorDeServidor {
+    } catch (_) {
       reparto = null;
     }
+    faltaLaHoja = reparto == null;
     if (!context.mounted) {
       _ultima.remove(san.id);
       return;
     }
   }
-  if (!await descargarConAviso(context, nombre, exportarSanRealXlsx(san, reparto: reparto))) _ultima.remove(san.id);
+  if (!await descargarConAviso(context, nombre, exportarSanRealXlsx(san, reparto: reparto))) {
+    _ultima.remove(san.id);
+  } else if (faltaLaHoja && context.mounted) {
+    avisar(context, tr('El Excel salió sin la hoja de quién le paga a quién. Vuelve a intentarlo.'));
+  }
 }
 
 /// Para las pruebas: olvida las exportaciones recientes.

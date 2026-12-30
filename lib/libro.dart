@@ -349,8 +349,9 @@ int fechaActualDe(San san) {
 /// Reparte lo que cada quien debe poner entre quienes reciben con la misma regla que `planDePagos` ([repartoUnPago]).
 List<(Miembro, Miembro, int)> _transferencias(Map<Miembro, int> neto) {
   int porNombre(MapEntry<Miembro, int> a, MapEntry<Miembro, int> b) {
-    final int c = b.value.compareTo(a.value);
-    return c != 0 ? c : a.key.nombre.compareTo(b.key.nombre);
+    int c = b.value.compareTo(a.value);
+    if (c == 0) c = a.key.nombre.compareTo(b.key.nombre);
+    return c != 0 ? c : a.key.id.compareTo(b.key.id);
   }
 
   final List<MapEntry<Miembro, int>> pagan = <MapEntry<Miembro, int>>[

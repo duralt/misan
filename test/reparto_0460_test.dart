@@ -60,6 +60,7 @@ Map<String, Object?> _fila(String cobra, String cobraNombre, int neto, String de
       'cobra_nombre': cobraNombre,
       'cobra_numeros': 2,
       'cobra_neto': neto,
+      'neto_de_la_fecha': neto,
       'de_miembro_id': de,
       'de_nombre': deNombre,
       'monto': monto,
@@ -89,6 +90,15 @@ ServidorFalso _sanDondeOrganizo() {
 Future<void> _cerrar(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 9));
+}
+
+/// Entra al san como quien organiza y toca la fila de «Ahora».
+Future<void> _abrirReparto(WidgetTester tester) async {
+  await _abrir(tester, '/san/s-1');
+  await tester.tap(find.text('Ahora'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('¿Quién le paga a quién?'));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _abrir(WidgetTester tester, String ruta) async {
@@ -215,7 +225,7 @@ void main() {
         ..._filasDelServidor(),
         _fila('m-5', 'Elsa M.', 700, 'm-6', 'Gil S.', 700),
       ])
-        FilaReparto.deFila(f)!,
+        FilaReparto.deFila(<String, Object?>{...f, 'neto_de_la_fecha': 2700})!,
     ]);
     expect(repartoCuadra(bloques), isTrue);
     final Moneda m = Moneda.dop;
@@ -235,6 +245,102 @@ void main() {
     expect(textoQuienesLePagan(11, 4), 'Le pagan 11 personas · 4 ya pagaron');
     expect(textoQuienesLePagan(1, 0), 'Le paga 1 persona · ninguna ha pagado');
     expect(textoQuienesLePagan(3, 3), 'Le pagan 3 personas · todas pagaron');
+  });
+
+  group('«Cuadra»', () {
+    List<BloqueReparto> bloques(List<Map<String, Object?>> filas, int netoDeLaFecha) =>
+        bloquesDeReparto(<FilaReparto>[
+          for (final Map<String, Object?> f in filas)
+            FilaReparto.deFila(<String, Object?>{...f, 'neto_de_la_fecha': netoDeLaFecha})!,
+        ]);
+
+    test('por cobrador y por la fecha entera', () {
+      expect(repartoCuadra(bloques(_filasDelServidor(), 2000)), isTrue);
+      // A un bloque le falta dinero.
+      expect(repartoCuadra(bloques(_filasDelServidor().sublist(1), 2000)), isFalse);
+    });
+
+    test('un cobrador sin ninguna fila no pasa por cuadrado', () {
+      expect(repartoCuadra(bloques(_filasDelServidor(), 2700)), isFalse);
+    });
+
+    test('en la maqueta el total sale de los cobros y las cuotas', () {
+      final San san = contabilidad;
+      for (int i = 0; i < san.cobros.length; i++) {
+        expect(netoDeLaFechaDeMaqueta(san, i),
+            repartoDeFecha(san, i).fold(0, (int a, Transferencia t) => a + t.monto), reason: 'fecha $i');
+      }
+    });
+
+    testWidgets('la pantalla dice que no cuadra', (WidgetTester tester) async {
+      final ServidorFalso f = _sanDondeOrganizo();
+      f.respuestasRpc['reparto_del_san'] = <Object?>[
+        for (final Map<String, Object?> x in _filasDelServidor()) <String, Object?>{...x, 'neto_de_la_fecha': 2700},
+      ];
+      prepararReal(f);
+      _pantalla(tester, const Size(390, 2400));
+      await _abrirReparto(tester);
+      expect(find.text('No cuadra: revisa los números del san'), findsOneWidget);
+      expect(find.textContaining('Cuadra · '), findsNothing);
+      await _cerrar(tester);
+    });
+  });
+
+  group('errores y carga', () {
+    test('lista vacía es vacía; lo que no es lista o viene incompleto es un error', () async {
+      final ServidorFalso falso = _sanDondeOrganizo();
+      prepararReal(falso);
+      falso.respuestasRpc['reparto_del_san'] = <Object?>[];
+      expect(await repartoDelSanReal('s-1'), isEmpty);
+      for (final Object? mala in <Object?>[
+        null,
+        'hola',
+        <String, Object?>{},
+        <Object?>['fila'],
+        for (final String campo in <String>[
+          'fecha_id', 'cobra_id', 'de_miembro_id', 'monto', 'cobra_neto', 'neto_de_la_fecha'
+        ])
+          <Object?>[_filasDelServidor().first..remove(campo)],
+      ]) {
+        falso.respuestasRpc['reparto_del_san'] = mala;
+        await expectLater(repartoDelSanReal('s-1'), throwsA(isA<ErrorDeServidor>()), reason: '$mala');
+      }
+    });
+
+    testWidgets('si la lectura falla: se llama una vez, sale el error y «Reintentar»', (WidgetTester tester) async {
+      final ServidorFalso f = _sanDondeOrganizo();
+      f.alLlamar = (String funcion, Map<String, Object?> d) {
+        if (funcion == 'reparto_del_san') throw StateError('roto');
+      };
+      prepararReal(f);
+      _pantalla(tester, const Size(390, 2400));
+      await _abrirReparto(tester);
+      for (int i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      int veces() => f.llamadas.where((String l) => l == 'rpc:reparto_del_san').length;
+      expect(veces(), 1);
+      expect(find.text('Algo salió mal. Inténtalo otra vez.'), findsOneWidget);
+      expect(find.text('En esta fecha nadie le paga a nadie'), findsNothing);
+      f.alLlamar = null;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(veces(), 2);
+      expect(find.text('Berta L. · 2 números'), findsOneWidget);
+      await _cerrar(tester);
+    });
+
+    testWidgets('«Compartir» abre la hoja de WhatsApp con el mensaje', (WidgetTester tester) async {
+      prepararReal(_sanDondeOrganizo());
+      _pantalla(tester, const Size(390, 2400));
+      await _abrirReparto(tester);
+      await tester.tap(find.text('Compartir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Abrir WhatsApp'), findsOneWidget);
+      expect(find.text('Copiar mensaje'), findsOneWidget);
+      expect(find.textContaining('Cobra Berta L.'), findsOneWidget);
+      await _cerrar(tester);
+    });
   });
 
   group('maqueta', () {
@@ -348,6 +454,7 @@ void main() {
       await exportarSanReal(contexto, san);
       await tester.pump();
       expect(_crudo(archivosDescargados.last.bytes), isNot(contains('sheetId="2"')));
+      expect(find.text('El Excel salió sin la hoja de quién le paga a quién. Vuelve a intentarlo.'), findsOneWidget);
       await _cerrar(tester);
     });
   });

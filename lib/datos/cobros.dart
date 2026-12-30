@@ -517,6 +517,12 @@ class PagoDeYokasta {
   final String? pagoEl;
 }
 
+/// El desempate de quienes deben o reciben lo mismo: por nombre y, si se llaman igual, por id.
+int _porNombreEId(Miembro a, Miembro b) {
+  final int c = a.nombre.compareTo(b.nombre);
+  return c != 0 ? c : a.id.compareTo(b.id);
+}
+
 /// Quién le paga a quién en una fecha. Todos pagan su cuota; quien cobra se queda la suya.
 /// Directo: cada pagador le paga todo a un solo cobrador siempre que se puede ([repartoUnPago]).
 /// Quien cobra por la organizadora recibe solo de ella: sus pagadores le pagan a ella.
@@ -542,14 +548,14 @@ List<Transferencia> planDePagos({
       .toList()
     ..sort((MapEntry<Miembro, int> a, MapEntry<Miembro, int> b) {
       final int c = b.value.compareTo(a.value);
-      return c != 0 ? c : a.key.nombre.compareTo(b.key.nombre);
+      return c != 0 ? c : _porNombreEId(a.key, b.key);
     });
   final List<MapEntry<Miembro, int>> reciben = neto.entries
       .where((MapEntry<Miembro, int> e) => e.value > 0)
       .toList()
     ..sort((MapEntry<Miembro, int> a, MapEntry<Miembro, int> b) {
       final int c = b.value.compareTo(a.value);
-      return c != 0 ? c : a.key.nombre.compareTo(b.key.nombre);
+      return c != 0 ? c : _porNombreEId(a.key, b.key);
     });
   // Plan directo: cada pagador, un solo pago siempre que cuadre exacto (`repartoUnPago`).
   final List<List<ParteDeReparto>> partes = repartoUnPago(
@@ -598,9 +604,9 @@ List<Transferencia> repartoDeFecha(San san, int indice) {
   return plan
     ..sort((Transferencia a, Transferencia b) {
       int c = llega[b.para]!.compareTo(llega[a.para]!);
-      if (c == 0) c = a.para.nombre.compareTo(b.para.nombre);
+      if (c == 0) c = _porNombreEId(a.para, b.para);
       if (c == 0) c = b.monto.compareTo(a.monto);
-      return c != 0 ? c : a.de.nombre.compareTo(b.de.nombre);
+      return c != 0 ? c : _porNombreEId(a.de, b.de);
     });
 }
 

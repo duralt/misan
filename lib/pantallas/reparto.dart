@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../datos.dart';
 import '../idioma.dart';
@@ -13,6 +14,7 @@ import '../widgets/boton_volver.dart';
 import '../widgets/grupo.dart';
 import '../widgets/registro.dart' show ErrorConIcono;
 import '../widgets/ronda.dart' show indiceDeLaProxima;
+import 'invitar.dart' show HojaWhatsApp;
 import '../paises.dart' show urlWhatsApp;
 import 'real/pagos_real.dart' show migradoHastaReal;
 import 'solo_organiza.dart';
@@ -48,8 +50,27 @@ List<BloqueReparto> bloquesDeReparto(List<FilaReparto> filas) {
   return <BloqueReparto>[for (final List<FilaReparto> l in m.values) BloqueReparto(l)];
 }
 
-/// Verdadero si a cada cobrador le llega justo lo que le falta.
-bool repartoCuadra(List<BloqueReparto> bloques) => bloques.every((BloqueReparto b) => b.suma == b.neto);
+/// Verdadero si a cada cobrador le llega justo lo que le falta Y entre todos suman lo de la fecha (así un cobrador
+/// que se quedó sin ninguna fila no pasa por cuadrado).
+bool repartoCuadra(List<BloqueReparto> bloques) =>
+    bloques.every((BloqueReparto b) => b.suma == b.neto) &&
+    (bloques.isEmpty ||
+        bloques.fold(0, (int a, BloqueReparto b) => a + b.suma) == bloques.first.filas.first.netoDeLaFecha);
+
+/// Lo que les tiene que llegar a todos los que cobran en la fecha [indice], contado desde las cuotas y los cobros
+/// (no desde el plan de pagos).
+int netoDeLaFechaDeMaqueta(San san, int indice) {
+  final Map<Miembro, int> cobra = <Miembro, int>{};
+  for (final Cobro c in san.cobros[indice]) {
+    cobra[c.miembro] = (cobra[c.miembro] ?? 0) + san.cobroDeUnidades(c.numeros);
+  }
+  int total = 0;
+  cobra.forEach((Miembro m, int v) {
+    final int neto = v - san.cuotaDe(m);
+    if (neto > 0) total += neto;
+  });
+  return total;
+}
 
 /// «Le pagan 11 personas · 4 ya pagaron».
 String textoQuienesLePagan(int personas, int pagaron) {
@@ -92,9 +113,12 @@ List<FilaReparto> repartoDeMaqueta(San san, int indice) {
   if (plan.isEmpty) return const <FilaReparto>[];
   final int confirmadoHoy = indice == san.proximaFecha ? (estado.avanceDe(san)?.confirmado ?? 0) : 0;
   final Map<Miembro, int> queda = <Miembro, int>{};
+  final int netoDeLaFecha = netoDeLaFechaDeMaqueta(san, indice);
   final List<FilaReparto> r = <FilaReparto>[];
   for (final Transferencia t in plan) {
-    final Cobro cobro = san.cobros[indice].firstWhere((Cobro c) => c.miembro == t.para);
+    final int unidades = san.cobros[indice]
+        .where((Cobro c) => c.miembro == t.para)
+        .fold(0, (int a, Cobro c) => a + c.numeros);
     final int resto = queda[t.para] ?? confirmadoHoy;
     final bool ok = indice < san.proximaFecha || resto >= t.monto;
     if (ok) queda[t.para] = resto - t.monto;
@@ -104,8 +128,9 @@ List<FilaReparto> repartoDeMaqueta(San san, int indice) {
       fecha: san.fechasCobro[indice],
       cobraId: t.para.clave,
       cobraNombre: t.para.corto,
-      cobraNumeros: cobro.numeros / san.escala,
-      cobraNeto: san.cobroDeUnidades(cobro.numeros) - san.cuotaDe(t.para),
+      cobraNumeros: unidades / san.escala,
+      cobraNeto: san.cobroDeUnidades(unidades) - san.cuotaDe(t.para),
+      netoDeLaFecha: netoDeLaFecha,
       deMiembroId: t.de.clave,
       deNombre: t.de.corto,
       monto: t.monto,
@@ -144,14 +169,41 @@ class _EstadoReparto extends State<PantallaReparto> {
   /// Los cobradores con la lista entera a la vista.
   final Set<String> _abiertos = <String>{};
 
+  /// La carga se dispara al entrar y al cambiar de fecha, nunca desde `build`.
   @override
   void initState() {
     super.initState();
-    if (modoReal && !sanesReales.cargado && !sanesReales.cargando) {
-      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
-        if (mounted && !sanesReales.cargado && !sanesReales.cargando) sanesReales.cargar();
-      });
-    }
+    if (!modoReal) return;
+    sanesReales.addListener(_entrar);
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (!mounted) return;
+      if (sanesReales.cargado) {
+        _entrar();
+      } else if (!sanesReales.cargando) {
+        sanesReales.cargar();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    if (modoReal) sanesReales.removeListener(_entrar);
+    super.dispose();
+  }
+
+  /// En cuanto se saben los sanes: elige la próxima fecha y lee su reparto. Solo la primera vez.
+  void _entrar() {
+    if (!mounted || _indice != null || !sanesReales.cargado) return;
+    final San? san = sanPorId(widget.sanId);
+    if (san == null || !puedeOrganizar(san)) return;
+    final List<_Fecha> fechas = _fechas(san);
+    if (fechas.isEmpty) return;
+    _irA(san, fechas[_posicionInicial(san, fechas)]);
+  }
+
+  void _irA(San san, _Fecha fecha) {
+    setState(() => _indice = fecha.indice);
+    if (modoReal && !_leido.containsKey(fecha.id)) _leer(san.id, fecha.id);
   }
 
   List<_Fecha> _fechas(San san) {
@@ -190,19 +242,34 @@ class _EstadoReparto extends State<PantallaReparto> {
     try {
       final List<FilaReparto>? r = await repartoDelSanReal(sanId, fechaId: fechaId);
       if (mounted) setState(() => _leido[fechaId] = r);
-    } on ErrorDeServidor catch (e) {
-      if (mounted && !e.sesionVencida) setState(() => _errores[fechaId] = e.mensaje);
+    } catch (e) {
+      // Cualquier fallo termina en el estado de error, con «Reintentar». La sesión vencida la lleva la app a Entrar.
+      if (mounted && !(e is ErrorDeServidor && e.sesionVencida)) {
+        setState(() => _errores[fechaId] =
+            e is ErrorDeServidor ? e.mensaje : tr('Algo salió mal. Inténtalo otra vez.'));
+      }
     } finally {
       if (mounted) setState(() => _leyendo.remove(fechaId));
     }
   }
 
+  /// La misma hoja de «Invitar»: se ve el mensaje y se manda por WhatsApp o se copia.
   void _compartir(String texto) {
-    if (modoReal) {
-      abrirEnlaceUnaVez(urlWhatsApp('', texto: texto));
-    } else {
-      avisar(context, tr('En la app real aquí se abre WhatsApp'));
-    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext hoja) => HojaWhatsApp(
+        mensaje: texto,
+        nota: null,
+        alAbrir: modoReal ? () => abrirEnlaceUnaVez(urlWhatsApp('', texto: texto)) : null,
+        alCopiar: () {
+          Clipboard.setData(ClipboardData(text: texto));
+          avisar(context, tr('Mensaje copiado'));
+        },
+      ),
+    );
   }
 
   Widget _cargandoFila() => Padding(
@@ -262,7 +329,6 @@ class _EstadoReparto extends State<PantallaReparto> {
     int p = visto == null ? -1 : fechas.indexWhere((_Fecha f) => f.indice == visto);
     if (p < 0) p = _posicionInicial(san, fechas);
     final _Fecha fecha = fechas[p];
-    _indice = fecha.indice;
 
     final List<FilaReparto>? filas;
     Widget? espera;
@@ -275,9 +341,6 @@ class _EstadoReparto extends State<PantallaReparto> {
         espera = _errorFila(error, () => _leer(san.id, fecha.id));
       } else if (!_leido.containsKey(fecha.id)) {
         espera = _cargandoFila();
-        WidgetsBinding.instance.addPostFrameCallback((Duration _) {
-          if (mounted && !_leido.containsKey(fecha.id) && !_errores.containsKey(fecha.id)) _leer(san.id, fecha.id);
-        });
       } else if (filas == null) {
         espera = Padding(
           padding: const EdgeInsets.all(16),
@@ -305,7 +368,7 @@ class _EstadoReparto extends State<PantallaReparto> {
             IconButton(
               tooltip: tr('Fecha anterior'),
               icon: const Icon(Icons.chevron_left),
-              onPressed: p > 0 ? () => setState(() => _indice = fechas[p - 1].indice) : null,
+              onPressed: p > 0 ? () => _irA(san, fechas[p - 1]) : null,
             ),
             Expanded(
               child: Column(
@@ -325,7 +388,7 @@ class _EstadoReparto extends State<PantallaReparto> {
             IconButton(
               tooltip: tr('Fecha siguiente'),
               icon: const Icon(Icons.chevron_right),
-              onPressed: p < fechas.length - 1 ? () => setState(() => _indice = fechas[p + 1].indice) : null,
+              onPressed: p < fechas.length - 1 ? () => _irA(san, fechas[p + 1]) : null,
             ),
           ],
         ),

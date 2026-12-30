@@ -13,6 +13,7 @@ class FilaReparto {
     required this.cobraNombre,
     required this.cobraNumeros,
     required this.cobraNeto,
+    required this.netoDeLaFecha,
     required this.deMiembroId,
     required this.deNombre,
     required this.monto,
@@ -36,6 +37,9 @@ class FilaReparto {
 
   /// Lo que le tiene que llegar de los demás.
   final int cobraNeto;
+
+  /// Lo que les tiene que llegar a todos los que cobran en la fecha (igual en todas sus filas).
+  final int netoDeLaFecha;
   final String deMiembroId;
   final String deNombre;
   final int monto;
@@ -49,35 +53,54 @@ class FilaReparto {
 
   bool get porOrganizadora => via == 'organizadora';
 
-  static num _numero(Object? v) => v is num ? v : (num.tryParse('$v') ?? 0);
+  static num? _numero(Object? v) => v is num ? v : num.tryParse('${v ?? ''}');
 
-  /// Nula si la fila no se entiende (sin fecha o con un estado desconocido).
+  static String? _texto(Object? v) {
+    final String t = '${v ?? ''}'.trim();
+    return t.isEmpty ? null : t;
+  }
+
+  /// Nula si a la fila le falta algo que se enseña o se suma: nunca se rellena con ceros ni con «null».
   static FilaReparto? deFila(Map<String, Object?> f) {
     final EstadoDeAporte? estado = FilaDetalleCobro.estadoDe(f['estado']);
     final DateTime? fecha = DateTime.tryParse('${f['fecha']}');
-    if (estado == null || fecha == null) return null;
+    final String? fechaId = _texto(f['fecha_id']);
+    final String? cobraId = _texto(f['cobra_id']);
+    final String? cobraNombre = _texto(f['cobra_nombre']);
+    final String? deMiembroId = _texto(f['de_miembro_id']);
+    final String? deNombre = _texto(f['de_nombre']);
+    final num? n = _numero(f['n']);
+    final num? cobraNumeros = _numero(f['cobra_numeros']);
+    final num? cobraNeto = _numero(f['cobra_neto']);
+    final num? netoDeLaFecha = _numero(f['neto_de_la_fecha']);
+    final num? monto = _numero(f['monto']);
+    if (estado == null || fecha == null || fechaId == null || cobraId == null || cobraNombre == null) return null;
+    if (deMiembroId == null || deNombre == null || n == null || cobraNumeros == null) return null;
+    if (cobraNeto == null || netoDeLaFecha == null || monto == null) return null;
     return FilaReparto(
-      fechaId: '${f['fecha_id']}',
-      n: _numero(f['n']).toInt(),
+      fechaId: fechaId,
+      n: n.toInt(),
       fecha: fecha,
-      cobraId: '${f['cobra_id']}',
-      cobraNombre: '${f['cobra_nombre'] ?? ''}'.trim(),
-      cobraNumeros: _numero(f['cobra_numeros']),
-      cobraNeto: _numero(f['cobra_neto']).toInt(),
-      deMiembroId: '${f['de_miembro_id']}',
-      deNombre: '${f['de_nombre'] ?? ''}'.trim(),
-      monto: _numero(f['monto']).toInt(),
-      via: '${f['via'] ?? 'directo'}',
+      cobraId: cobraId,
+      cobraNombre: cobraNombre,
+      cobraNumeros: cobraNumeros,
+      cobraNeto: cobraNeto.toInt(),
+      netoDeLaFecha: netoDeLaFecha.toInt(),
+      deMiembroId: deMiembroId,
+      deNombre: deNombre,
+      monto: monto.toInt(),
+      via: _texto(f['via']) ?? 'directo',
       estado: estado,
       cuando: f['cuando'] == null ? null : DateTime.tryParse('${f['cuando']}')?.toLocal(),
       sinApp: f['sin_app'] == true,
-      ord: _numero(f['ord']).toInt(),
+      ord: _numero(f['ord'])?.toInt() ?? 0,
     );
   }
 }
 
 /// `reparto_del_san(p_san, p_fecha)`: quién le paga a quién, en todas las fechas de MiSan o solo en [fechaId].
-/// Es solo para quien organiza. Nulo si el servidor todavía no tiene la función.
+/// Es solo para quien organiza. Nulo si el servidor todavía no tiene la función. Una respuesta que no se entiende
+/// es un error: una lista vacía es la única forma de decir que nadie le paga a nadie.
 Future<List<FilaReparto>?> repartoDelSanReal(String sanId, {String? fechaId}) async {
   final Object? r;
   try {
@@ -89,11 +112,10 @@ Future<List<FilaReparto>?> repartoDelSanReal(String sanId, {String? fechaId}) as
     if (e.funcionNoExiste) return null;
     rethrow;
   }
-  if (r is! List) return const <FilaReparto>[];
+  ErrorDeServidor malo() => ErrorDeServidor('Algo salió mal. Inténtalo otra vez.', esRegla: false);
+  if (r is! List) throw malo();
   return <FilaReparto>[
     for (final Object? f in r)
-      if (f is Map) ...<FilaReparto>[
-        if (FilaReparto.deFila(Map<String, Object?>.from(f)) case final FilaReparto x) x,
-      ],
+      (f is Map ? FilaReparto.deFila(Map<String, Object?>.from(f)) : null) ?? (throw malo()),
   ];
 }
