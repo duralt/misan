@@ -301,6 +301,8 @@ def r18():
             if int(m2.group(1)) != n_db or int(m2.group(2).replace(",", "")) != int(s_db): faltas.append(f"Diego (completo): la pantalla dice {m2.group(1)} personas y RD${m2.group(2)}, la base {n_db} y RD${s_db:,.0f}")
     # las demás, por RPC
     n_filas, a_cuantos = {}, {}
+    # 0.46.0: con la regla nueva, cada pagador directo le paga a UNA sola persona (Alberto, ya leído arriba, también)
+    parten = [] if len(filas_a) == 1 else [f"Alberto ({len(filas_a)})"]
     for m in pagadores:
         c = por_miembro[m["id"]]
         if m["id"] == mia:
@@ -308,6 +310,9 @@ def r18():
         st, rr = c.rpc("mis_pagos_de_fecha", p_fecha=f1)
         filas = u.lista(rr) if st < 300 else []
         n_filas[m["nombre"].split()[0]] = len(filas)
+        # quien organiza, cuando entrega lo que cobra «por quien organiza», sí le paga a varias: eso queda como estaba
+        if len(filas) != 1 and not (m["id"] == org["id"] and any(x.get("via") != "directo" for x in filas)):
+            parten.append(f"{m['nombre']} ({len(filas) if st < 300 else 'HTTP ' + str(st)})")
         for fila in filas:
             r = g.pagar(c, f1, fila["para_miembro_id"])
             rec = por_miembro.get(fila["para_miembro_id"])
@@ -322,6 +327,8 @@ def r18():
                     faltas.append(f"Diego parcial: {u.limpio(ex)[:140]}")
     dist = sorted(set(a_cuantos.values()))
     print(f"DIAG R18 3 a cuántas personas le paga cada pagador (por RPC): {dist}; pagadores sin filas: {[k for k, v in n_filas.items() if v == 0][:5]}", flush=True)
+    if parten:
+        faltas.append(f"en la fecha 1 cada pagador debe pagarle a UNA sola persona; no cumplen: {parten[:8]}")
     # si la forma es «por quien organiza», Elena paga a los 3 que cobran
     st, rr = R.rpc("mis_pagos_de_fecha", p_fecha=f1)
     filas_r = u.lista(rr) if st < 300 else []
