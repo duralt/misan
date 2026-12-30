@@ -4,7 +4,7 @@
 --   (Carmen, Tomás y Rosa no tienen la app). En la fecha 1 cobran Darío (directo) y Rosa (por quien organiza), 8,000 cada uno: es el caso H.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(61);
+select plan(78);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -30,10 +30,21 @@ create function pg_temp.r(d int[], c int[]) returns text language sql security d
 create function pg_temp.rf(k int) returns text language sql security definer as $$
   select string_agg(split_part(a.nombre, ' ', 1) || '>' || split_part(b.nombre, ' ', 1) || ':' || r.monto, ' ' order by a.nombre collate "C", r.ord)
     from public.cuotas_reparto(pg_temp.f(k)) r join public.miembros a on a.id = r.paga join public.miembros b on b.id = r.cobra $$;
--- cómo ve quien organiza el pago de alguien en la fecha 1
-create function pg_temp.est(q text) returns text language sql as $$
+-- cómo ve quien organiza el pago de alguien en una fecha (la 1 si no se dice)
+create function pg_temp.est(q text, k int default 1) returns text language sql as $$
   select string_agg(split_part(cobra_nombre, ' ', 1) || ':' || via || ':' || estado || ':' || (cuando is not null), ' ')
-    from public.reparto_del_san(pg_temp.s(), pg_temp.f(1)) where de_miembro_id = pg_temp.m(q) $$;
+    from public.reparto_del_san(pg_temp.s(), pg_temp.f(k)) where de_miembro_id = pg_temp.m(q) $$;
+-- los pagos de cuota que hay de alguien en una fecha: «a quién:monto:estado»
+create function pg_temp.pg(q text, k int) returns text language sql security definer as $$
+  select string_agg(split_part(b.nombre, ' ', 1) || ':' || g.monto || ':' || g.estado, ' ' order by b.nombre collate "C")
+    from public.pagos g join public.miembros b on b.id = g.para_miembro_id
+   where g.fecha_id = pg_temp.f(k) and g.de_miembro_id = pg_temp.m(q) and g.tipo = 'cuota' and g.cubierta_id is null $$;
+-- lo cubierto a alguien en una fecha: «a quién se le debía:monto:pago de quien cubre»
+create function pg_temp.cub(q text, k int) returns text language sql security definer as $$
+  select string_agg(split_part(b.nombre, ' ', 1) || ':' || u.monto || ':' || coalesce(g.monto || '/' || split_part(p.nombre, ' ', 1), 'sin pago'), ' ' order by b.nombre collate "C")
+    from public.cubiertas u join public.miembros b on b.id = u.cobra_miembro_id
+    left join public.pagos g on g.id = u.pago_id left join public.miembros p on p.id = g.para_miembro_id
+   where u.fecha_id = pg_temp.f(k) and u.deudor_miembro_id = pg_temp.m(q) $$;
 -- cuotas_trozos tal como era antes de 0.46.0, para comparar
 create function pg_temp.trozos_de_antes(p_fecha uuid, p_miembro uuid)
 returns table (para uuid, cobra uuid, monto integer, dir boolean, ord integer)
@@ -185,8 +196,8 @@ select throws_ok($$ select * from public.reparto_del_san('00000000-0000-0000-000
 -- ===== 5. reparto_del_san: qué trae =====
 select is((select string_agg(format('%s|%s|%s|%s|%s|%s|%s', cobra_nombre, cobra_numeros, cobra_neto, de_nombre, monto, via, estado), E'\n' order by ord)
              from public.reparto_del_san(pg_temp.s(), pg_temp.f(1))),
-  concat_ws(E'\n', 'Darío S.|1|8000|Marisol C.|4000|directo|falta', 'Darío S.|1|8000|Carmen I.|2000|directo|falta', 'Darío S.|1|8000|Eddy F.|2000|directo|falta',
-    'Rosa I.|1|8000|Ana L.|3000|organizadora|falta', 'Rosa I.|1|8000|Junior R.|3000|organizadora|falta', 'Rosa I.|1|8000|Tomás I.|2000|organizadora|falta'),
+  concat_ws(E'\n', 'Darío S.|1.0|8000|Marisol C.|4000|directo|falta', 'Darío S.|1.0|8000|Carmen I.|2000|directo|falta', 'Darío S.|1.0|8000|Eddy F.|2000|directo|falta',
+    'Rosa I.|1.0|8000|Ana L.|3000|organizadora|falta', 'Rosa I.|1.0|8000|Junior R.|3000|organizadora|falta', 'Rosa I.|1.0|8000|Tomás I.|2000|organizadora|falta'),
   'La fecha 1 completa, en orden y con nombres cortos');
 select is((select string_agg(de_nombre, ',' order by ord) from public.reparto_del_san(pg_temp.s(), pg_temp.f(1)) where sin_app), 'Carmen I.,Tomás I.', 'Dice quién no tiene la app');
 select is((select string_agg(distinct n || ':' || fecha, ',') from public.reparto_del_san(pg_temp.s(), pg_temp.f(5))), '5:2027-07-05', 'Con p_fecha sale solo esa fecha');
@@ -217,11 +228,38 @@ select is(pg_temp.est('Eddy'), 'Darío:directo:confirmado:true', 'Confirmado');
 select public.revisar_pago((select id from public.pagos_por_confirmar() where fecha_id = pg_temp.f(1)), 'no_llego');
 select is(pg_temp.est('Junior'), 'Rosa:organizadora:no_llego:true', 'No llegó, en un cobro por quien organiza');
 select is(pg_temp.est('Ana'), 'Rosa:organizadora:falta:false', 'Quien no ha pagado, falta');
+-- anotar el pago de quien no tiene la app
+select lives_ok($$ select public.anotar_pago_por(pg_temp.f(1), pg_temp.m('Carmen')) $$, 'Se anota el pago de Carmen');
+select is(pg_temp.pg('Carmen', 1), 'Darío:2000:enviado', 'Queda UN pago de 2,000 a Darío, no la mitad a cada quien');
+select is(pg_temp.est('Carmen'), 'Darío:directo:por_confirmar:true', 'y así sale en el reparto');
+select is((select monto || ':' || estado from public.detalle_de_cobro(pg_temp.f(1), pg_temp.m('Darío')) where de_miembro_id = pg_temp.m('Carmen')), '2000:por_confirmar',
+  'y en el detalle del cobro de Darío');
+select public.anotar_pago_por(pg_temp.f(1), pg_temp.m('Tomás'));
+select is(pg_temp.pg('Tomás', 1), 'Marisol:2000:confirmado', 'Lo de un cobro por quien organiza se anota entero a quien organiza, ya confirmado');
+select is(pg_temp.est('Tomás'), 'Rosa:organizadora:confirmado:true', 'y sale confirmado en el cobro de Rosa');
+-- cubrir una cuota (la fecha 5: cobran Ana y Junior)
 reset role;
-update public.fechas set fecha = current_date where id = pg_temp.f(1);
+update public.fechas set fecha = current_date where id in (pg_temp.f(1), pg_temp.f(5));
 select pg_temp.como(pg_temp.p(6));
-select public.cubrir_cuota(pg_temp.f(1), pg_temp.m('Carmen'));
-select is(pg_temp.est('Carmen'), 'Darío:directo:por_confirmar:true', 'Una cuota cubierta sigue el pago de quien la cubrió');
+select public.cubrir_cuota(pg_temp.f(5), pg_temp.m('Darío'));
+select is(pg_temp.cub('Darío', 5), 'Junior:1000:1000/Junior', 'Cubrir: una sola cubierta y un solo pago, a quien le tocaba');
+select is(pg_temp.est('Darío', 5), 'Junior:directo:por_confirmar:true', 'Una cuota cubierta sigue el pago de quien la cubrió');
+select public.cubrir_cuota(pg_temp.f(1), pg_temp.m('Ana'));
+select is(pg_temp.cub('Ana', 1), 'Marisol:3000:sin pago', 'Si el cobro es por quien organiza, la cubierta es entera con quien organiza, sin pago');
+-- con reparto = 1, a prorrata como siempre
+reset role;
+update public.fechas set reparto = 1 where id = pg_temp.f(5);
+select pg_temp.como(pg_temp.p(6));
+select public.anotar_pago_por(pg_temp.f(5), pg_temp.m('Rosa'));
+select is(pg_temp.pg('Rosa', 5), 'Ana:500:enviado Junior:500:enviado', 'Con reparto = 1, anotar divide entre los que cobran, como antes');
+select public.cubrir_cuota(pg_temp.f(5), pg_temp.m('Eddy'));
+select is(pg_temp.cub('Eddy', 5), 'Ana:1000:1000/Ana Junior:1000:1000/Junior', 'y cubrir también');
+-- quien organiza paga lo suyo a una persona sin la app que cobra a través de ella
+select is(pg_temp.est('Marisol', 7), 'Carmen:organizadora:falta:false', 'Antes de pagar lo suyo a Carmen, falta');
+select public.enviar_pago(pg_temp.f(7), pg_temp.m('Carmen'), 4000);
+select is(pg_temp.est('Marisol', 7), 'Carmen:organizadora:confirmado:true', 'Pagado: sale confirmado en el reparto');
+select is((select monto || ':' || estado from public.detalle_de_cobro(pg_temp.f(7), pg_temp.m('Carmen')) where de_miembro_id = pg_temp.m('Marisol')), '4000:confirmado',
+  'y en el detalle del cobro de Carmen');
 select is((select string_agg(cobra_id::text || de_miembro_id || monto || estado || coalesce(cuando::text, ''), ',' order by ord) from public.reparto_del_san(pg_temp.s(), pg_temp.f(1))),
   (select string_agg(c.id::text || d.de_miembro_id || d.monto || d.estado || coalesce(d.cuando::text, ''), ',' order by c.o, d.o)
      from (values (1, pg_temp.m('Darío')), (2, pg_temp.m('Rosa'))) c(o, id),
@@ -234,6 +272,47 @@ update public.sanes set migracion = 'hecha', migrado_hasta = 2 where id = pg_tem
 select pg_temp.como(pg_temp.p(6));
 select is((select min(n) || '/' || count(distinct n) from public.reparto_del_san(pg_temp.s())), '3/7', 'Migrado hasta la 2: salen de la 3 en adelante');
 select is((select count(*)::int from public.reparto_del_san(pg_temp.s(), pg_temp.f(1))), 0, 'ni pidiendo una de antes por su id');
+
+-- ===== 8. Sin reparto exacto (caso E): dos trozos, dos pagos =====
+select set_config('t.s', public.crear_san('{"nombre":"Caso E","modalidad":"por_numeros","frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":8,
+  "numeros_por_fecha":2,"tope_por_persona":2,"orden":"a_mano","primer_pago":"2027-06-07","mis_numeros":2,"entran_solos":true}'::jsonb)::text, true);
+select set_config('t.c', (select clave from public.sanes where id = pg_temp.s()), true);
+select public.invitar(pg_temp.s(), 'Bruno Inventado', null, 2, true);
+select public.invitar(pg_temp.s(), 'Carmen Inventada', null, 2, true);
+select pg_temp.como(pg_temp.p(2));
+select public.unirse_con_clave(current_setting('t.c'), 1);
+select pg_temp.como(pg_temp.p(3));
+select public.unirse_con_clave(current_setting('t.c'), 1);
+select pg_temp.como(pg_temp.p(6));
+select public.guardar_reparto(pg_temp.s(), (
+  select jsonb_agg(jsonb_build_object('n', z.n, 'fecha', '2027-06-07'::date + 7 * (z.n - 1), 'cobros', z.cobros) order by z.n)
+    from (select v.n, jsonb_agg(jsonb_build_object('miembro', pg_temp.m(v.quien), 'numeros', v.nums, 'via', v.via)) as cobros
+            from (values (1, 'Darío', 1, 'directo'), (1, 'Junior', 1, 'directo'), (2, 'Marisol', 2, 'directo'), (3, 'Bruno', 2, 'organizadora'),
+                         (4, 'Carmen', 2, 'organizadora')) v(n, quien, nums, via)
+           group by v.n) z));
+select public.activar_san(pg_temp.s());
+select is(pg_temp.rf(1), 'Bruno>Darío:2000 Carmen>Darío:1000 Carmen>Junior:1000 Marisol>Junior:2000', 'Caso E: solo Carmen paga en dos partes');
+select public.anotar_pago_por(pg_temp.f(1), pg_temp.m('Carmen'));
+select is(pg_temp.pg('Carmen', 1), 'Darío:1000:enviado Junior:1000:enviado', 'Dos trozos, dos pagos');
+select public.anotar_pago_por(pg_temp.f(1), pg_temp.m('Bruno'));
+select is(pg_temp.pg('Bruno', 1), 'Darío:2000:enviado', 'y Bruno, uno solo');
+
+-- ===== 9. Medio número: no se redondea =====
+select set_config('t.s', public.crear_san('{"nombre":"Medios","modalidad":"por_numeros","medios":true,"frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":2,
+  "numeros_por_fecha":1,"tope_por_persona":1,"orden":"a_mano","primer_pago":"2027-06-07","mis_numeros":1,"entran_solos":true}'::jsonb)::text, true);
+select set_config('t.c', (select clave from public.sanes where id = pg_temp.s()), true);
+select pg_temp.como(pg_temp.p(2));
+select public.unirse_con_clave(current_setting('t.c'), 0.5);
+select pg_temp.como(pg_temp.p(3));
+select public.unirse_con_clave(current_setting('t.c'), 0.5);
+select pg_temp.como(pg_temp.p(6));
+select public.guardar_reparto(pg_temp.s(), jsonb_build_array(
+  jsonb_build_object('n', 1, 'fecha', '2027-06-07', 'cobros', jsonb_build_array(
+    jsonb_build_object('miembro', pg_temp.m('Darío'), 'numeros', 0.5, 'via', 'directo'), jsonb_build_object('miembro', pg_temp.m('Junior'), 'numeros', 0.5, 'via', 'directo'))),
+  jsonb_build_object('n', 2, 'fecha', '2027-06-14', 'cobros', jsonb_build_array(jsonb_build_object('miembro', pg_temp.m('Marisol'), 'numeros', 1, 'via', 'directo')))));
+select public.activar_san(pg_temp.s());
+select is((select string_agg(cobra_nombre || ':' || cobra_numeros || ':' || monto, ' ' order by n, ord) from public.reparto_del_san(pg_temp.s())),
+  'Darío S.:0.5:500 Junior R.:0.5:500 Marisol C.:1.0:500 Marisol C.:1.0:500', 'cobra_numeros trae el medio número');
 
 select * from finish();
 rollback;

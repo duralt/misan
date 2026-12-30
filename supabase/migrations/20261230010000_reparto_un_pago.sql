@@ -166,6 +166,8 @@ revoke all on function public.cuotas_trozos(uuid, uuid) from public, anon, authe
 
 -- 5. El pago con que alguien pagó (o le cubrieron) su parte de un cobro, y cómo va. Una sola regla para detalle_de_cobro y
 --    reparto_del_san. Sin fila = todavía falta.
+--    Cuando quien organiza le paga lo suyo a una persona sin la app que cobra a través de ella, el pago queda a nombre de
+--    quien cobra (el «propio» de enviar_pago), no de quien organiza: ahí se busca.
 create function public.pago_de_reparto(p_fecha uuid, p_paga uuid, p_para uuid, p_cobra uuid)
 returns table (pago_id uuid, estado text, cuando timestamptz, captura_path text, enviado timestamptz, para_miembro_id uuid)
 language sql stable security definer set search_path = '' as $$
@@ -175,7 +177,8 @@ language sql stable security definer set search_path = '' as $$
          greatest(g.enviado, g.revisado), g.captura_path, g.enviado, g.para_miembro_id
     from public.pagos g
    where g.fecha_id = p_fecha
-     and ((g.de_miembro_id = p_paga and g.para_miembro_id = p_para and g.tipo = 'cuota' and g.cubierta_id is null)
+     and ((g.de_miembro_id = p_paga and g.para_miembro_id = case when p_para = p_paga then p_cobra else p_para end
+           and g.tipo = 'cuota' and g.cubierta_id is null)
           or g.cubierta_id in (select u.id from public.cubiertas u where u.fecha_id = p_fecha and u.deudor_miembro_id = p_paga and u.cobra_miembro_id = p_cobra))
    order by g.enviado desc nulls last limit 1;
 $$;
@@ -234,7 +237,7 @@ grant execute on function public.detalle_de_cobro(uuid, uuid) to authenticated;
 -- 7. El reparto completo del san (o de una fecha) para quien organiza: una fila por fecha, quien cobra y quien le paga.
 --    Las fechas de antes de MiSan no salen, ni pidiéndolas por su id.
 create function public.reparto_del_san(p_san uuid, p_fecha uuid default null)
-returns table (fecha_id uuid, n smallint, fecha date, cobra_id uuid, cobra_nombre text, cobra_numeros integer, cobra_neto integer,
+returns table (fecha_id uuid, n smallint, fecha date, cobra_id uuid, cobra_nombre text, cobra_numeros numeric(6,1), cobra_neto integer,
                de_miembro_id uuid, de_nombre text, monto integer, via text, estado text, cuando timestamptz, sin_app boolean, ord integer)
 language plpgsql stable security definer set search_path = '' as $function$
 begin
@@ -242,7 +245,7 @@ begin
   if not coalesce(public.es_organizadora(p_san), false) then raise exception 'Solo quien organiza puede ver el reparto'; end if;
   return query
     select f.id, f.n, f.fecha, c.id, public.nombre_corto(c.nombre),
-           (select sum(k.numeros) from public.cobros k where k.fecha_id = f.id and k.miembro_id = c.id)::integer,
+           (select sum(k.numeros) from public.cobros k where k.fecha_id = f.id and k.miembro_id = c.id)::numeric(6,1),
            e.neto_cobra, q.id, public.nombre_corto(q.nombre), z.total,
            case when z.dir then 'directo' else 'organizadora' end,
            coalesce(x.estado, 'falta'), x.cuando, q.sin_app,
@@ -262,3 +265,155 @@ end;
 $function$;
 revoke all on function public.reparto_del_san(uuid, uuid) from public, anon;
 grant execute on function public.reparto_del_san(uuid, uuid) to authenticated;
+
+-- 8. Anotar el pago de quien no tiene la app y cubrir una cuota: con la regla 2 van a quien le toca según el reparto (un pago
+--    por cada persona a quien le entrega dinero), no a prorrata entre todos los que cobran. Con la regla 1, como siempre.
+CREATE OR REPLACE FUNCTION public.cubrir_cuota(p_fecha uuid, p_miembro uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  f public.fechas;
+  s public.sanes;
+  m public.miembros;
+  v_org uuid := null;
+  e record;
+  c record;
+  v_k numeric;
+  v_parte numeric;
+  v_cub uuid;
+  v_primera uuid := null;
+  v_pago uuid;
+begin
+  perform public.quien();
+  select * into f from public.fechas where id = p_fecha;
+  if not found then raise exception 'Esa fecha no existe'; end if;
+  if not public.es_organizadora(f.san_id) then raise exception 'Solo quien organiza cubre cuotas'; end if;
+  perform public.bloquear_miembros((select array_agg(m2.id) from public.miembros m2 where m2.san_id = f.san_id and m2.estado = 'activo'));
+  select * into s from public.sanes where id = f.san_id for update;
+  if s.estado <> 'activo' then raise exception 'El san no está andando'; end if;
+  if f.fecha > current_date then raise exception 'Esa fecha todavía no llega'; end if;
+  select * into m from public.miembros where id = p_miembro and san_id = f.san_id and estado = 'activo';
+  if m.id is null then raise exception 'Esa persona no está en este san'; end if;
+  v_org := public.org_miembro(f.san_id);
+  if m.id = v_org then raise exception 'No puedes cubrir tu propia cuota'; end if;
+  select * into e from public.estado_cuotas x where x.fecha_id = p_fecha and x.miembro_id = p_miembro;
+  if e.debe is null or e.debe <= 0 then raise exception 'Esa persona no debe nada en esa fecha'; end if;
+  if e.enviado > 0 or e.confirmado > 0 then raise exception 'Esa cuota ya tiene un pago enviado o confirmado'; end if;
+  if exists (select 1 from public.cubiertas u where u.fecha_id = p_fecha and u.deudor_miembro_id = p_miembro) then
+    raise exception 'Esa cuota ya está cubierta';
+  end if;
+  select sum(k.numeros) into v_k from public.cobros k where k.fecha_id = p_fecha;
+  if v_k is null then raise exception 'Nadie cobra en esa fecha'; end if;
+  for c in
+    -- regla 1: a prorrata entre todos los que cobran, como siempre; regla 2: lo que dice el reparto de esa persona
+    select z.para, z.numeros, z.monto
+      from (select case when k.via = 'directo' then k.miembro_id else v_org end as para, sum(k.numeros) as numeros, null::integer as monto, null::integer as ord
+              from public.cobros k where f.reparto = 1 and k.fecha_id = p_fecha group by 1
+            union all
+            select t.para, null, sum(t.monto)::integer, min(t.ord)
+              from public.cuotas_trozos(p_fecha, p_miembro) t where f.reparto = 2 group by t.para) z
+     order by z.ord, z.para
+  loop
+    v_parte := coalesce(c.monto, e.debe * c.numeros / v_k);
+    if v_parte <> trunc(v_parte) then raise exception 'La cuenta no da % enteros.', public.moneda_palabra(s.moneda); end if;
+    if c.para = p_miembro then continue; end if;
+    if exists (select 1 from public.salidas sx where sx.miembro_id = c.para and sx.estado in ('buscando', 'esperando_persona', 'por_devolver')) then
+      raise exception '% está saliendo del san: espera a que se resuelva.', (select mm.nombre from public.miembros mm where mm.id = c.para);
+    end if;
+    insert into public.cubiertas (san_id, fecha_id, deudor_miembro_id, cubre_miembro_id, cobra_miembro_id, monto)
+    values (f.san_id, p_fecha, p_miembro, v_org, c.para, v_parte::integer) returning id into v_cub;
+    v_primera := coalesce(v_primera, v_cub);
+    if c.para <> v_org then
+      insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado, cubierta_id)
+      values (p_fecha, v_org, c.para, 'cuota', v_parte::integer, 'enviado', v_cub) returning id into v_pago;
+      update public.cubiertas set pago_id = v_pago where id = v_cub;
+      perform public.aviso((select persona_id from public.miembros where id = c.para), 'pago_enviado', format('%s te envió %s por la cuota de %s · %s', public.nombre_corto((select nombre from public.miembros where id = v_org)), public.dinero(v_parte::integer, s.moneda), public.nombre_corto(m.nombre), public.cuota_en(f.id, 'cuota')), jsonb_build_object('pago_id', v_pago, 'san_id', f.san_id, 'fecha_id', f.id));
+    end if;
+  end loop;
+  if v_primera is null then raise exception 'Esa cuota no se puede cubrir'; end if;
+  perform public.aviso(m.persona_id, 'cuota_cubierta', format('%s cubrió tu cuota (%s) · %s · ahora se la debes a esa persona', public.nombre_corto((select nombre from public.miembros where id = v_org)), public.dinero(v_parte::integer, s.moneda), public.cuota_en(f.id, 'cuota')), jsonb_build_object('cubierta_id', v_primera, 'san_id', f.san_id, 'fecha_id', f.id));
+  return v_primera;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.anotar_pago_por(p_fecha uuid, p_miembro uuid, p_captura_path text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  f public.fechas; s public.sanes; m public.miembros; e record; c record;
+  v_org uuid; v_k numeric; v_parte numeric; v_resto integer; v_pago uuid; v_primero uuid := null;
+  v_estado public.estado_pago; v_para_m public.miembros; v_id uuid;
+begin
+  perform public.quien();
+  select * into f from public.fechas where id = p_fecha;
+  if not found then raise exception 'Esa fecha no existe'; end if;
+  if not public.es_organizadora(f.san_id) then raise exception 'Solo quien organiza anota pagos por otra persona'; end if;
+  select * into s from public.sanes where id = f.san_id for update;
+  if s.estado <> 'activo' then raise exception 'El san todavía no está activo'; end if;
+  select * into m from public.miembros where id = p_miembro and san_id = f.san_id and estado = 'activo';
+  if m.id is null then raise exception 'Esa persona no está en este san'; end if;
+  if not m.sin_app then raise exception 'Esa persona usa la app: su pago lo envía ella'; end if;
+  if p_captura_path is not null and (
+    left(p_captura_path, length(auth.uid()::text) + 1) <> auth.uid()::text || '/'
+    or not exists (select 1 from storage.objects o where o.bucket_id = 'capturas' and o.name = p_captura_path)
+  ) then
+    raise exception 'Esa captura no es tuya';
+  end if;
+  v_org := public.org_miembro(f.san_id);
+  perform public.bloquear_miembros((select array_agg(x.id) from public.miembros x where x.san_id = f.san_id and x.estado = 'activo'));
+  select * into e from public.estado_cuotas x where x.fecha_id = p_fecha and x.miembro_id = p_miembro;
+  if e.debe is null or e.debe <= 0 then raise exception 'Esa persona no debe nada en esa fecha'; end if;
+  if exists (select 1 from public.cubiertas u where u.fecha_id = p_fecha and u.deudor_miembro_id = p_miembro) then
+    raise exception 'Esa cuota ya está cubierta';
+  end if;
+  if e.enviado + e.confirmado >= e.debe then raise exception 'Ya no le falta nada por pagar en esa fecha'; end if;
+  if e.enviado + e.confirmado > 0 then raise exception 'Esa cuota ya tiene un pago enviado o confirmado'; end if;
+  select sum(k.numeros) into v_k from public.cobros k where k.fecha_id = p_fecha;
+  if v_k is null then raise exception 'Nadie cobra en esa fecha'; end if;
+  for c in
+    -- regla 1: a prorrata entre todos los que cobran, como siempre; regla 2: lo que dice el reparto de esa persona
+    select z.para, z.numeros, z.monto
+      from (select case when k.via = 'directo' then k.miembro_id else v_org end as para, sum(k.numeros) as numeros, null::integer as monto, null::integer as ord
+              from public.cobros k where f.reparto = 1 and k.fecha_id = p_fecha group by 1
+            union all
+            select t.para, null, sum(t.monto)::integer, min(t.ord)
+              from public.cuotas_trozos(p_fecha, p_miembro) t where f.reparto = 2 group by t.para) z
+     order by z.ord, z.para
+  loop
+    v_parte := coalesce(c.monto, e.debe * c.numeros / v_k);
+    if v_parte <> trunc(v_parte) then raise exception 'La cuenta no da % enteros.', public.moneda_palabra(s.moneda); end if;
+    if c.para = p_miembro then continue; end if;
+    select * into v_para_m from public.miembros where id = c.para;
+    if exists (select 1 from public.salidas sx where sx.miembro_id = c.para and sx.estado in ('buscando', 'esperando_persona', 'por_devolver')) then
+      raise exception '% está saliendo del san: espera a que se resuelva.', v_para_m.nombre;
+    end if;
+    -- quien organiza recibe el dinero (o también es una persona sin la app): queda confirmado en el acto
+    v_estado := case when c.para = v_org or v_para_m.sin_app then 'confirmado' else 'enviado' end;
+    select g.id into v_id from public.pagos g
+     where g.fecha_id = p_fecha and g.de_miembro_id = p_miembro and g.para_miembro_id = c.para and g.tipo = 'cuota' and g.cubierta_id is null;
+    if v_id is not null then
+      update public.pagos set monto = v_parte::integer, estado = v_estado, enviado = now(), captura_path = coalesce(p_captura_path, captura_path),
+             revisado_por = case when v_estado = 'confirmado' then auth.uid() end, revisado = case when v_estado = 'confirmado' then now() end,
+             anotado_por = auth.uid()
+       where id = v_id returning id into v_pago;
+    else
+      insert into public.pagos (fecha_id, de_miembro_id, para_miembro_id, tipo, monto, estado, captura_path, revisado_por, revisado, anotado_por)
+      values (p_fecha, p_miembro, c.para, 'cuota', v_parte::integer, v_estado, p_captura_path,
+              case when v_estado = 'confirmado' then auth.uid() end, case when v_estado = 'confirmado' then now() end, auth.uid())
+      returning id into v_pago;
+    end if;
+    v_primero := coalesce(v_primero, v_pago);
+    if v_estado = 'enviado' then
+      perform public.aviso(v_para_m.persona_id, 'pago_enviado', format('%s anotó que %s te pagó %s · %s', public.nombre_corto((select nombre from public.miembros where id = v_org)), public.nombre_corto(m.nombre), public.dinero(v_parte::integer, s.moneda), public.cuota_en(f.id, 'cuota')), jsonb_build_object('pago_id', v_pago, 'san_id', f.san_id, 'fecha_id', f.id));
+    end if;
+  end loop;
+  if v_primero is null then raise exception 'No hay a quién pagarle esa cuota'; end if;
+  return v_primero;
+end;
+$function$;
