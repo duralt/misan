@@ -259,6 +259,10 @@ select pg_temp.acepta('a0000000-0000-4000-8000-000000000004', current_setting('t
 select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select public.activar_san(current_setting('t.d')::uuid);
 select set_config('t.d1', (select id::text from public.fechas where san_id = current_setting('t.d')::uuid and n = 1), true);
+-- 0.46.0: esta prueba espera la cubierta a prorrata (mitad a Marisol, mitad a Darío), que es la regla de reparto de antes
+reset role;
+update public.fechas set reparto = 1 where id = current_setting('t.d1')::uuid;
+select pg_temp.como('a0000000-0000-4000-8000-000000000006');
 select public.cubrir_cuota(current_setting('t.d1')::uuid, pg_temp.mi(current_setting('t.d')::uuid, 'Junior'));
 select pg_temp.como('a0000000-0000-4000-8000-000000000003');
 select results_eq($$ select para_nombre, monto, cubierta_por from public.mis_pagos_de_fecha(current_setting('t.d1')::uuid) $$,
