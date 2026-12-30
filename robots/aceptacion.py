@@ -69,12 +69,13 @@ from aceptacion_partes.idiomas import (  # noqa: F401
     _r29_norma, _r29_foto, _r29_capturar, _r29_pastilla, _r29_marcar_casilla, _r29_hay_boton,
     _r29_elegir_en_pastilla, _r29_entrar, _r29_pestanas, _r29_pregunta, _r29_crear, _r29_datos, _r29_idioma_en_base,
     _r29_perfil, R29_LOCALES, _r29_invitacion, _idioma_recorrido, _r29_con_tag, r29, r30,)
+from aceptacion_partes.reparto import r31  # noqa: F401
 from aceptacion_partes.galerias import g1, G2_CAPTURAS, g2  # noqa: F401
 
 
 # ------------------------------------------------------------------ la suite
 RECORRIDOS = [("R1", r1), ("R2", r2), ("R3", r3), ("R4", r4), ("R5", r5), ("R6", r6), ("R7", r7), ("R8", r8), ("R9", r9),
-              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("R27", r27), ("R28", r28), ("R29", r29), ("R30", r30), ("G1", g1), ("G2", g2)]
+              ("R10", r10), ("R11", r11), ("R12", r12), ("R13", r13), ("R14", r14), ("R15", r15), ("R16", r16), ("R17", r17), ("R17b", r17b), ("R18", r18), ("R19", r19), ("R20", r20), ("R21", r21), ("R22", r22), ("R23", r23), ("R24", r24), ("R25", r25), ("R26", r26), ("R27", r27), ("R28", r28), ("R29", r29), ("R30", r30), ("R31", r31), ("G1", g1), ("G2", g2)]
 PENDIENTES = {}
 
 
