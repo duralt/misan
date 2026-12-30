@@ -235,10 +235,12 @@ revoke all on function public.detalle_de_cobro(uuid, uuid) from public, anon;
 grant execute on function public.detalle_de_cobro(uuid, uuid) to authenticated;
 
 -- 7. El reparto completo del san (o de una fecha) para quien organiza: una fila por fecha, quien cobra y quien le paga.
---    Las fechas de antes de MiSan no salen, ni pidiéndolas por su id.
+--    Las fechas de antes de MiSan no salen, ni pidiéndolas por su id. `neto_de_la_fecha` es lo que les tiene que llegar a
+--    TODOS los que cobran esa fecha: si lo repartido suma menos, no cuadra (aunque alguien se quede sin ninguna fila).
 create function public.reparto_del_san(p_san uuid, p_fecha uuid default null)
 returns table (fecha_id uuid, n smallint, fecha date, cobra_id uuid, cobra_nombre text, cobra_numeros numeric(6,1), cobra_neto integer,
-               de_miembro_id uuid, de_nombre text, monto integer, via text, estado text, cuando timestamptz, sin_app boolean, ord integer)
+               de_miembro_id uuid, de_nombre text, monto integer, via text, estado text, cuando timestamptz, sin_app boolean, ord integer,
+               neto_de_la_fecha integer)
 language plpgsql stable security definer set search_path = '' as $function$
 begin
   perform public.quien();
@@ -249,7 +251,8 @@ begin
            e.neto_cobra, q.id, public.nombre_corto(q.nombre), z.total,
            case when z.dir then 'directo' else 'organizadora' end,
            coalesce(x.estado, 'falta'), x.cuando, q.sin_app,
-           (row_number() over (order by f.n, e.neto_cobra desc, c.nombre collate "C", c.id, z.total desc, q.nombre collate "C", q.id))::integer
+           (row_number() over (order by f.n, e.neto_cobra desc, c.nombre collate "C", c.id, z.total desc, q.nombre collate "C", q.id))::integer,
+           w.total_fecha
       from public.fechas f
       join public.sanes s on s.id = f.san_id
       cross join lateral (select t.cobra, t.paga, sum(t.monto)::integer as total, max(t.para::text)::uuid as para, bool_or(t.dir) as dir
@@ -258,6 +261,8 @@ begin
       join public.miembros q on q.id = z.paga
       cross join lateral (select ec.bruto - ec.cuota_propia as neto_cobra from public.estado_cuotas ec
                            where ec.fecha_id = f.id and ec.miembro_id = z.cobra) e
+      cross join lateral (select sum(et.bruto - et.cuota_propia)::integer as total_fecha from public.estado_cuotas et
+                           where et.fecha_id = f.id and et.bruto - et.cuota_propia > 0) w
       left join lateral public.pago_de_reparto(f.id, z.paga, z.para, z.cobra) x on true
      where f.san_id = p_san and f.n > coalesce(s.migrado_hasta, 0) and (p_fecha is null or f.id = p_fecha)
      order by f.n, e.neto_cobra desc, c.nombre collate "C", c.id, z.total desc, q.nombre collate "C", q.id;
