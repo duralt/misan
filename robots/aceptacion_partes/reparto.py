@@ -202,7 +202,7 @@ def _r31(faltas):
 
     # un pago: «Por confirmar» y, tras confirmar quien cobra, «Pagó»
     # quien cobra tiene cuenta de banco: el servidor pide el comprobante de la transferencia
-    comp = comprobante(cuentas["Dora"])
+    comp = comprobante(cuentas["Dora"], False)   # sin ruido: se sube directo y el almacén solo admite 300 KB
     pago = g.pagar(cuentas["Dora"], fechas[0]["id"], mid["Berta"], comp)
     u.cerrar_contexto(cuentas["Dora"])
     exige(pago, "Dora debe poder enviar su pago (enviar_pago)", None, "el servidor no lo aceptó")
