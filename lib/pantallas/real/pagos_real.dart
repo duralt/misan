@@ -2056,6 +2056,7 @@ class CuotasDeFechaReal extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               if (conFecha) ...<Widget>[
+                if (organiza) _filaReparto(context),
                 tituloCompacto(tituloFecha),
                 if (quienCobra != null) lineaCobra(compacta: true),
                 if (deLaFecha.isEmpty) Fila(titulo: tr('Nadie debe en esta fecha')),
@@ -2070,6 +2071,7 @@ class CuotasDeFechaReal extends StatelessWidget {
         }
         return _lista(padding: const EdgeInsets.only(bottom: 24), <Widget>[
             if (conFecha) ...<Widget>[
+              if (organiza) Grupo(hijos: <Widget>[_filaReparto(context)]),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                 child: Semantics(header: true, child: Text(tituloFecha, style: t.textTheme.titleMedium)),
@@ -2094,6 +2096,13 @@ class CuotasDeFechaReal extends StatelessWidget {
       },
     );
   }
+
+  /// La entrada a «¿Quién le paga a quién?» (solo para quien organiza).
+  Widget _filaReparto(BuildContext context) => Fila(
+        titulo: tr('¿Quién le paga a quién?'),
+        flecha: true,
+        alTocar: () => Navigator.of(context).pushNamed('/reparto', arguments: san.id),
+      );
 
   /// El botón de una fila de cuota: «Cubrir la cuota de …» (quien organiza) o «Pagar mi cuota» (la mía).
   Widget? _botonDe(CuotaReal c, bool organiza, String? yo, San san, BuildContext context) {

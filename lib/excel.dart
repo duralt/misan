@@ -807,8 +807,27 @@ List<List<String>> filasDeSan(San san) {
   ];
 }
 
-/// El .xlsx del san: lo mismo que el CSV.
-Uint8List exportarXlsx(San san) => escribirXlsx(filasDeSan(san), hoja: 'San');
+/// La hoja «Quién le paga a quién»: una fila por pago, sin las fechas de antes de MiSan.
+List<List<String>> filasDeReparto(San san) {
+  final List<DateTime> fechas = san.fechasCobro;
+  final int antes = san.migracion == 'hecha' ? (san.migradoHasta ?? 0) : 0;
+  return <List<String>>[
+    <String>[tr('Fecha'), tr('Cobra'), tr('Le paga'), conMoneda(tr('Monto'), san.moneda)],
+    for (int i = antes < 0 ? 0 : antes; i < fechas.length && i < san.cobros.length; i++)
+      for (final Transferencia t in repartoDeFecha(san, i))
+        <String>[fechaDMA(fechas[i]), t.para.nombre, t.de.nombre, celdaNumerica(t.monto)],
+  ];
+}
+
+/// El .xlsx del san: la hoja «San» (lo mismo que el CSV, la que se vuelve a importar) y, si hay pagos, la de
+/// quién le paga a quién.
+Uint8List exportarXlsx(San san) {
+  final List<List<String>> reparto = filasDeReparto(san);
+  return escribirXlsxHojas(<String, List<List<String>>>{
+    'San': filasDeSan(san), // idiomas: no
+    if (reparto.length > 1) tr('Quién le paga a quién'): reparto,
+  });
+}
 
 /// Las filas del modelo descargable: títulos y tres ejemplos con nombres inventados.
 List<List<String>> filasDelModelo() => <List<String>>[

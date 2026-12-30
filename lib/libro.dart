@@ -346,7 +346,7 @@ int fechaActualDe(San san) {
   return (san.proximo - 1).clamp(0, ultimo < 0 ? 0 : ultimo).toInt();
 }
 
-/// Reparte lo que cada quien debe poner entre quienes reciben (voraz, de mayor a menor).
+/// Reparte lo que cada quien debe poner entre quienes reciben con la misma regla que `planDePagos` ([repartoUnPago]).
 List<(Miembro, Miembro, int)> _transferencias(Map<Miembro, int> neto) {
   int porNombre(MapEntry<Miembro, int> a, MapEntry<Miembro, int> b) {
     final int c = b.value.compareTo(a.value);
@@ -361,20 +361,14 @@ List<(Miembro, Miembro, int)> _transferencias(Map<Miembro, int> neto) {
     for (final MapEntry<Miembro, int> e in neto.entries)
       if (e.value > 0) e,
   ]..sort(porNombre);
-  final List<int> falta = <int>[for (final MapEntry<Miembro, int> e in reciben) e.value];
-  final List<(Miembro, Miembro, int)> r = <(Miembro, Miembro, int)>[];
-  int k = 0;
-  for (final MapEntry<Miembro, int> p in pagan) {
-    int resto = p.value;
-    while (resto > 0 && k < reciben.length) {
-      final int t = resto < falta[k] ? resto : falta[k];
-      r.add((p.key, reciben[k].key, t));
-      resto -= t;
-      falta[k] -= t;
-      if (falta[k] == 0) k++;
-    }
-  }
-  return r;
+  final List<List<ParteDeReparto>> partes = repartoUnPago(
+    <int>[for (final MapEntry<Miembro, int> e in pagan) e.value],
+    <int>[for (final MapEntry<Miembro, int> e in reciben) e.value],
+  );
+  return <(Miembro, Miembro, int)>[
+    for (int i = 0; i < pagan.length; i++)
+      for (final ParteDeReparto t in partes[i]) (pagan[i].key, reciben[t.cobrador].key, t.monto),
+  ];
 }
 
 /// Los números de cada persona en la entrega [k]: los de ahora, deshaciendo los traspasos que

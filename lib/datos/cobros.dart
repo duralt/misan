@@ -518,7 +518,7 @@ class PagoDeYokasta {
 }
 
 /// Quién le paga a quién en una fecha. Todos pagan su cuota; quien cobra se queda la suya.
-/// Directo: los pagadores (de mayor a menor cuota) llenan lo que le falta a cada cobrador.
+/// Directo: cada pagador le paga todo a un solo cobrador siempre que se puede ([repartoUnPago]).
 /// Quien cobra por la organizadora recibe solo de ella: sus pagadores le pagan a ella.
 ///
 /// [todosVia] fuerza la forma de pago de todos los cobradores (vista previa «a la organizadora»,
@@ -551,21 +551,15 @@ List<Transferencia> planDePagos({
       final int c = b.value.compareTo(a.value);
       return c != 0 ? c : a.key.nombre.compareTo(b.key.nombre);
     });
-  final List<int> falta = <int>[for (final MapEntry<Miembro, int> e in reciben) e.value];
-
-  // Plan directo: reparto voraz.
-  final List<Transferencia> directo = <Transferencia>[];
-  int k = 0;
-  for (final MapEntry<Miembro, int> p in pagan) {
-    int resto = p.value;
-    while (resto > 0 && k < reciben.length) {
-      final int t = resto < falta[k] ? resto : falta[k];
-      directo.add(Transferencia(p.key, reciben[k].key, t));
-      resto -= t;
-      falta[k] -= t;
-      if (falta[k] == 0) k++;
-    }
-  }
+  // Plan directo: cada pagador, un solo pago siempre que cuadre exacto (`repartoUnPago`).
+  final List<List<ParteDeReparto>> partes = repartoUnPago(
+    <int>[for (final MapEntry<Miembro, int> e in pagan) e.value],
+    <int>[for (final MapEntry<Miembro, int> e in reciben) e.value],
+  );
+  final List<Transferencia> directo = <Transferencia>[
+    for (int i = 0; i < pagan.length; i++)
+      for (final ParteDeReparto t in partes[i]) Transferencia(pagan[i].key, reciben[t.cobrador].key, t.monto),
+  ];
 
   // Quien cobra por la organizadora: sus pagos pasan por ella.
   final Miembro org = san.organizadora;
@@ -589,6 +583,25 @@ List<Transferencia> planDePagos({
   haciaOrg.forEach((Miembro de, int m) => sale.add(Transferencia(de, org, m)));
   deOrg.forEach((Miembro para, int m) => sale.add(Transferencia(org, para, m)));
   return sale;
+}
+
+/// El reparto directo de la fecha [indice] (desde 0), en el orden en que se enseña: quien más cobra primero y,
+/// dentro, quien más paga. Es lo que sale en la hoja «Quién le paga a quién» y en su pantalla.
+List<Transferencia> repartoDeFecha(San san, int indice) {
+  if (indice < 0 || indice >= san.cobros.length) return <Transferencia>[];
+  final List<Transferencia> plan =
+      planDePagos(san: san, cobranEsaFecha: san.cobros[indice], todosVia: PagoVia.directo);
+  final Map<Miembro, int> llega = <Miembro, int>{};
+  for (final Transferencia t in plan) {
+    llega[t.para] = (llega[t.para] ?? 0) + t.monto;
+  }
+  return plan
+    ..sort((Transferencia a, Transferencia b) {
+      int c = llega[b.para]!.compareTo(llega[a.para]!);
+      if (c == 0) c = a.para.nombre.compareTo(b.para.nombre);
+      if (c == 0) c = b.monto.compareTo(a.monto);
+      return c != 0 ? c : a.de.nombre.compareTo(b.de.nombre);
+    });
 }
 
 /// Quiénes cobran por la organizadora en [plan]: solo a quienes ella les transfiere y cuyo
