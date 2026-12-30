@@ -4,7 +4,7 @@
 --   (Carmen, Tomás y Rosa no tienen la app). En la fecha 1 cobran Darío (directo) y Rosa (por quien organiza), 8,000 cada uno: es el caso H.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(78);
+select plan(81);
 
 create function pg_temp.como(p uuid) returns void language plpgsql as $f$
 begin
@@ -208,6 +208,10 @@ select is((select count(*)::int from (select 1 from public.reparto_del_san(pg_te
   0, 'Cuadra: por cada cobrador, lo que le pagan es lo que le falta');
 select is((select sum(monto)::int from public.reparto_del_san(pg_temp.s())),
   (select sum(e.bruto - e.cuota_propia)::int from public.estado_cuotas e where e.san_id = pg_temp.s() and e.bruto > e.cuota_propia), 'y en todo el san también');
+select is((select string_agg(n || ':' || repartido || '/' || neto, ' ' order by n) from (
+             select n, sum(monto) as repartido, string_agg(distinct neto_de_la_fecha::text, '+') as neto from public.reparto_del_san(pg_temp.s()) group by n) x),
+  '1:16000/16000 2:14000/14000 3:14000/14000 4:15000/15000 5:12000/12000 6:15000/15000 7:16000/16000 8:16000/16000 9:16000/16000',
+  'En cada fecha lo repartido es el neto_de_la_fecha');
 select is((select count(*)::int from (select 1 from public.reparto_del_san(pg_temp.s()) group by fecha_id, cobra_id, de_miembro_id having count(*) > 1) x), 0, 'Una fila por pagador y cobrador');
 select is((select count(*)::int from public.reparto_del_san(pg_temp.s(), current_setting('t.otra')::uuid)), 0, 'Una fecha de otro san no trae nada');
 
@@ -296,6 +300,15 @@ select public.anotar_pago_por(pg_temp.f(1), pg_temp.m('Carmen'));
 select is(pg_temp.pg('Carmen', 1), 'Darío:1000:enviado Junior:1000:enviado', 'Dos trozos, dos pagos');
 select public.anotar_pago_por(pg_temp.f(1), pg_temp.m('Bruno'));
 select is(pg_temp.pg('Bruno', 1), 'Darío:2000:enviado', 'y Bruno, uno solo');
+
+-- Si salen Bruno y Carmen y nadie toma sus números, a la fecha 1 solo llegan los 2,000 de Marisol: no cuadra.
+reset role;
+update public.miembros set estado = 'salio' where id in (pg_temp.m('Bruno'), pg_temp.m('Carmen'));
+select pg_temp.como(pg_temp.p(6));
+select is((select sum(monto) || '/' || string_agg(distinct neto_de_la_fecha::text, '+') from public.reparto_del_san(pg_temp.s(), pg_temp.f(1))), '2000/6000',
+  'Con gente que salió, lo repartido queda por debajo de neto_de_la_fecha');
+select is((select string_agg(cobra_nombre || ':' || cobra_neto || ':' || monto, ' ' order by ord) from public.reparto_del_san(pg_temp.s(), pg_temp.f(1))), 'Darío S.:3000:2000',
+  'aunque Junior, que también cobra, se quedó sin ninguna fila');
 
 -- ===== 9. Medio número: no se redondea =====
 select set_config('t.s', public.crear_san('{"nombre":"Medios","modalidad":"por_numeros","medios":true,"frecuencia":"semanal","dias":[1],"cuota":1000,"cupo":2,
